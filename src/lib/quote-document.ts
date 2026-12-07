@@ -94,10 +94,7 @@ export function ownerFields(
   if (!owner) {
     return [{ label: '負責人 Person-in-charge', value: '（未指定／Not specified）' }]
   }
-  const fields: LabeledField[] = [
-    { label: '姓名 Name', value: owner.name },
-  ]
-  if (owner.roleLabel) fields.push({ label: '角色 Role', value: owner.roleLabel })
+  const fields: LabeledField[] = [{ label: '姓名 Name', value: owner.name }]
   const phone = owner.phoneDigits || company?.phone
   if (phone) fields.push({ label: '電話 Phone', value: phone })
   const email = owner.email || company?.email
