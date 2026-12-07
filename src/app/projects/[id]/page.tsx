@@ -7,6 +7,7 @@ import { formatHkd } from '@/lib/money'
 import { listStaffOptions } from '@/lib/staff'
 import { addProjectUpdate, updateProjectOwner } from '@/app/actions/projects'
 import ProjectScheduleSection from '@/components/ProjectScheduleSection'
+import ProjectChangeOrderSection from '@/components/ProjectChangeOrderSection'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,7 +33,13 @@ export default async function ProjectDetailPage({
         },
       },
       receivables: { orderBy: { createdAt: 'asc' } },
-      changeOrders: { orderBy: { createdAt: 'desc' }, take: 5 },
+      changeOrders: {
+        orderBy: { createdAt: 'desc' },
+        include: {
+          lines: { orderBy: { sortOrder: 'asc' } },
+          createdBy: { select: { name: true } },
+        },
+      },
       scheduleItems: { orderBy: [{ startsAt: 'asc' }, { sortOrder: 'asc' }] },
       updates: {
         orderBy: { createdAt: 'desc' },
@@ -55,7 +62,11 @@ export default async function ProjectDetailPage({
   const paidTotal = project.receivables.reduce((s, r) => s + r.paidAmount, 0)
   const canUpdate = can(session, 'updateProjectLog')
   const canSeeFinance = can(session, 'viewReceivables')
+  const canManageChangeOrders = can(session, 'manageQuotes')
   const canChangeOwner = ['ADMIN', 'FINANCE', 'QUOTER'].includes(session.role)
+  const confirmedDelta = project.changeOrders
+    .filter((c) => c.status === 'CONFIRMED')
+    .reduce((s, c) => s + c.amountDelta, 0)
 
   async function postUpdate(formData: FormData) {
     'use server'
@@ -130,27 +141,35 @@ export default async function ProjectDetailPage({
       </section>
 
       {canSeeFinance ? (
-        <section className="grid grid-cols-3 gap-2 sm:gap-4">
-          <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
-              應收
+        <section className="space-y-2">
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
+                應收
+              </div>
+              <div className="mt-1 text-sm font-semibold sm:text-lg">{formatHkd(receivableTotal)}</div>
             </div>
-            <div className="mt-1 text-sm font-semibold sm:text-lg">{formatHkd(receivableTotal)}</div>
+            <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
+                已收
+              </div>
+              <div className="mt-1 text-sm font-semibold sm:text-lg">{formatHkd(paidTotal)}</div>
+            </div>
+            <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
+                未收
+              </div>
+              <div className="mt-1 text-sm font-semibold sm:text-lg">
+                {formatHkd(receivableTotal - paidTotal)}
+              </div>
+            </div>
           </div>
-          <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
-              已收
-            </div>
-            <div className="mt-1 text-sm font-semibold sm:text-lg">{formatHkd(paidTotal)}</div>
-          </div>
-          <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
-              未收
-            </div>
-            <div className="mt-1 text-sm font-semibold sm:text-lg">
-              {formatHkd(receivableTotal - paidTotal)}
-            </div>
-          </div>
+          {confirmedDelta !== 0 ? (
+            <p className="text-xs text-zinc-500">
+              已確認後加／減單淨額 {confirmedDelta >= 0 ? '+' : ''}
+              {formatHkd(confirmedDelta)}（已反映於應收）
+            </p>
+          ) : null}
         </section>
       ) : null}
 
@@ -179,6 +198,28 @@ export default async function ProjectDetailPage({
           startsAt: item.startsAt.toISOString(),
           endsAt: item.endsAt ? item.endsAt.toISOString() : null,
           completedAt: item.completedAt ? item.completedAt.toISOString() : null,
+        }))}
+      />
+
+      <ProjectChangeOrderSection
+        projectId={project.id}
+        canManage={canManageChangeOrders}
+        items={project.changeOrders.map((co) => ({
+          id: co.id,
+          number: co.number,
+          type: co.type,
+          status: co.status,
+          title: co.title,
+          description: co.description,
+          amountDelta: co.amountDelta,
+          confirmedAt: co.confirmedAt ? co.confirmedAt.toISOString() : null,
+          createdAt: co.createdAt.toISOString(),
+          createdByName: co.createdBy.name,
+          lines: co.lines.map((line) => ({
+            id: line.id,
+            description: line.description,
+            amountDelta: line.amountDelta,
+          })),
         }))}
       />
 

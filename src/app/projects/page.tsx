@@ -43,7 +43,7 @@ export default async function ProjectsPage() {
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">項目</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          由報價確認後自動開立。項目內可加工作排程（日期／時間／地點）；後加單 UI 屬下一階段。
+          由報價確認後自動開立。項目內可加工作排程與後加／減單（確認後調整應收）。
         </p>
       </div>
 

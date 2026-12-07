@@ -70,7 +70,7 @@ See [`docs/SHIPPING_ROADMAP.md`](docs/SHIPPING_ROADMAP.md).
 | 0 Skeleton | Done |
 | 1 Quote → Order → Project | Done |
 | 2 Mobile + PDF + installments + contacts + company + templates + 4 roles | Done on `main` |
-| 3 Change-order UI polish | Next |
+| 3 Schedule + change-order UI | Done on `main` |
 | 4 Receivables + ledger deep UI | Later |
 | 5 WhatsApp collection + AI commands | In progress（指令骨架＋新建聯絡人） |
 
