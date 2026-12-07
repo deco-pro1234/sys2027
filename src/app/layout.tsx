@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import AppNav from '@/components/AppNav'
 import { getSession } from '@/lib/auth'
@@ -6,6 +6,13 @@ import { getSession } from '@/lib/auth'
 export const metadata: Metadata = {
   title: 'sys2027 工程作業系統',
   description: '報價、訂單、項目日誌、財務與 WhatsApp 催收',
+}
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: 'cover',
 }
 
 export default async function RootLayout({ children }: LayoutProps<'/'>) {
@@ -20,7 +27,9 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
     <html lang="zh-HK" className="h-full">
       <body className="min-h-full flex flex-col antialiased">
         <AppNav user={user} />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+        <main className="mx-auto w-full max-w-3xl flex-1 px-3 pb-24 pt-4 sm:px-4 sm:pt-6 md:max-w-5xl md:pb-8">
+          {children}
+        </main>
       </body>
     </html>
   )

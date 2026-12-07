@@ -1,8 +1,15 @@
+import { redirect } from 'next/navigation'
+import { getSession } from '@/lib/auth'
+import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
 
 export default async function WhatsAppSettingsPage() {
+  const session = await getSession().catch(() => null)
+  if (!session) redirect('/login')
+  if (!can(session, 'manageWhatsApp')) redirect('/')
+
   const configured = {
     baseUrl: process.env.WA_GATEWAY_BASE_URL || 'https://wa-bot-2424242.up.railway.app',
     projectId: process.env.WA_PROJECT_ID || '（未設定）',

@@ -1,0 +1,129 @@
+import { jsPDF } from 'jspdf'
+import autoTable from 'jspdf-autotable'
+import {
+  customerBlock,
+  formatDocDate,
+  formatHkd,
+  quoteTotal,
+  type QuoteDocumentData,
+} from './quote-document'
+
+/**
+ * Server-side PDF fallback (Latin-safe structure).
+ * Primary Chinese PDF path is client-side html2canvas of the print view.
+ */
+export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array> {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  const pageW = doc.internal.pageSize.getWidth()
+  const pageH = doc.internal.pageSize.getHeight()
+  const margin = 14
+  let y = margin
+
+  const company = data.company
+  const total = quoteTotal(data.lines)
+
+  if (company?.logoDataUrl) {
+    try {
+      doc.addImage(company.logoDataUrl, 'PNG', margin, y, 28, 14)
+    } catch {
+      // ignore
+    }
+  }
+
+  const headerX = company?.logoDataUrl ? margin + 32 : margin
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(14)
+  doc.text(company?.companyName || 'Quotation', headerX, y + 6)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9)
+  let headerY = y + 12
+  for (const line of [
+    company?.tagline,
+    company?.address,
+    [company?.phone, company?.email].filter(Boolean).join(' · '),
+  ].filter(Boolean) as string[]) {
+    doc.text(line, headerX, headerY)
+    headerY += 4.5
+  }
+
+  y = Math.max(y + 22, headerY + 4)
+  doc.setFontSize(16)
+  doc.text('QUOTATION', margin, y)
+  y += 8
+  doc.setFontSize(10)
+  doc.text(`No: ${data.quote.number}`, margin, y)
+  doc.text(`Date: ${formatDocDate(data.quote.createdAt)}`, pageW / 2, y)
+  y += 6
+  doc.text(`Title: ${data.quote.title}`, margin, y)
+  y += 8
+
+  doc.text('Customer', margin, y)
+  y += 5
+  doc.setFontSize(9)
+  const cust = customerBlock(data.customer)
+  const custLines = doc.splitTextToSize(cust, pageW - margin * 2) as string[]
+  doc.text(custLines, margin, y)
+  y += custLines.length * 4.5 + 4
+
+  autoTable(doc, {
+    startY: y,
+    head: [['Description', 'Qty', 'Unit', 'Amount']],
+    body: data.lines.map((line) => [
+      line.description,
+      String(line.quantity),
+      formatHkd(line.unitPrice),
+      formatHkd(line.amount),
+    ]),
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: { fillColor: [24, 24, 27], textColor: 255 },
+    margin: { left: margin, right: margin },
+  })
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  y = ((doc as any).lastAutoTable?.finalY || y) + 8
+  doc.setFontSize(11)
+  doc.text(`Total: ${formatHkd(total)}`, pageW - margin, y, { align: 'right' })
+  y += 10
+
+  if (data.installments.length) {
+    autoTable(doc, {
+      startY: y,
+      head: [['Installment', '%', 'Amount']],
+      body: data.installments.map((item) => [item.label, `${item.percent}%`, formatHkd(item.amount)]),
+      styles: { fontSize: 9, cellPadding: 2 },
+      headStyles: { fillColor: [63, 63, 70], textColor: 255 },
+      margin: { left: margin, right: margin },
+    })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    y = ((doc as any).lastAutoTable?.finalY || y) + 8
+  }
+
+  const extras = [
+    data.quote.terms ? `Terms:\n${data.quote.terms}` : '',
+    data.quote.paymentMethod || company?.bankInfo
+      ? `Payment:\n${data.quote.paymentMethod || company?.bankInfo}`
+      : '',
+    data.quote.notes ? `Notes:\n${data.quote.notes}` : '',
+  ].filter(Boolean)
+
+  for (const block of extras) {
+    if (y > pageH - 40) {
+      doc.addPage()
+      y = margin
+    }
+    const lines = doc.splitTextToSize(block, pageW - margin * 2) as string[]
+    doc.setFontSize(8)
+    doc.text(lines, margin, y)
+    y += lines.length * 4 + 4
+  }
+
+  if (company?.footerText || company?.companyName) {
+    doc.setFontSize(8)
+    doc.setTextColor(120)
+    doc.text(company.footerText || company.companyName || '', pageW / 2, pageH - 10, {
+      align: 'center',
+    })
+  }
+
+  return new Uint8Array(doc.output('arraybuffer'))
+}

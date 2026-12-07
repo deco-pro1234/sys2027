@@ -71,11 +71,22 @@ export async function getSession(): Promise<SessionUser | null> {
     ) {
       return null
     }
+    const rawRole = payload.role as string
+    const role: UserRole =
+      rawRole === 'STAFF'
+        ? 'UPDATER'
+        : rawRole === 'ADMIN' ||
+            rawRole === 'FINANCE' ||
+            rawRole === 'QUOTER' ||
+            rawRole === 'UPDATER'
+          ? (rawRole as UserRole)
+          : 'UPDATER'
+
     return {
       userId: payload.userId,
       email: payload.email,
       name: payload.name,
-      role: payload.role as UserRole,
+      role,
     }
   } catch {
     return null

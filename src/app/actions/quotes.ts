@@ -2,12 +2,18 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { QuoteStatus } from '@prisma/client'
+import { QuoteStatus, ReceivableKind } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/auth'
+import { requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
 import { roundMoney } from '@/lib/money'
 import { nextOrderNumber, nextProjectCode, nextQuoteNumber } from '@/lib/ids'
+import {
+  assertInstallmentsComplete,
+  normalizeInstallments,
+  type InstallmentInput,
+} from '@/lib/installments'
 
 export type QuoteLineInput = {
   description: string
@@ -31,10 +37,25 @@ function parseLines(raw: FormDataEntryValue | null): QuoteLineInput[] {
   }
 }
 
+function parseInstallments(raw: FormDataEntryValue | null): InstallmentInput[] {
+  if (!raw || typeof raw !== 'string') return []
+  try {
+    const parsed = JSON.parse(raw) as InstallmentInput[]
+    return parsed.map((item) => ({
+      label: String(item.label || '').trim(),
+      percent: Number(item.percent) || 0,
+      amount: item.amount != null ? Number(item.amount) : undefined,
+    }))
+  } catch {
+    return []
+  }
+}
+
 async function ensureCustomer(opts: {
   customerId?: string
   customerName?: string
   customerPhone?: string
+  customerCompany?: string
 }) {
   if (opts.customerId) {
     const existing = await prisma.customer.findUnique({ where: { id: opts.customerId } })
@@ -46,23 +67,46 @@ async function ensureCustomer(opts: {
     data: {
       name,
       phone: opts.customerPhone?.trim() || null,
+      companyName: opts.customerCompany?.trim() || null,
     },
   })
   return created.id
 }
 
+function receivableKindFromLabel(label: string, index: number, total: number): ReceivableKind {
+  const lower = label.toLowerCase()
+  if (label.includes('訂金') || lower.includes('deposit')) return 'DEPOSIT'
+  if (label.includes('尾') || label.includes('完工') || lower.includes('final')) return 'FINAL'
+  if (index === 0) return 'DEPOSIT'
+  if (index === total - 1) return 'FINAL'
+  return 'PROGRESS'
+}
+
 export async function createQuote(formData: FormData) {
   const session = await requireSession()
+  requireCapability(session, 'manageQuotes')
+
   const title = String(formData.get('title') || '').trim()
   const notes = String(formData.get('notes') || '').trim()
+  const terms = String(formData.get('terms') || '').trim()
+  const paymentMethod = String(formData.get('paymentMethod') || '').trim()
+  const templateId = String(formData.get('templateId') || '').trim() || null
   const lines = parseLines(formData.get('linesJson'))
   if (!title) throw new Error('請填寫報價標題')
   if (lines.length === 0) throw new Error('請至少新增一行明細')
+
+  const quoteTotal = roundMoney(
+    lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0)
+  )
+  const installments = normalizeInstallments(parseInstallments(formData.get('installmentsJson')), quoteTotal)
+  if (installments.length === 0) throw new Error('請至少設定一期付款')
+  assertInstallmentsComplete(installments)
 
   const customerId = await ensureCustomer({
     customerId: String(formData.get('customerId') || '') || undefined,
     customerName: String(formData.get('customerName') || ''),
     customerPhone: String(formData.get('customerPhone') || ''),
+    customerCompany: String(formData.get('customerCompany') || ''),
   })
 
   const number = await nextQuoteNumber()
@@ -71,6 +115,9 @@ export async function createQuote(formData: FormData) {
       number,
       title,
       notes: notes || null,
+      terms: terms || null,
+      paymentMethod: paymentMethod || null,
+      templateId,
       status: 'DRAFT',
       customerId,
       createdById: session.userId,
@@ -82,6 +129,9 @@ export async function createQuote(formData: FormData) {
           unitPrice: line.unitPrice,
           amount: roundMoney(line.quantity * line.unitPrice),
         })),
+      },
+      installments: {
+        create: installments,
       },
     },
   })
@@ -100,6 +150,8 @@ export async function createQuote(formData: FormData) {
 
 export async function updateQuote(quoteId: string, formData: FormData) {
   const session = await requireSession()
+  requireCapability(session, 'manageQuotes')
+
   const existing = await prisma.quote.findUnique({ where: { id: quoteId } })
   if (!existing) throw new Error('報價不存在')
   if (existing.status !== 'DRAFT' && existing.status !== 'SENT') {
@@ -108,23 +160,38 @@ export async function updateQuote(quoteId: string, formData: FormData) {
 
   const title = String(formData.get('title') || '').trim()
   const notes = String(formData.get('notes') || '').trim()
+  const terms = String(formData.get('terms') || '').trim()
+  const paymentMethod = String(formData.get('paymentMethod') || '').trim()
+  const templateId = String(formData.get('templateId') || '').trim() || null
   const lines = parseLines(formData.get('linesJson'))
   if (!title) throw new Error('請填寫報價標題')
   if (lines.length === 0) throw new Error('請至少新增一行明細')
+
+  const quoteTotal = roundMoney(
+    lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0)
+  )
+  const installments = normalizeInstallments(parseInstallments(formData.get('installmentsJson')), quoteTotal)
+  if (installments.length === 0) throw new Error('請至少設定一期付款')
+  assertInstallmentsComplete(installments)
 
   const customerId = await ensureCustomer({
     customerId: String(formData.get('customerId') || '') || undefined,
     customerName: String(formData.get('customerName') || ''),
     customerPhone: String(formData.get('customerPhone') || ''),
+    customerCompany: String(formData.get('customerCompany') || ''),
   })
 
   await prisma.$transaction(async (tx) => {
     await tx.quoteLine.deleteMany({ where: { quoteId } })
+    await tx.quoteInstallment.deleteMany({ where: { quoteId } })
     await tx.quote.update({
       where: { id: quoteId },
       data: {
         title,
         notes: notes || null,
+        terms: terms || null,
+        paymentMethod: paymentMethod || null,
+        templateId,
         customerId,
         lines: {
           create: lines.map((line, index) => ({
@@ -134,6 +201,9 @@ export async function updateQuote(quoteId: string, formData: FormData) {
             unitPrice: line.unitPrice,
             amount: roundMoney(line.quantity * line.unitPrice),
           })),
+        },
+        installments: {
+          create: installments,
         },
       },
     })
@@ -154,6 +224,7 @@ export async function updateQuote(quoteId: string, formData: FormData) {
 
 export async function setQuoteStatus(quoteId: string, status: QuoteStatus) {
   const session = await requireSession()
+  requireCapability(session, 'manageQuotes')
   const quote = await prisma.quote.findUnique({ where: { id: quoteId } })
   if (!quote) throw new Error('報價不存在')
 
@@ -176,22 +247,34 @@ export async function setQuoteStatus(quoteId: string, status: QuoteStatus) {
   revalidatePath(`/quotes/${quoteId}`)
 }
 
-/** Accept quote → create Order + Project (+ optional deposit receivable). */
-export async function acceptQuote(quoteId: string, formData?: FormData) {
+/** Accept quote → create Order + Project + receivables from installments. */
+export async function acceptQuote(quoteId: string) {
   const session = await requireSession()
+  requireCapability(session, 'acceptQuotes')
+
   const quote = await prisma.quote.findUnique({
     where: { id: quoteId },
-    include: { lines: true, order: true },
+    include: {
+      lines: true,
+      installments: { orderBy: { sortOrder: 'asc' } },
+      order: true,
+    },
   })
   if (!quote) throw new Error('報價不存在')
   if (quote.order) throw new Error('此報價已轉過訂單')
   if (!['DRAFT', 'SENT'].includes(quote.status)) throw new Error('此狀態不可接受')
 
-  const depositPctRaw = formData ? Number(formData.get('depositPercent') || 30) : 30
-  const depositPercent = Number.isFinite(depositPctRaw) ? Math.min(Math.max(depositPctRaw, 0), 100) : 30
   const total = roundMoney(quote.lines.reduce((sum, line) => sum + line.amount, 0))
-  const depositAmount = roundMoney((total * depositPercent) / 100)
-  const finalAmount = roundMoney(total - depositAmount)
+  const installments =
+    quote.installments.length > 0
+      ? quote.installments
+      : [
+          { sortOrder: 1, label: '訂金', percent: 30, amount: roundMoney(total * 0.3) },
+          { sortOrder: 2, label: '尾數', percent: 70, amount: roundMoney(total * 0.7) },
+        ]
+  if (quote.installments.length > 0) {
+    assertInstallmentsComplete(installments)
+  }
 
   const orderNumber = await nextOrderNumber()
   const projectCode = await nextProjectCode()
@@ -226,26 +309,18 @@ export async function acceptQuote(quoteId: string, formData?: FormData) {
       },
     })
 
-    if (depositAmount > 0) {
+    for (let i = 0; i < installments.length; i++) {
+      const item = installments[i]
+      if (item.amount <= 0) continue
       await tx.receivable.create({
         data: {
           projectId: project.id,
-          kind: 'DEPOSIT',
-          label: '訂金',
-          amount: depositAmount,
+          kind: receivableKindFromLabel(item.label, i, installments.length),
+          label: `${item.label}（${item.percent}%）`,
+          amount: roundMoney(item.amount),
           status: 'DUE',
-          dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-        },
-      })
-    }
-    if (finalAmount > 0) {
-      await tx.receivable.create({
-        data: {
-          projectId: project.id,
-          kind: 'FINAL',
-          label: '尾數',
-          amount: finalAmount,
-          status: 'DUE',
+          dueDate:
+            i === 0 ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) : null,
         },
       })
     }

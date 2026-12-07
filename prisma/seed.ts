@@ -22,17 +22,57 @@ async function main() {
     },
   })
 
-  const customer = await prisma.customer.upsert({
-    where: { id: '00000000-0000-4000-8000-000000000001' },
+  await prisma.companyProfile.upsert({
+    where: { id: 'default' },
     update: {},
     create: {
-      id: '00000000-0000-4000-8000-000000000001',
-      name: '示範客戶',
-      phone: '85291110001',
+      id: 'default',
+      companyName: '示範工程有限公司',
+      tagline: '室內裝修 · 拆建 · 維修',
+      address: '香港九龍示範道 1 號',
+      phone: '85221234567',
+      email: 'hello@example.com',
+      bankInfo: '銀行轉帳：示範銀行 123-456-789012\n抬頭：示範工程有限公司',
+      defaultTerms: '1. 報價有效期 14 日。\n2. 開工後如有後加／減單，另行確認。\n3. 保固期以完工日起計 6 個月（耗材除外）。',
+      footerText: '示範工程有限公司 · 謝謝惠顧',
     },
   })
 
-  const existingQuote = await prisma.quote.findUnique({ where: { number: 'Q-2027-0001' } })
+  const templateCount = await prisma.quoteTemplate.count()
+  if (templateCount === 0) {
+    await prisma.quoteTemplate.create({
+      data: {
+        name: '標準裝修報價',
+        isDefault: true,
+        terms:
+          '1. 報價有效期 14 日。\n2. 材料以同等或以上規格為準。\n3. 工期按現場實際情況調整，雙方另行確認。',
+        paymentMethod: '銀行轉帳或支票；詳見付款期數。',
+      },
+    })
+  }
+
+  const customer = await prisma.customer.upsert({
+    where: { id: '00000000-0000-4000-8000-000000000001' },
+    update: {
+      companyName: '示範客戶公司',
+      title: '負責人',
+      address: '香港示範區示範街 88 號',
+    },
+    create: {
+      id: '00000000-0000-4000-8000-000000000001',
+      name: '陳先生',
+      companyName: '示範客戶公司',
+      title: '負責人',
+      phone: '85291110001',
+      email: 'client@example.com',
+      address: '香港示範區示範街 88 號',
+    },
+  })
+
+  const existingQuote = await prisma.quote.findUnique({
+    where: { number: 'Q-2027-0001' },
+    include: { installments: true },
+  })
   if (!existingQuote) {
     await prisma.quote.create({
       data: {
@@ -42,6 +82,9 @@ async function main() {
         customerId: customer.id,
         createdById: admin.id,
         notes: 'seed 資料',
+        terms:
+          '1. 報價有效期 14 日。\n2. 開工後如有後加／減單，另行確認。',
+        paymentMethod: '銀行轉帳：示範銀行 123-456-789012',
         lines: {
           create: [
             {
@@ -60,7 +103,22 @@ async function main() {
             },
           ],
         },
+        installments: {
+          create: [
+            { sortOrder: 1, label: '訂金', percent: 40, amount: 5000 },
+            { sortOrder: 2, label: '開工前', percent: 30, amount: 3750 },
+            { sortOrder: 3, label: '完工／尾數', percent: 30, amount: 3750 },
+          ],
+        },
       },
+    })
+  } else if (existingQuote.installments.length === 0) {
+    await prisma.quoteInstallment.createMany({
+      data: [
+        { quoteId: existingQuote.id, sortOrder: 1, label: '訂金', percent: 40, amount: 5000 },
+        { quoteId: existingQuote.id, sortOrder: 2, label: '開工前', percent: 30, amount: 3750 },
+        { quoteId: existingQuote.id, sortOrder: 3, label: '完工／尾數', percent: 30, amount: 3750 },
+      ],
     })
   }
 

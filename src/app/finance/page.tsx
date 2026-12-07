@@ -1,9 +1,16 @@
+import { redirect } from 'next/navigation'
+import { getSession } from '@/lib/auth'
+import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
 
 export const dynamic = 'force-dynamic'
 
 export default async function FinancePage() {
+  const session = await getSession().catch(() => null)
+  if (!session) redirect('/login')
+  if (!can(session, 'viewFinance')) redirect('/')
+
   let income = 0
   let expense = 0
   let dbError = ''

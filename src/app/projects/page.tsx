@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
@@ -8,6 +9,7 @@ export const dynamic = 'force-dynamic'
 export default async function ProjectsPage() {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
+  if (!can(session, 'viewProjects')) redirect('/')
 
   let projects: Array<{
     id: string

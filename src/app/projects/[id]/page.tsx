@@ -1,8 +1,10 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
+import { addProjectUpdate } from '@/app/actions/projects'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,6 +15,7 @@ export default async function ProjectDetailPage({
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
+  if (!can(session, 'viewProjects')) redirect('/')
 
   const { id } = await params
   const project = await prisma.project.findUnique({
@@ -24,7 +27,7 @@ export default async function ProjectDetailPage({
       changeOrders: { orderBy: { createdAt: 'desc' }, take: 5 },
       updates: {
         orderBy: { createdAt: 'desc' },
-        take: 10,
+        take: 30,
         include: { author: { select: { name: true } } },
       },
     },
@@ -40,9 +43,16 @@ export default async function ProjectDetailPage({
 
   const receivableTotal = project.receivables.reduce((s, r) => s + r.amount, 0)
   const paidTotal = project.receivables.reduce((s, r) => s + r.paidAmount, 0)
+  const canUpdate = can(session, 'updateProjectLog')
+  const canSeeFinance = can(session, 'viewFinance')
+
+  async function postUpdate(formData: FormData) {
+    'use server'
+    await addProjectUpdate(id, formData)
+  }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{project.code}</p>
@@ -58,55 +68,108 @@ export default async function ProjectDetailPage({
         </Link>
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">應收合計</div>
-          <div className="mt-2 text-lg font-semibold">{formatHkd(receivableTotal)}</div>
-        </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">已收</div>
-          <div className="mt-2 text-lg font-semibold">{formatHkd(paidTotal)}</div>
-        </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">未收</div>
-          <div className="mt-2 text-lg font-semibold">{formatHkd(receivableTotal - paidTotal)}</div>
-        </div>
-      </section>
+      {canSeeFinance ? (
+        <section className="grid grid-cols-3 gap-2 sm:gap-4">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
+              應收
+            </div>
+            <div className="mt-1 text-sm font-semibold sm:text-lg">{formatHkd(receivableTotal)}</div>
+          </div>
+          <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
+              已收
+            </div>
+            <div className="mt-1 text-sm font-semibold sm:text-lg">{formatHkd(paidTotal)}</div>
+          </div>
+          <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
+              未收
+            </div>
+            <div className="mt-1 text-sm font-semibold sm:text-lg">
+              {formatHkd(receivableTotal - paidTotal)}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {project.order?.quote ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
           來源報價{' '}
-          <Link href={`/quotes/${project.order.quote.id}`} className="font-semibold underline">
-            {project.order.quote.number}
-          </Link>
+          {can(session, 'manageQuotes') || can(session, 'viewFinance') ? (
+            <Link href={`/quotes/${project.order.quote.id}`} className="font-semibold underline">
+              {project.order.quote.number}
+            </Link>
+          ) : (
+            <span className="font-semibold">{project.order.quote.number}</span>
+          )}
+        </section>
+      ) : null}
+
+      {canUpdate ? (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+          <h2 className="text-sm font-semibold text-zinc-900">新增項目日誌</h2>
+          <form action={postUpdate} className="mt-3 space-y-3">
+            <textarea
+              name="body"
+              required
+              rows={3}
+              placeholder="現場進度、材料到貨、客戶溝通…"
+              className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-base sm:text-sm"
+            />
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
+            >
+              發佈更新
+            </button>
+          </form>
         </section>
       ) : null}
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-zinc-900">應收帳</h2>
-        {project.receivables.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-500">尚無應收（Phase 3 可細管收款）。</p>
+        <h2 className="text-sm font-semibold text-zinc-900">項目日誌</h2>
+        {project.updates.length === 0 ? (
+          <p className="mt-2 text-sm text-zinc-500">尚無日誌</p>
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100 text-sm">
-            {project.receivables.map((r) => (
-              <li key={r.id} className="flex justify-between py-2">
-                <span>
-                  {r.label} · {r.kind} · {r.status}
-                </span>
-                <span className="font-medium">
-                  {formatHkd(r.paidAmount)} / {formatHkd(r.amount)}
-                </span>
+          <ul className="mt-3 space-y-2 text-sm">
+            {project.updates.map((u) => (
+              <li key={u.id} className="rounded-xl bg-zinc-50 px-3 py-2">
+                <div className="whitespace-pre-wrap text-zinc-900">{u.body}</div>
+                <div className="mt-1 text-xs text-zinc-500">
+                  {u.createdAt.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })} · {u.author.name}
+                </div>
               </li>
             ))}
           </ul>
         )}
       </section>
 
+      {canSeeFinance ? (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+          <h2 className="text-sm font-semibold text-zinc-900">應收帳（依報價期數）</h2>
+          {project.receivables.length === 0 ? (
+            <p className="mt-2 text-sm text-zinc-500">尚無應收</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-zinc-100 text-sm">
+              {project.receivables.map((r) => (
+                <li key={r.id} className="flex justify-between gap-3 py-2">
+                  <span>
+                    {r.label}
+                    <span className="ml-2 text-xs text-zinc-400">{r.status}</span>
+                  </span>
+                  <span className="font-medium">
+                    {formatHkd(r.paidAmount)} / {formatHkd(r.amount)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-zinc-900">更新日誌（系統）</h2>
-          <span className="text-xs text-zinc-400">Phase 2 加人手動動態／後加單 UI</span>
-        </div>
+        <h2 className="text-sm font-semibold text-zinc-900">系統審計</h2>
         {audit.length === 0 ? (
           <p className="mt-2 text-sm text-zinc-500">尚無紀錄</p>
         ) : (
@@ -115,7 +178,7 @@ export default async function ProjectDetailPage({
               <li key={e.id} className="rounded-xl bg-zinc-50 px-3 py-2">
                 <div className="font-medium text-zinc-900">{e.summary}</div>
                 <div className="text-xs text-zinc-500">
-                  {e.createdAt.toISOString().replace('T', ' ').slice(0, 16)}
+                  {e.createdAt.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })}
                   {e.actor ? ` · ${e.actor.name}` : ''}
                 </div>
               </li>

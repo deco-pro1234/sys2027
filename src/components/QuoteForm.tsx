@@ -2,12 +2,33 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
-import { formatHkd } from '@/lib/money'
+import { formatHkd, roundMoney } from '@/lib/money'
+import { DEFAULT_INSTALLMENTS, installmentPercentTotal } from '@/lib/installments'
 
 export type QuoteFormLine = {
   description: string
   quantity: number
   unitPrice: number
+}
+
+export type QuoteFormInstallment = {
+  label: string
+  percent: number
+}
+
+type CustomerOption = {
+  id: string
+  name: string
+  phone: string | null
+  companyName?: string | null
+}
+
+type TemplateOption = {
+  id: string
+  name: string
+  terms: string | null
+  paymentMethod: string | null
+  isDefault?: boolean
 }
 
 type Props = {
@@ -16,35 +37,74 @@ type Props = {
   initial?: {
     title?: string
     notes?: string | null
+    terms?: string | null
+    paymentMethod?: string | null
+    templateId?: string | null
     customerId?: string | null
     customerName?: string
     customerPhone?: string
+    customerCompany?: string
     lines?: QuoteFormLine[]
+    installments?: QuoteFormInstallment[]
   }
-  customers?: Array<{ id: string; name: string; phone: string | null }>
+  customers?: CustomerOption[]
+  templates?: TemplateOption[]
+  defaultTerms?: string | null
+  defaultPaymentMethod?: string | null
 }
 
-export default function QuoteForm({ action, submitLabel, initial, customers = [] }: Props) {
+export default function QuoteForm({
+  action,
+  submitLabel,
+  initial,
+  customers = [],
+  templates = [],
+  defaultTerms,
+  defaultPaymentMethod,
+}: Props) {
+  const defaultTemplate = templates.find((t) => t.isDefault) || templates[0]
   const [title, setTitle] = useState(initial?.title || '')
   const [notes, setNotes] = useState(initial?.notes || '')
+  const [terms, setTerms] = useState(initial?.terms || defaultTerms || defaultTemplate?.terms || '')
+  const [paymentMethod, setPaymentMethod] = useState(
+    initial?.paymentMethod || defaultPaymentMethod || defaultTemplate?.paymentMethod || ''
+  )
+  const [templateId, setTemplateId] = useState(initial?.templateId || defaultTemplate?.id || '')
   const [customerId, setCustomerId] = useState(initial?.customerId || '')
   const [customerName, setCustomerName] = useState(initial?.customerName || '')
   const [customerPhone, setCustomerPhone] = useState(initial?.customerPhone || '')
+  const [customerCompany, setCustomerCompany] = useState(initial?.customerCompany || '')
   const [lines, setLines] = useState<QuoteFormLine[]>(
-    initial?.lines?.length
-      ? initial.lines
-      : [{ description: '', quantity: 1, unitPrice: 0 }]
+    initial?.lines?.length ? initial.lines : [{ description: '', quantity: 1, unitPrice: 0 }]
+  )
+  const [installments, setInstallments] = useState<QuoteFormInstallment[]>(
+    initial?.installments?.length
+      ? initial.installments
+      : DEFAULT_INSTALLMENTS.map((item) => ({ label: item.label, percent: item.percent }))
   )
   const [error, setError] = useState('')
   const [pending, startTransition] = useTransition()
 
   const total = useMemo(
-    () => lines.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.unitPrice) || 0), 0),
+    () =>
+      roundMoney(
+        lines.reduce(
+          (sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.unitPrice) || 0),
+          0
+        )
+      ),
     [lines]
   )
 
+  const percentSum = useMemo(() => installmentPercentTotal(installments), [installments])
+  const percentOk = Math.abs(percentSum - 100) <= 0.01
+
   function updateLine(index: number, patch: Partial<QuoteFormLine>) {
     setLines((prev) => prev.map((line, i) => (i === index ? { ...line, ...patch } : line)))
+  }
+
+  function updateInstallment(index: number, patch: Partial<QuoteFormInstallment>) {
+    setInstallments((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)))
   }
 
   function onCustomerPick(id: string) {
@@ -53,14 +113,29 @@ export default function QuoteForm({ action, submitLabel, initial, customers = []
     if (found) {
       setCustomerName(found.name)
       setCustomerPhone(found.phone || '')
+      setCustomerCompany(found.companyName || '')
+    }
+  }
+
+  function onTemplatePick(id: string) {
+    setTemplateId(id)
+    const found = templates.find((t) => t.id === id)
+    if (found) {
+      if (found.terms) setTerms(found.terms)
+      if (found.paymentMethod) setPaymentMethod(found.paymentMethod)
     }
   }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
+    if (!percentOk) {
+      setError(`付款期數百分比合計須為 100%（目前 ${percentSum}%）`)
+      return
+    }
     const formData = new FormData(e.currentTarget)
     formData.set('linesJson', JSON.stringify(lines))
+    formData.set('installmentsJson', JSON.stringify(installments))
     startTransition(async () => {
       try {
         await action(formData)
@@ -72,12 +147,12 @@ export default function QuoteForm({ action, submitLabel, initial, customers = []
   }
 
   const inputClass =
-    'w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-zinc-900'
+    'w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base outline-none focus:border-zinc-900 sm:text-sm'
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
+    <form onSubmit={onSubmit} className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
+      <div className="grid gap-4">
+        <div>
           <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
             報價標題
           </label>
@@ -93,52 +168,63 @@ export default function QuoteForm({ action, submitLabel, initial, customers = []
 
         <div>
           <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            既有客戶（可選）
+            聯絡人（可選）
           </label>
-          <select
-            value={customerId}
-            onChange={(e) => onCustomerPick(e.target.value)}
-            className={inputClass}
-          >
-            <option value="">新客戶／手填</option>
+          <select value={customerId} onChange={(e) => onCustomerPick(e.target.value)} className={inputClass}>
+            <option value="">新聯絡人／手填</option>
             {customers.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {c.companyName ? `${c.companyName} · ${c.name}` : c.name}
               </option>
             ))}
           </select>
           <input type="hidden" name="customerId" value={customerId} />
         </div>
 
-        <div>
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            客戶電話
-          </label>
-          <input
-            name="customerPhone"
-            value={customerPhone}
-            onChange={(e) => setCustomerPhone(e.target.value)}
-            className={inputClass}
-            placeholder="8529xxxxxxx"
-          />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              聯絡人姓名
+            </label>
+            <input
+              name="customerName"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              className={inputClass}
+              placeholder="姓名"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              電話
+            </label>
+            <input
+              name="customerPhone"
+              value={customerPhone}
+              onChange={(e) => setCustomerPhone(e.target.value)}
+              className={inputClass}
+              placeholder="8529xxxxxxx"
+              inputMode="tel"
+            />
+          </div>
         </div>
 
-        <div className="sm:col-span-2">
+        <div>
           <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            客戶名稱
+            公司名稱
           </label>
           <input
-            name="customerName"
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
+            name="customerCompany"
+            value={customerCompany}
+            onChange={(e) => setCustomerCompany(e.target.value)}
             className={inputClass}
-            placeholder="公司或聯絡人"
+            placeholder="客戶公司"
           />
         </div>
       </div>
 
       <div>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between gap-2">
           <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500">明細行</label>
           <button
             type="button"
@@ -150,43 +236,164 @@ export default function QuoteForm({ action, submitLabel, initial, customers = []
         </div>
         <div className="space-y-3">
           {lines.map((line, index) => (
-            <div key={index} className="grid gap-2 rounded-xl border border-zinc-100 bg-zinc-50 p-3 sm:grid-cols-12">
+            <div key={index} className="space-y-2 rounded-xl border border-zinc-100 bg-zinc-50 p-3">
               <input
                 value={line.description}
                 onChange={(e) => updateLine(index, { description: e.target.value })}
-                className={`${inputClass} sm:col-span-6`}
+                className={inputClass}
                 placeholder="工作項目說明"
               />
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={line.quantity}
-                onChange={(e) => updateLine(index, { quantity: Number(e.target.value) })}
-                className={`${inputClass} sm:col-span-2`}
-                placeholder="數量"
-              />
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={line.unitPrice}
-                onChange={(e) => updateLine(index, { unitPrice: Number(e.target.value) })}
-                className={`${inputClass} sm:col-span-3`}
-                placeholder="單價"
-              />
-              <button
-                type="button"
-                onClick={() => setLines((prev) => prev.filter((_, i) => i !== index))}
-                className="rounded-lg text-xs font-semibold text-red-600 sm:col-span-1"
-                disabled={lines.length <= 1}
-              >
-                刪
-              </button>
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={line.quantity}
+                  onChange={(e) => updateLine(index, { quantity: Number(e.target.value) })}
+                  className={inputClass}
+                  placeholder="數量"
+                  inputMode="decimal"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={line.unitPrice}
+                  onChange={(e) => updateLine(index, { unitPrice: Number(e.target.value) })}
+                  className={inputClass}
+                  placeholder="單價"
+                  inputMode="decimal"
+                />
+                <button
+                  type="button"
+                  onClick={() => setLines((prev) => prev.filter((_, i) => i !== index))}
+                  className="rounded-xl text-sm font-semibold text-red-600"
+                  disabled={lines.length <= 1}
+                >
+                  刪除
+                </button>
+              </div>
+              <div className="text-right text-xs text-zinc-500">
+                小計 {formatHkd((Number(line.quantity) || 0) * (Number(line.unitPrice) || 0))}
+              </div>
             </div>
           ))}
         </div>
         <div className="mt-3 text-right text-sm font-semibold text-zinc-900">合計 {formatHkd(total)}</div>
+      </div>
+
+      <div>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            付款期數
+          </label>
+          <button
+            type="button"
+            onClick={() => setInstallments((prev) => [...prev, { label: '', percent: 0 }])}
+            className="rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-700"
+          >
+            加一期
+          </button>
+        </div>
+        <div className="space-y-3">
+          {installments.map((item, index) => {
+            const amount = roundMoney((total * (Number(item.percent) || 0)) / 100)
+            return (
+              <div key={index} className="space-y-2 rounded-xl border border-zinc-100 bg-zinc-50 p-3">
+                <input
+                  value={item.label}
+                  onChange={(e) => updateInstallment(index, { label: e.target.value })}
+                  className={inputClass}
+                  placeholder="期數名稱（如：訂金／開工前／拆卸完成）"
+                />
+                <div className="grid grid-cols-[1fr_auto] items-center gap-2">
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      value={item.percent}
+                      onChange={(e) => updateInstallment(index, { percent: Number(e.target.value) })}
+                      className={inputClass}
+                      placeholder="%"
+                      inputMode="decimal"
+                    />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-zinc-400">
+                      %
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInstallments((prev) => prev.filter((_, i) => i !== index))}
+                    className="px-2 text-sm font-semibold text-red-600"
+                    disabled={installments.length <= 1}
+                  >
+                    刪
+                  </button>
+                </div>
+                <div className="text-right text-xs text-zinc-500">金額約 {formatHkd(amount)}</div>
+              </div>
+            )
+          })}
+        </div>
+        <div
+          className={`mt-3 text-sm font-semibold ${percentOk ? 'text-emerald-700' : 'text-amber-700'}`}
+        >
+          份額合計 {percentSum}% {percentOk ? '✓ 完整' : '（須為 100%）'}
+        </div>
+      </div>
+
+      {templates.length > 0 ? (
+        <div>
+          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            報價模版
+          </label>
+          <select
+            name="templateId"
+            value={templateId}
+            onChange={(e) => onTemplatePick(e.target.value)}
+            className={inputClass}
+          >
+            <option value="">不使用模版</option>
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+                {t.isDefault ? '（預設）' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : (
+        <input type="hidden" name="templateId" value={templateId} />
+      )}
+
+      <div>
+        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          條款細則
+        </label>
+        <textarea
+          name="terms"
+          value={terms}
+          onChange={(e) => setTerms(e.target.value)}
+          rows={4}
+          className={inputClass}
+          placeholder="工程範圍、保固、工期、責任條款等"
+        />
+      </div>
+
+      <div>
+        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          付款方法
+        </label>
+        <textarea
+          name="paymentMethod"
+          value={paymentMethod}
+          onChange={(e) => setPaymentMethod(e.target.value)}
+          rows={3}
+          className={inputClass}
+          placeholder="銀行轉帳資料、支票抬頭等"
+        />
       </div>
 
       <div>
@@ -195,9 +402,9 @@ export default function QuoteForm({ action, submitLabel, initial, customers = []
           name="notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          rows={3}
+          rows={2}
           className={inputClass}
-          placeholder="條款、工期、注意事項"
+          placeholder="內部備註（可選）"
         />
       </div>
 
@@ -205,8 +412,8 @@ export default function QuoteForm({ action, submitLabel, initial, customers = []
 
       <button
         type="submit"
-        disabled={pending}
-        className="rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+        disabled={pending || !percentOk}
+        className="w-full rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
       >
         {pending ? '儲存中…' : submitLabel}
       </button>

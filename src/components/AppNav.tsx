@@ -1,46 +1,108 @@
-import Link from 'next/link'
-import type { SessionUser } from '@/lib/auth'
+'use client'
 
-const links = [
-  { href: '/', label: '總覽' },
-  { href: '/quotes', label: '報價' },
-  { href: '/projects', label: '項目' },
-  { href: '/finance', label: '財務' },
-  { href: '/settings/whatsapp', label: 'WhatsApp' },
-]
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import type { SessionUser } from '@/lib/auth'
+import { ROLE_LABELS, navLinksFor } from '@/lib/roles'
 
 export default function AppNav({ user }: { user: SessionUser | null }) {
+  const pathname = usePathname()
+  const links = navLinksFor(user)
+  const primary = links.filter((l) =>
+    ['/', '/quotes', '/contacts', '/projects', '/finance'].includes(l.href)
+  )
+  const secondary = links.filter((l) => !primary.includes(l))
+
   return (
-    <header className="border-b border-zinc-200 bg-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="text-sm font-semibold tracking-tight text-zinc-900">
+    <>
+      <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-3 py-2.5 sm:px-4">
+          <Link href="/" className="shrink-0 text-sm font-semibold tracking-tight text-zinc-900">
             sys2027
           </Link>
-          <nav className="flex flex-wrap gap-1">
-            {links.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="rounded-lg px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
-              >
-                {link.label}
-              </Link>
-            ))}
+          <nav className="hidden items-center gap-0.5 md:flex">
+            {links.map((link) => {
+              const active =
+                link.href === '/'
+                  ? pathname === '/'
+                  : pathname === link.href || pathname.startsWith(`${link.href}/`)
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`rounded-lg px-2.5 py-1.5 text-sm ${
+                    active
+                      ? 'bg-zinc-900 text-white'
+                      : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              )
+            })}
           </nav>
+          <div className="min-w-0 text-right text-xs text-zinc-500 sm:text-sm">
+            {user ? (
+              <div className="truncate">
+                <span className="font-medium text-zinc-800">{user.name}</span>
+                <span className="mx-1 text-zinc-300">·</span>
+                <span>{ROLE_LABELS[user.role] || user.role}</span>
+              </div>
+            ) : (
+              <Link href="/login" className="font-medium text-zinc-900">
+                登入
+              </Link>
+            )}
+          </div>
         </div>
-        <div className="text-sm text-zinc-500">
-          {user ? (
-            <span>
-              {user.name} · {user.role === 'ADMIN' ? '管理者' : '職員'}
-            </span>
-          ) : (
-            <Link href="/login" className="font-medium text-zinc-900">
-              登入
-            </Link>
-          )}
-        </div>
-      </div>
-    </header>
+        {secondary.length > 0 && user ? (
+          <div className="border-t border-zinc-100 px-3 py-1.5 md:hidden">
+            <div className="mx-auto flex max-w-3xl gap-1 overflow-x-auto pb-0.5">
+              {secondary.map((link) => {
+                const active = pathname === link.href || pathname.startsWith(`${link.href}/`)
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
+                      active ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-600'
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
+      </header>
+
+      {user ? (
+        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+          <div className="mx-auto grid max-w-3xl grid-cols-5">
+            {primary.map((link) => {
+              const active =
+                link.href === '/'
+                  ? pathname === '/'
+                  : pathname === link.href || pathname.startsWith(`${link.href}/`)
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`flex flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium ${
+                    active ? 'text-zinc-900' : 'text-zinc-400'
+                  }`}
+                >
+                  <span
+                    className={`h-1 w-6 rounded-full ${active ? 'bg-zinc-900' : 'bg-transparent'}`}
+                  />
+                  {link.label}
+                </Link>
+              )
+            })}
+          </div>
+        </nav>
+      ) : null}
+    </>
   )
 }

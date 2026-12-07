@@ -18,7 +18,7 @@ cp .env.example .env
 # fill DATABASE_URL, AUTH_SECRET, WhatsApp secrets
 
 npm install
-npx prisma migrate dev --name init
+npx prisma migrate deploy
 npm run db:seed
 npm run dev
 ```
@@ -27,9 +27,19 @@ npm run dev
 
 逐步說明：[`docs/RAILWAY_DEPLOY.md`](docs/RAILWAY_DEPLOY.md)
 
-摘要：連 GitHub `main` → 加 PostgreSQL → 掛 `DATABASE_URL` → 設 `AUTH_SECRET` 等 → Generate Domain → Shell 跑一次 `npm run db:seed`。
+摘要：連 GitHub `main` → 加 PostgreSQL → 掛 `DATABASE_URL` → 設 `AUTH_SECRET` 等 → Generate Domain。  
+`start:prod` 會自動 `prisma migrate deploy` + ensure-admin。部署後可再跑一次 `npm run db:seed`。
 
 Default seed admin: `admin@example.com` / `changeme123` (or `SEED_ADMIN_PASSWORD`).
+
+## Roles
+
+| 角色 | 能力 |
+|------|------|
+| ADMIN | 全部（公司／用戶／模版／報價／財務／WhatsApp） |
+| FINANCE | 財務、接受報價、WhatsApp、項目日誌 |
+| QUOTER | 報價、聯絡人、模版、項目日誌 |
+| UPDATER | 僅項目日誌更新 |
 
 ## WhatsApp Gateway
 
@@ -46,6 +56,7 @@ Do **not** open a second WhatsApp Web client in this app.
 |--------|---------|
 | `npm run dev` | Local Next.js |
 | `npm run build` | Production build |
+| `npm run start:prod` | migrate + ensure-admin + next start |
 | `npm run db:migrate` | `prisma migrate dev` |
 | `npm run db:seed` | Seed admin + sample quote |
 | `npm run db:generate` | `prisma generate` |
@@ -57,15 +68,17 @@ See [`docs/SHIPPING_ROADMAP.md`](docs/SHIPPING_ROADMAP.md).
 | Phase | Status |
 |-------|--------|
 | 0 Skeleton | Done |
-| 1 Quote → Order → Project (+ UI) | Done on `main` |
-| 2 Project timeline + change orders | Next |
-| 3 Receivables + ledger | Later |
-| 4 WhatsApp collection live | Later |
+| 1 Quote → Order → Project | Done |
+| 2 Mobile + PDF + installments + contacts + company + templates + 4 roles | Done on `main` |
+| 3 Change-order UI polish | Next |
+| 4 Receivables + ledger deep UI | Later |
+| 5 WhatsApp collection live | Later |
 
-### Phase 1 acceptance
+### Phase 2 acceptance
 
-1. Login → **新增報價** with lines  
-2. Open quote → **確認接受** (set deposit %)  
-3. Land on project detail with deposit/final receivables + audit log  
-4. Quote list shows `ACCEPTED`; projects list shows new code  
-
+1. 手機瀏覽器底部導航可用  
+2. **公司設定**上傳 LOGO／水印；**聯絡人**填公司資料  
+3. **報價模版**設條款／付款方法；新建報價可套用  
+4. 付款期數可增減、自訂名稱，合計須 100%  
+5. 報價詳情 **下載 PDF**／預覽列印  
+6. 接受報價後應收依期數建立；UPDATER 僅能寫項目日誌  

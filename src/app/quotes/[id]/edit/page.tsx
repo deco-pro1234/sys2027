@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { updateQuote } from '@/app/actions/quotes'
 import QuoteForm from '@/components/QuoteForm'
@@ -14,12 +15,14 @@ export default async function EditQuotePage({
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
+  if (!can(session, 'manageQuotes')) redirect('/')
 
   const { id } = await params
   const quote = await prisma.quote.findUnique({
     where: { id },
     include: {
       lines: { orderBy: { sortOrder: 'asc' } },
+      installments: { orderBy: { sortOrder: 'asc' } },
       customer: true,
     },
   })
@@ -28,10 +31,14 @@ export default async function EditQuotePage({
     redirect(`/quotes/${id}`)
   }
 
-  const customers = await prisma.customer.findMany({
-    orderBy: { name: 'asc' },
-    select: { id: true, name: true, phone: true },
-  })
+  const [customers, templates, company] = await Promise.all([
+    prisma.customer.findMany({
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, phone: true, companyName: true },
+    }),
+    prisma.quoteTemplate.findMany({ orderBy: [{ isDefault: 'desc' }, { name: 'asc' }] }),
+    prisma.companyProfile.findUnique({ where: { id: 'default' } }),
+  ])
 
   async function save(formData: FormData) {
     'use server'
@@ -53,16 +60,27 @@ export default async function EditQuotePage({
         action={save}
         submitLabel="儲存變更"
         customers={customers}
+        templates={templates}
+        defaultTerms={company?.defaultTerms}
+        defaultPaymentMethod={company?.bankInfo}
         initial={{
           title: quote.title,
           notes: quote.notes,
+          terms: quote.terms,
+          paymentMethod: quote.paymentMethod,
+          templateId: quote.templateId,
           customerId: quote.customerId,
           customerName: quote.customer?.name || '',
           customerPhone: quote.customer?.phone || '',
+          customerCompany: quote.customer?.companyName || '',
           lines: quote.lines.map((line) => ({
             description: line.description,
             quantity: line.quantity,
             unitPrice: line.unitPrice,
+          })),
+          installments: quote.installments.map((item) => ({
+            label: item.label,
+            percent: item.percent,
           })),
         }}
       />
