@@ -412,7 +412,7 @@ export default function ProjectScheduleSection({
                       </div>
                       <div className="flex flex-wrap gap-1">
                         <Link
-                          href={`/schedule/items/${item.id}/print?autodownload=1`}
+                          href={`/schedule/items/${item.id}/print`}
                           className="rounded-lg bg-zinc-900 px-2 py-1 text-xs font-semibold text-white"
                         >
                           生成 PDF
