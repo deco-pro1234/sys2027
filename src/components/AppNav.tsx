@@ -16,7 +16,7 @@ export default function AppNav({ user }: { user: SessionUser | null }) {
 
   if (isPrintView) return null
   // Mobile bottom bar: keep core ops links the user can see (max 5).
-  const preferredPrimary = ['/', '/quotes', '/contacts', '/projects', '/finance']
+  const preferredPrimary = ['/', '/quotes', '/projects', '/schedule', '/finance']
   const primary = preferredPrimary
     .map((href) => links.find((l) => l.href === href))
     .filter((l): l is (typeof links)[number] => Boolean(l))

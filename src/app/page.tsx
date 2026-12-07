@@ -16,6 +16,7 @@ export default async function HomePage() {
     { href: '/quotes', label: '報價列表', show: can(session, 'manageQuotes') },
     { href: '/contacts', label: '聯絡人', show: can(session, 'manageContacts') },
     { href: '/projects', label: '項目', show: can(session, 'viewProjects') },
+    { href: '/schedule', label: '工作排程總覽', show: can(session, 'viewProjects') },
     { href: '/finance', label: '財務', show: can(session, 'viewFinance') },
     { href: '/settings/company', label: '公司設定', show: can(session, 'manageCompany') },
     { href: '/settings/templates', label: '報價模版', show: can(session, 'manageTemplates') },

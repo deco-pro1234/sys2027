@@ -56,6 +56,7 @@ export function navLinksFor(user: SessionUser | null) {
     { href: '/quotes', label: '報價', cap: 'viewQuotes' as Capability | null },
     { href: '/contacts', label: '聯絡人', cap: 'manageContacts' as Capability | null },
     { href: '/projects', label: '項目', cap: 'viewProjects' as Capability | null },
+    { href: '/schedule', label: '排程', cap: 'viewProjects' as Capability | null },
     { href: '/finance', label: '財務', cap: 'viewFinance' as Capability | null },
     { href: '/settings/company', label: '公司', cap: 'manageCompany' as Capability | null },
     { href: '/settings/templates', label: '模版', cap: 'manageTemplates' as Capability | null },
