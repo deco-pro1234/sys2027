@@ -19,6 +19,15 @@
 
 ## 2026-12-08
 
+### Phase 3b — 全站排程總覽
+
+- `/schedule` 列表＋月曆；篩選月／期間／未來 N 月
+- `/schedule/print/list`、`/schedule/print/calendar` PDF
+- Schema：`ReminderChannel`、`NotificationRule.channel`、`ReminderDispatchLog.scheduleItemId`／`provider`
+- `src/lib/schedule-hub.ts`、`src/lib/reminders/channels.ts`
+- migration `20261208070000_schedule_hub_reminder_channels`
+- 導航「排程」
+
 ### 品牌
 
 - 站名 **deco sys**；Logo `public/brand/deco-sys-logo.jpg`、`src/app/icon.jpg`

@@ -4,7 +4,9 @@ import { sendTextMessage } from '@/lib/whatsapp/gateway'
 import { formatHkd } from '@/lib/money'
 
 /**
- * Cron endpoint for receivable due reminders.
+ * Cron endpoint for receivable due reminders (WhatsApp).
+ * Schedule-due + EMAIL/Resend channels are reserved via ReminderChannel /
+ * scheduleItemId on ReminderDispatchLog — wire in a later iteration.
  * Protect with CRON_SECRET header: Authorization: Bearer <CRON_SECRET>
  */
 export async function POST(request: Request) {
