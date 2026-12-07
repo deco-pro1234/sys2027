@@ -235,6 +235,23 @@ export async function deleteProjectScheduleItem(projectId: string, itemId: strin
 const MAX_SCHEDULE_ATTACHMENTS = 20
 const MAX_ATTACHMENT_BYTES = 3.5 * 1024 * 1024
 
+function collectUploadBlobs(formData: FormData) {
+  const entries = formData.getAll('files')
+  const blobs: Array<{ blob: Blob; name: string }> = []
+  for (const entry of entries) {
+    if (typeof entry === 'string') continue
+    // Next/undici may yield File or Blob; avoid brittle instanceof File
+    const anyEntry = entry as Blob & { name?: string; size: number }
+    if (!anyEntry || typeof anyEntry.arrayBuffer !== 'function') continue
+    if (!anyEntry.size || anyEntry.size <= 0) continue
+    blobs.push({
+      blob: anyEntry,
+      name: typeof anyEntry.name === 'string' && anyEntry.name ? anyEntry.name : 'upload.bin',
+    })
+  }
+  return blobs
+}
+
 export async function uploadScheduleItemAttachments(
   projectId: string,
   itemId: string,
@@ -250,40 +267,56 @@ export async function uploadScheduleItemAttachments(
   if (!item) throw new Error('工作項目不存在')
 
   const { bufferToWebp, webpDataUrl } = await import('@/lib/media/server-webp')
-  const files = formData.getAll('files').filter((f): f is File => f instanceof File && f.size > 0)
+  const files = collectUploadBlobs(formData)
   const sourceNames = formData.getAll('sourceNames').map((v) => String(v || ''))
-  if (files.length === 0) throw new Error('請選擇檔案')
+  if (files.length === 0) {
+    throw new Error('請選擇檔案（未收到上傳內容，請再試一次）')
+  }
 
   if (item._count.attachments + files.length > MAX_SCHEDULE_ATTACHMENTS) {
     throw new Error(`每項工作最多 ${MAX_SCHEDULE_ATTACHMENTS} 張附件`)
   }
 
   let saved = 0
-  for (let i = 0; i < files.length; i++) {
-    const file = files[i]
-    const raw = Buffer.from(await file.arrayBuffer())
-    if (raw.length > MAX_ATTACHMENT_BYTES * 2) {
-      throw new Error(`檔案過大：${file.name}`)
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]
+      const raw = Buffer.from(await file.blob.arrayBuffer())
+      if (raw.length > 12 * 1024 * 1024) {
+        throw new Error(`檔案過大：${file.name}`)
+      }
+      let converted
+      try {
+        converted = await bufferToWebp(raw)
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        throw new Error(`無法轉成 WebP（${sourceNames[i] || file.name}）：${msg}`)
+      }
+      if (converted.size > MAX_ATTACHMENT_BYTES) {
+        throw new Error(`壓縮後仍過大：${file.name}`)
+      }
+      const sourceName = sourceNames[i] || file.name
+      const baseName = (sourceName.replace(/\.[^.]+$/, '') || 'drawing').slice(0, 80)
+      await prisma.attachment.create({
+        data: {
+          projectId,
+          scheduleItemId: itemId,
+          fileUrl: webpDataUrl(converted.buffer),
+          fileName: `${baseName}.webp`,
+          mimeType: 'image/webp',
+          size: converted.size,
+          sourceName: sourceName.slice(0, 200),
+          note: `webp ${converted.width}×${converted.height}`,
+        },
+      })
+      saved += 1
     }
-    const converted = await bufferToWebp(raw)
-    if (converted.size > MAX_ATTACHMENT_BYTES) {
-      throw new Error(`壓縮後仍過大：${file.name}`)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    if (/scheduleItemId|Unknown argument|column .* does not exist/i.test(msg)) {
+      throw new Error('資料庫尚未更新（請部署 migration：schedule_item_attachments）')
     }
-    const sourceName = sourceNames[i] || file.name
-    const baseName = (sourceName.replace(/\.[^.]+$/, '') || 'drawing').slice(0, 80)
-    await prisma.attachment.create({
-      data: {
-        projectId,
-        scheduleItemId: itemId,
-        fileUrl: webpDataUrl(converted.buffer),
-        fileName: `${baseName}.webp`,
-        mimeType: 'image/webp',
-        size: converted.size,
-        sourceName: sourceName.slice(0, 200),
-        note: `webp ${converted.width}×${converted.height}`,
-      },
-    })
-    saved += 1
+    throw err instanceof Error ? err : new Error(msg)
   }
 
   await writeAudit({

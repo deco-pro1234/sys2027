@@ -1,11 +1,9 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  // Schedule attachment uploads (multi-page WebP) need a larger action body.
-  experimental: {
-    serverActions: {
-      bodySizeLimit: '12mb',
-    },
+  // Top-level (not experimental) — default action body is only 1MB.
+  serverActions: {
+    bodySizeLimit: '12mb',
   },
 }
 

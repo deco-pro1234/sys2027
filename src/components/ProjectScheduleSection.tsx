@@ -241,6 +241,7 @@ export default function ProjectScheduleSection({
     setError('')
     try {
       const pages = await convertUploadFilesToWebp(fileList)
+      if (pages.length === 0) throw new Error('沒有可上傳的內容')
       const fd = new FormData()
       for (const page of pages) {
         fd.append('files', page.blob, page.fileName)
@@ -248,7 +249,15 @@ export default function ProjectScheduleSection({
       }
       await uploadScheduleItemAttachments(projectId, itemId, fd)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '上傳失敗')
+      const nested =
+        err && typeof err === 'object' && 'cause' in err && (err as { cause?: unknown }).cause
+      const msg =
+        nested instanceof Error
+          ? nested.message
+          : err instanceof Error
+            ? err.message
+            : '上傳失敗'
+      setError(msg || '上傳失敗')
     } finally {
       setUploadingId(null)
     }

@@ -8,18 +8,29 @@ export type ClientWebpPage = {
 }
 
 const MAX_EDGE = 1600
-const WEBP_QUALITY = 0.72
+const EXPORT_QUALITY = 0.82
 const MAX_PAGES = 20
 
-function canvasToWebpBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+function canvasToImageBlob(canvas: HTMLCanvasElement): Promise<{ blob: Blob; ext: 'webp' | 'jpg' }> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
-      (blob) => {
-        if (!blob) reject(new Error('無法產生 WebP'))
-        else resolve(blob)
+      (webp) => {
+        if (webp && webp.size > 0) {
+          resolve({ blob: webp, ext: 'webp' })
+          return
+        }
+        // Safari / some WebViews: image/webp unsupported → JPEG fallback
+        canvas.toBlob(
+          (jpg) => {
+            if (!jpg || jpg.size === 0) reject(new Error('無法產生圖片（瀏覽器不支援 WebP／JPEG 匯出）'))
+            else resolve({ blob: jpg, ext: 'jpg' })
+          },
+          'image/jpeg',
+          EXPORT_QUALITY
+        )
       },
       'image/webp',
-      WEBP_QUALITY
+      EXPORT_QUALITY
     )
   })
 }
@@ -32,30 +43,20 @@ function fitSize(width: number, height: number) {
   }
 }
 
-async function imageFileToWebp(file: File): Promise<ClientWebpPage> {
-  const bitmap = await createImageBitmap(file)
-  const size = fitSize(bitmap.width, bitmap.height)
-  const canvas = document.createElement('canvas')
-  canvas.width = size.width
-  canvas.height = size.height
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas 不可用')
-  ctx.drawImage(bitmap, 0, 0, size.width, size.height)
-  bitmap.close()
-  const blob = await canvasToWebpBlob(canvas)
-  const base = file.name.replace(/\.[^.]+$/, '') || 'drawing'
+/** Images: send original file; server sharp converts to WebP (more reliable than canvas). */
+async function imageFilePassthrough(file: File): Promise<ClientWebpPage> {
   return {
-    blob,
-    fileName: `${base}.webp`,
+    blob: file,
+    fileName: file.name,
     sourceName: file.name,
     page: 1,
   }
 }
 
-async function pdfFileToWebpPages(file: File): Promise<ClientWebpPage[]> {
+async function pdfFileToPages(file: File): Promise<ClientWebpPage[]> {
   const pdfjs = await import('pdfjs-dist')
-  // Use CDN worker matching installed version when available
-  pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
+  // Same-origin worker (CDN often blocked / version-mismatched)
+  pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.mjs'
 
   const data = new Uint8Array(await file.arrayBuffer())
   const doc = await pdfjs.getDocument({ data }).promise
@@ -73,11 +74,14 @@ async function pdfFileToWebpPages(file: File): Promise<ClientWebpPage[]> {
     canvas.height = Math.ceil(viewport.height)
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('Canvas 不可用')
+    // White background (PDFs can be transparent → black JPEG)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
     await page.render({ canvasContext: ctx, viewport, canvas }).promise
-    const blob = await canvasToWebpBlob(canvas)
+    const { blob, ext } = await canvasToImageBlob(canvas)
     pages.push({
       blob,
-      fileName: pageCount > 1 ? `${base}-p${pageNum}.webp` : `${base}.webp`,
+      fileName: pageCount > 1 ? `${base}-p${pageNum}.${ext}` : `${base}.${ext}`,
       sourceName: pageCount > 1 ? `${file.name} p.${pageNum}` : file.name,
       page: pageNum,
     })
@@ -86,7 +90,7 @@ async function pdfFileToWebpPages(file: File): Promise<ClientWebpPage[]> {
   return pages
 }
 
-/** Convert PDF / PNG / JPG / WebP into one or more WebP blobs for upload. */
+/** Prepare upload payloads: images as-is; PDF pages rendered to WebP/JPEG. */
 export async function convertUploadFilesToWebp(files: FileList | File[]): Promise<ClientWebpPage[]> {
   const list = Array.from(files)
   if (list.length === 0) return []
@@ -96,28 +100,26 @@ export async function convertUploadFilesToWebp(files: FileList | File[]): Promis
     const mime = (file.type || '').toLowerCase()
     const name = file.name.toLowerCase()
     const isPdf = mime === 'application/pdf' || name.endsWith('.pdf')
-    const isImage =
-      mime.startsWith('image/') ||
-      /\.(png|jpe?g|webp)$/i.test(name)
+    const isImage = mime.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(name)
 
     if (isPdf) {
-      out.push(...(await pdfFileToWebpPages(file)))
+      try {
+        out.push(...(await pdfFileToPages(file)))
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        throw new Error(`PDF 轉換失敗（${file.name}）：${msg}`)
+      }
       continue
     }
     if (isImage) {
-      if (mime === 'image/webp' || name.endsWith('.webp')) {
-        // Still re-encode via canvas for size cap
-        out.push(await imageFileToWebp(file))
-      } else {
-        out.push(await imageFileToWebp(file))
-      }
+      out.push(await imageFilePassthrough(file))
       continue
     }
     throw new Error(`不支援的檔案：${file.name}（請用 PDF／PNG／JPG）`)
   }
 
   if (out.length > MAX_PAGES) {
-    throw new Error(`一次最多轉換 ${MAX_PAGES} 頁／圖`)
+    throw new Error(`一次最多轉換／上傳 ${MAX_PAGES} 頁／圖`)
   }
   return out
 }
