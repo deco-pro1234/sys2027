@@ -147,7 +147,9 @@ export default async function QuoteDetailPage({
 
       {quote.notes ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-700">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">備註</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            備註／項目詳情 Remarks / Project Details
+          </div>
           <p className="mt-2 whitespace-pre-wrap">{quote.notes}</p>
         </section>
       ) : null}

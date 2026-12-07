@@ -328,14 +328,16 @@ export default function QuoteForm({
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">備註</label>
+        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          備註／項目詳情 Remarks / Project Details
+        </label>
         <textarea
           name="notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          rows={2}
-          className={inputClass}
-          placeholder="顯示於報價單付款期數上方"
+          rows={3}
+          className={`${inputClass} bg-zinc-50`}
+          placeholder="顯示於報價單付款期數上方（項目詳情、現場安排等）"
         />
       </div>
 
