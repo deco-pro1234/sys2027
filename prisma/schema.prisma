@@ -447,26 +447,33 @@ model ScheduleItem {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  project     Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  attachments Attachment[]
 
   @@index([startsAt])
   @@index([projectId, startsAt])
 }
 
 model Attachment {
-  id        String   @id @default(uuid())
-  fileUrl   String
-  fileName  String?
-  mimeType  String?
-  size      Int?
-  note      String?
-  projectId String?
-  quoteId   String?
-  createdAt DateTime @default(now())
+  id             String   @id @default(uuid())
+  /** data:image/webp;base64,… 或可公開路徑 */
+  fileUrl        String
+  fileName       String?
+  mimeType       String?
+  size           Int?
+  note           String?
+  /** 原始檔名／來源（例如 drawing.pdf p.2） */
+  sourceName     String?
+  projectId      String?
+  quoteId        String?
+  scheduleItemId String?
+  createdAt      DateTime @default(now())
 
-  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project      Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scheduleItem ScheduleItem? @relation(fields: [scheduleItemId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
+  @@index([scheduleItemId])
 }
 
 model WhatsAppTarget {

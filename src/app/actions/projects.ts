@@ -138,6 +138,7 @@ export async function addProjectScheduleItem(projectId: string, formData: FormDa
   })
 
   revalidatePath(`/projects/${projectId}`)
+  revalidatePath('/schedule')
 }
 
 export async function updateProjectScheduleItem(
@@ -176,6 +177,7 @@ export async function updateProjectScheduleItem(
   })
 
   revalidatePath(`/projects/${projectId}`)
+  revalidatePath('/schedule')
 }
 
 export async function toggleProjectScheduleComplete(projectId: string, itemId: string) {
@@ -203,6 +205,7 @@ export async function toggleProjectScheduleComplete(projectId: string, itemId: s
   })
 
   revalidatePath(`/projects/${projectId}`)
+  revalidatePath('/schedule')
 }
 
 export async function deleteProjectScheduleItem(projectId: string, itemId: string) {
@@ -226,4 +229,102 @@ export async function deleteProjectScheduleItem(projectId: string, itemId: strin
   })
 
   revalidatePath(`/projects/${projectId}`)
+  revalidatePath('/schedule')
+}
+
+const MAX_SCHEDULE_ATTACHMENTS = 20
+const MAX_ATTACHMENT_BYTES = 3.5 * 1024 * 1024
+
+export async function uploadScheduleItemAttachments(
+  projectId: string,
+  itemId: string,
+  formData: FormData
+) {
+  const session = await requireSession()
+  requireCapability(session, 'updateProjectLog')
+
+  const item = await prisma.scheduleItem.findFirst({
+    where: { id: itemId, projectId },
+    include: { _count: { select: { attachments: true } } },
+  })
+  if (!item) throw new Error('工作項目不存在')
+
+  const { bufferToWebp, webpDataUrl } = await import('@/lib/media/server-webp')
+  const files = formData.getAll('files').filter((f): f is File => f instanceof File && f.size > 0)
+  const sourceNames = formData.getAll('sourceNames').map((v) => String(v || ''))
+  if (files.length === 0) throw new Error('請選擇檔案')
+
+  if (item._count.attachments + files.length > MAX_SCHEDULE_ATTACHMENTS) {
+    throw new Error(`每項工作最多 ${MAX_SCHEDULE_ATTACHMENTS} 張附件`)
+  }
+
+  let saved = 0
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i]
+    const raw = Buffer.from(await file.arrayBuffer())
+    if (raw.length > MAX_ATTACHMENT_BYTES * 2) {
+      throw new Error(`檔案過大：${file.name}`)
+    }
+    const converted = await bufferToWebp(raw)
+    if (converted.size > MAX_ATTACHMENT_BYTES) {
+      throw new Error(`壓縮後仍過大：${file.name}`)
+    }
+    const sourceName = sourceNames[i] || file.name
+    const baseName = (sourceName.replace(/\.[^.]+$/, '') || 'drawing').slice(0, 80)
+    await prisma.attachment.create({
+      data: {
+        projectId,
+        scheduleItemId: itemId,
+        fileUrl: webpDataUrl(converted.buffer),
+        fileName: `${baseName}.webp`,
+        mimeType: 'image/webp',
+        size: converted.size,
+        sourceName: sourceName.slice(0, 200),
+        note: `webp ${converted.width}×${converted.height}`,
+      },
+    })
+    saved += 1
+  }
+
+  await writeAudit({
+    entityType: 'ScheduleItem',
+    entityId: itemId,
+    projectId,
+    action: 'ATTACH',
+    summary: `工作附件＋${saved}（WebP）：${item.title}`,
+    actorId: session.userId,
+  })
+
+  revalidatePath(`/projects/${projectId}`)
+  revalidatePath(`/schedule/items/${itemId}/print`)
+  revalidatePath('/schedule')
+}
+
+export async function deleteScheduleItemAttachment(
+  projectId: string,
+  itemId: string,
+  attachmentId: string
+) {
+  const session = await requireSession()
+  requireCapability(session, 'updateProjectLog')
+
+  const existing = await prisma.attachment.findFirst({
+    where: { id: attachmentId, scheduleItemId: itemId, projectId },
+  })
+  if (!existing) throw new Error('附件不存在')
+
+  await prisma.attachment.delete({ where: { id: attachmentId } })
+
+  await writeAudit({
+    entityType: 'Attachment',
+    entityId: attachmentId,
+    projectId,
+    action: 'DELETE',
+    summary: `刪除工作附件：${existing.fileName || attachmentId}`,
+    actorId: session.userId,
+  })
+
+  revalidatePath(`/projects/${projectId}`)
+  revalidatePath(`/schedule/items/${itemId}/print`)
+  revalidatePath('/schedule')
 }

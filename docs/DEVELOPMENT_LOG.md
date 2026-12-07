@@ -19,6 +19,14 @@
 
 ## 2026-12-08
 
+### 工作附件 WebP ＋ 單項工作 PDF
+
+- `Attachment.scheduleItemId`：每項工作可上傳施工圖
+- 客戶端 PDF／PNG／JPG → WebP（再經 sharp 壓縮）；data URL 存 DB
+- `/schedule/items/[id]/print` 工作單 PDF（含詳情＋全部 WebP）
+- 項目工作卡片＋全站排程列表「生成 PDF」
+- migration `20261208080000_schedule_item_attachments`
+
 ### Phase 3b — 全站排程總覽
 
 - `/schedule` 列表＋月曆；篩選月／期間／未來 N 月
