@@ -4,8 +4,16 @@ import AppNav from '@/components/AppNav'
 import { getSession } from '@/lib/auth'
 
 export const metadata: Metadata = {
-  title: 'sys2027 工程作業系統',
-  description: '報價、訂單、項目日誌、財務與 WhatsApp 催收',
+  title: {
+    default: 'deco sys',
+    template: '%s · deco sys',
+  },
+  description: 'deco sys 工程作業系統：報價、訂單、項目、財務與 WhatsApp',
+  applicationName: 'deco sys',
+  icons: {
+    icon: [{ url: '/brand/deco-sys-logo.jpg', type: 'image/jpeg' }],
+    apple: [{ url: '/brand/deco-sys-logo.jpg' }],
+  },
 }
 
 export const viewport: Viewport = {
