@@ -110,7 +110,7 @@ export default function ProjectChangeOrderSection({
       <div>
         <h2 className="text-sm font-semibold text-zinc-900">後加／減單</h2>
         <p className="mt-1 text-xs text-zinc-500">
-          建立後先待確認；確認後才調整應收（後加新增應收、減單由最新應收扣減未付部分）。
+          建立後先待確認；未確認亦可出 PDF（工程變更格式，與報價單不同）給客戶。確認後才調整應收。
         </p>
       </div>
 
@@ -136,35 +136,53 @@ export default function ProjectChangeOrderSection({
                     {formatHkd(item.amountDelta)}
                   </div>
                 </div>
-                {canManage && item.status === 'PENDING' ? (
-                  <div className="flex flex-wrap gap-1">
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() =>
-                        void run(async () => {
-                          await confirmChangeOrder(projectId, item.id)
-                        })
-                      }
-                      className="rounded-lg bg-zinc-900 px-2 py-1 text-xs font-semibold text-white disabled:opacity-50"
-                    >
-                      確認
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => {
-                        if (!window.confirm('確定作廢此後加單？')) return
-                        void run(async () => {
-                          await voidChangeOrder(projectId, item.id)
-                        })
-                      }}
-                      className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-red-600 ring-1 ring-red-100 disabled:opacity-50"
-                    >
-                      作廢
-                    </button>
-                  </div>
-                ) : null}
+                <div className="flex flex-wrap gap-1">
+                  <a
+                    href={`/projects/${projectId}/change-orders/${item.id}/print`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
+                  >
+                    PDF
+                  </a>
+                  <a
+                    href={`/projects/${projectId}/change-orders/${item.id}/print?autodownload=1`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
+                  >
+                    下載
+                  </a>
+                  {canManage && item.status === 'PENDING' ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() =>
+                          void run(async () => {
+                            await confirmChangeOrder(projectId, item.id)
+                          })
+                        }
+                        className="rounded-lg bg-zinc-900 px-2 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                      >
+                        確認
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => {
+                          if (!window.confirm('確定作廢此後加單？')) return
+                          void run(async () => {
+                            await voidChangeOrder(projectId, item.id)
+                          })
+                        }}
+                        className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-red-600 ring-1 ring-red-100 disabled:opacity-50"
+                      >
+                        作廢
+                      </button>
+                    </>
+                  ) : null}
+                </div>
               </div>
               {item.description ? (
                 <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-600">{item.description}</p>
