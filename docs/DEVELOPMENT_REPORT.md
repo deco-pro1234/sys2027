@@ -1,0 +1,158 @@
+# deco sys（sys2027）開發報告
+
+> 更新日期：2026-12-08（Asia/Hong_Kong）  
+> 產品名稱：**deco sys**｜程式庫／部署仍多用 `sys2027`  
+> 即時路線圖：[`SHIPPING_ROADMAP.md`](./SHIPPING_ROADMAP.md)  
+> 逐日記錄：[`DEVELOPMENT_LOG.md`](./DEVELOPMENT_LOG.md)  
+> 早期產品規格：[`ops-system-greenfield-dev-report.md`](./ops-system-greenfield-dev-report.md)
+
+---
+
+## 1. 產品目標
+
+Greenfield 工程作業系統，主線：
+
+```text
+報價 → 正式訂單 → 項目（日誌／工作排程／後加單）→ 財務／應收 → WhatsApp 通知與指令
+```
+
+原則：
+
+- **每一期都帶可部署 UI**，可驗收後再開下一期
+- Web 與 WhatsApp **共用權限矩陣**（`can()`），白名單只決定「誰能從 WA 進來」
+- 寫入類 WhatsApp 動作：**預覽 → 用戶確認 → 才執行**
+- AI 可選；必須有**非 AI 規則／固定指令**作後備
+
+---
+
+## 2. 技術棧與部署
+
+| 項目 | 選擇 |
+|------|------|
+| App | Next.js 16 App Router、TypeScript、Tailwind v4 |
+| DB | PostgreSQL + Prisma 6 |
+| Auth | jose cookie session（`sys2027_session`） |
+| WhatsApp | 外部 Cloud Gateway（HTTPS）；本系統不開第二個 WA client |
+| 品牌 | Logo `public/brand/deco-sys-logo.jpg`；站名 **deco sys** |
+| 正式環境 | Railway，跟 `main`；`start:prod` = migrate + ensure-admin + next start |
+
+環境變數見根目錄 `.env.example`（含 `WA_*`、可選 `OPENAI_API_KEY`）。
+
+---
+
+## 3. 角色權限（摘要）
+
+| 角色 | 能力 |
+|------|------|
+| ADMIN | 全部 |
+| FINANCE | 除公司／用戶設定／WhatsApp 管理外，其餘開放 |
+| QUOTER | 報價／聯絡人／模版／後加單等；無財務收款、無公司／用戶／WA 管理 |
+| UPDATER | 看項目、寫日誌、工作排程；無後加單金額操作 |
+
+實作：`src/lib/roles.ts`。
+
+---
+
+## 4. 分期計劃與現況
+
+| Phase | 主題 | 狀態 |
+|-------|------|------|
+| **0** | 骨架：登入、schema、空頁、WA stub | ✅ 完成 |
+| **1** | 報價 CRUD → 確認 → 訂單＋項目 | ✅ 完成 |
+| **2** | 手機 UI、聯絡人、公司、模版、期數、PDF、四角色 | ✅ 完成 |
+| **3** | 工作排程＋後加／減單（含 PDF／可改條款） | ✅ 完成 |
+| **4** | 收款入帳、收支／應收深 UI、項目財務總結 | ⬜ **下一期** |
+| **5** | WhatsApp 催收上線＋多意圖指令（入帳／項目更新等） | 🟡 骨架已做，未打通營運 |
+| **6+** | AI 報價／時序草稿等（資料夠才做） | ⬜ 未開始 |
+
+### Phase 2 已交付（驗收點）
+
+- 手機底欄／列表卡片
+- 聯絡人、公司設定（LOGO／水印／頁尾）、報價模版
+- 付款期數 %↔金額、合計 100%、尾期自動餘額
+- 報價 PDF（DOM 匯出、不印系統網址；A4 固定闊）
+- 接受報價 → 應收依期數建立
+- 用戶刪除／電話同步 WA 白名單；階段負責人
+
+### Phase 3 已交付
+
+- **工作排程**：Set／拆／演出等；日期時間（HKT）、地點、詳情；完成／編輯／刪
+- **後加／減單**：ADD／OMIT／CHANGE；待確認 → 確認才調應收；可作廢
+- **後加單 PDF**：變更確認書版式（非報價單）；待確認即可下載
+- **條款**：系統默認 → 公司預設 → 本單可改；備註可改
+- 手機直屏 PDF：預覽 A4 闊＋匯出強制闊度，避免 header 重疊
+
+### Phase 4（計劃 — 未做）
+
+建議範圍：
+
+1. 項目／財務頁：**登記收款**（對應 Receivable／Payment）
+2. 收支 Ledger 入帳 UI（收入／支出、掛項目）
+3. 項目財務總結：應收／已收／未收／支出／粗利
+4. 應收狀態與逾期展示；與 cron 提醒銜接
+
+### Phase 5（計劃 — 部分已做）
+
+| 已做 | 未做／待營運 |
+|------|----------------|
+| Inbound HMAC＋去重＋入庫 | Gateway 正式註冊＋env 填齊並 E2E |
+| 白名單 → User／role | 出站催收規則全面上線驗證 |
+| AI／規則解析＋確認流 | 固定指令選單式 UX 完善 |
+| 技能：`create_contact` | 技能：`record_payment`、`add_project_update` |
+| 入帳／項目更新 stub 說明 | 真 handler＋與 Phase 4 action 共用 |
+
+**建議：** Phase 4 與 WhatsApp「入帳」技能共用同一套 server action；不必等 WA 全通才做 Web 收款。
+
+---
+
+## 5. 架構速查（之後開工用）
+
+### 核心目錄
+
+| 路徑 | 用途 |
+|------|------|
+| `src/app/quotes/` | 報價列表／新建／詳情／列印 |
+| `src/app/projects/` | 項目詳情：日誌、排程、後加單 |
+| `src/app/contacts/` | 聯絡人 |
+| `src/app/finance/` | 財務總覽（仍薄） |
+| `src/app/settings/` | 公司、模版、用戶、WhatsApp |
+| `src/app/api/whatsapp/inbound` | Gateway webhook |
+| `src/lib/roles.ts` | 權限 |
+| `src/lib/installments.ts` | 期數 %／金額 |
+| `src/lib/schedule.ts` | 排程種類／HKT 時間 |
+| `src/lib/change-orders.ts` + `change-order-defaults.ts` | 後加單類型／默認條款 |
+| `src/lib/quote-pdf-dom.ts` | 客戶端 PDF（強制 A4 截圖闊） |
+| `src/lib/whatsapp/` | actor、pending、AI analyze、skills、process-inbound |
+| `src/lib/contacts.ts` | Web／WA 共用建聯絡人 |
+| `prisma/schema.prisma` | 資料模型 |
+
+### 重要資料模型
+
+- `Quote`／`QuoteLine`／`QuoteInstallment` → accept → `Order`＋`Project`＋`Receivable`
+- `ScheduleItem`：項目工作（kind／location／startsAt…）
+- `ChangeOrder`＋`ChangeOrderLine`：status PENDING／CONFIRMED／VOID；`terms`／`remarks`
+- `WhatsAppTarget`、`InboundWhatsAppEvent`、`WhatsAppPendingAction`
+- `CompanyProfile.defaultChangeOrderTerms`
+
+### PDF 慣例
+
+- 報價：`#quote-print-root`；後加單：`#change-order-print-root`
+- 預覽固定 `210mm`；手機可橫向滑動
+- 「下載 PDF」走 html2canvas＋jsPDF，**不**依賴瀏覽器頁首頁尾（避免洩漏 URL）
+
+---
+
+## 6. 建議下一步（優先序）
+
+1. **Phase 4**：收款＋Ledger UI（Web 先打通金額閉環）
+2. **WhatsApp 營運打通**：填 token／webhook、白名單真機測「新建聯絡人」
+3. **WA 固定指令後備**＋技能：項目更新 → 入帳（接 Phase 4）
+4. 後加單／報價細節打磨（按用戶回報）
+
+---
+
+## 7. 維護本報告
+
+- 每完成一個 Phase 或大型 PR：更新本檔 §4 狀態表＋寫一行 [`DEVELOPMENT_LOG.md`](./DEVELOPMENT_LOG.md)
+- 細節規格變更：同步 `SHIPPING_ROADMAP.md`
+- 勿把 secrets 寫進文件
