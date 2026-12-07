@@ -72,6 +72,7 @@ export default async function WhatsAppSettingsPage() {
         <p className="mt-4 text-xs text-zinc-500">
           Inbound URL（部署後）：
           <code className="rounded bg-zinc-100 px-1">/api/whatsapp/inbound</code>
+          。白名單用戶可用自然語言下指令（先支援新建聯絡人；入帳／項目更新骨架已預留）。寫入前會回摘要，回「確認」才執行；權限與網頁角色相同。
         </p>
       </section>
 
