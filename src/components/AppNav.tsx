@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useTransition } from 'react'
 import type { SessionUser } from '@/lib/auth'
 import { ROLE_LABELS, navLinksFor } from '@/lib/roles'
+import BrandMark from '@/components/BrandMark'
 
 export default function AppNav({ user }: { user: SessionUser | null }) {
   const pathname = usePathname()
@@ -37,9 +38,7 @@ export default function AppNav({ user }: { user: SessionUser | null }) {
     <>
       <header className="app-chrome sticky top-0 z-40 border-b border-zinc-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-3 py-2.5 sm:px-4">
-          <Link href="/" className="shrink-0 text-sm font-semibold tracking-tight text-zinc-900">
-            sys2027
-          </Link>
+          <BrandMark href="/" size={28} />
           <nav className="hidden items-center gap-0.5 md:flex">
             {links.map((link) => {
               const active =

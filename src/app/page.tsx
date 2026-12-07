@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 
@@ -24,9 +25,21 @@ export default async function HomePage() {
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">sys2027</p>
-        <h1 className="mt-2 text-2xl font-semibold text-zinc-900">工程作業系統</h1>
-        <p className="mt-2 text-sm leading-6 text-zinc-600">
+        <div className="flex items-center gap-3">
+          <Image
+            src="/brand/deco-sys-logo.jpg"
+            alt="deco sys"
+            width={48}
+            height={48}
+            className="rounded-full object-cover"
+            priority
+          />
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">deco sys</p>
+            <h1 className="mt-0.5 text-2xl font-semibold text-zinc-900">工程作業系統</h1>
+          </div>
+        </div>
+        <p className="mt-3 text-sm leading-6 text-zinc-600">
           手機優先：報價（期數＋PDF）、聯絡人、公司資料／模版、四層角色。
         </p>
         <div className="mt-5 flex flex-wrap gap-2">

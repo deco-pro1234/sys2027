@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 
 export default function LoginPage() {
@@ -36,8 +37,21 @@ export default function LoginPage() {
 
   return (
     <div className="mx-auto max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-      <h1 className="text-xl font-semibold text-zinc-900">登入</h1>
-      <p className="mt-1 text-sm text-zinc-500">使用 seed 管理員帳號或你建立的用戶。</p>
+      <div className="flex items-center gap-3">
+        <Image
+          src="/brand/deco-sys-logo.jpg"
+          alt="deco sys"
+          width={40}
+          height={40}
+          className="rounded-full object-cover"
+          priority
+        />
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">deco sys</p>
+          <h1 className="text-xl font-semibold text-zinc-900">登入</h1>
+        </div>
+      </div>
+      <p className="mt-3 text-sm text-zinc-500">使用管理員帳號或你建立的用戶。</p>
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>
           <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
