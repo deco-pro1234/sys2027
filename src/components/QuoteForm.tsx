@@ -31,6 +31,14 @@ type TemplateOption = {
   isDefault?: boolean
 }
 
+type StaffOption = {
+  id: string
+  name: string
+  email: string
+  phoneDigits: string | null
+  role: string
+}
+
 type Props = {
   action: (formData: FormData) => Promise<void>
   submitLabel: string
@@ -44,11 +52,14 @@ type Props = {
     customerName?: string
     customerPhone?: string
     customerCompany?: string
+    ownerId?: string | null
     lines?: QuoteFormLine[]
     installments?: QuoteFormInstallment[]
   }
   customers?: CustomerOption[]
   templates?: TemplateOption[]
+  staff?: StaffOption[]
+  defaultOwnerId?: string
   defaultTerms?: string | null
   defaultPaymentMethod?: string | null
 }
@@ -59,6 +70,8 @@ export default function QuoteForm({
   initial,
   customers = [],
   templates = [],
+  staff = [],
+  defaultOwnerId,
   defaultTerms,
   defaultPaymentMethod,
 }: Props) {
@@ -70,10 +83,14 @@ export default function QuoteForm({
     initial?.paymentMethod || defaultPaymentMethod || defaultTemplate?.paymentMethod || ''
   )
   const [templateId, setTemplateId] = useState(initial?.templateId || defaultTemplate?.id || '')
+  const [ownerId, setOwnerId] = useState(
+    initial?.ownerId || defaultOwnerId || staff[0]?.id || ''
+  )
   const [customerId, setCustomerId] = useState(initial?.customerId || '')
   const [customerName, setCustomerName] = useState(initial?.customerName || '')
   const [customerPhone, setCustomerPhone] = useState(initial?.customerPhone || '')
   const [customerCompany, setCustomerCompany] = useState(initial?.customerCompany || '')
+  const selectedOwner = staff.find((s) => s.id === ownerId)
   const [lines, setLines] = useState<QuoteFormLine[]>(
     initial?.lines?.length ? initial.lines : [{ description: '', quantity: 1, unitPrice: 0 }]
   )
@@ -168,7 +185,35 @@ export default function QuoteForm({
 
         <div>
           <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            聯絡人（可選）
+            本公司負責人
+          </label>
+          <select
+            name="ownerId"
+            value={ownerId}
+            onChange={(e) => setOwnerId(e.target.value)}
+            className={inputClass}
+            required
+          >
+            {staff.length === 0 ? <option value="">（尚無用戶）</option> : null}
+            {staff.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} · {s.role}
+                {s.phoneDigits ? ` · ${s.phoneDigits}` : ''}
+              </option>
+            ))}
+          </select>
+          {selectedOwner ? (
+            <p className="mt-1 text-xs text-zinc-500">
+              文件顯示：{selectedOwner.name}
+              {selectedOwner.phoneDigits ? `／${selectedOwner.phoneDigits}` : ''}
+              ／{selectedOwner.email}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            客戶聯絡人（可選）
           </label>
           <select value={customerId} onChange={(e) => onCustomerPick(e.target.value)} className={inputClass}>
             <option value="">新聯絡人／手填</option>

@@ -4,7 +4,8 @@ import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
-import { addProjectUpdate } from '@/app/actions/projects'
+import { listStaffOptions } from '@/lib/staff'
+import { addProjectUpdate, updateProjectOwner } from '@/app/actions/projects'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +23,13 @@ export default async function ProjectDetailPage({
     where: { id },
     include: {
       customer: true,
-      order: { include: { quote: true } },
+      owner: { select: { id: true, name: true, email: true, phoneDigits: true } },
+      order: {
+        include: {
+          quote: { include: { owner: { select: { name: true } } } },
+          owner: { select: { name: true } },
+        },
+      },
       receivables: { orderBy: { createdAt: 'asc' } },
       changeOrders: { orderBy: { createdAt: 'desc' }, take: 5 },
       updates: {
@@ -34,6 +41,7 @@ export default async function ProjectDetailPage({
   })
   if (!project) notFound()
 
+  const staff = await listStaffOptions()
   const audit = await prisma.auditEvent.findMany({
     where: { projectId: project.id },
     orderBy: { createdAt: 'desc' },
@@ -45,10 +53,16 @@ export default async function ProjectDetailPage({
   const paidTotal = project.receivables.reduce((s, r) => s + r.paidAmount, 0)
   const canUpdate = can(session, 'updateProjectLog')
   const canSeeFinance = can(session, 'viewReceivables')
+  const canChangeOwner = ['ADMIN', 'FINANCE', 'QUOTER'].includes(session.role)
 
   async function postUpdate(formData: FormData) {
     'use server'
     await addProjectUpdate(id, formData)
+  }
+
+  async function changeOwner(formData: FormData) {
+    'use server'
+    await updateProjectOwner(id, formData)
   }
 
   return (
@@ -59,6 +73,7 @@ export default async function ProjectDetailPage({
           <h1 className="mt-1 text-xl font-semibold text-zinc-900">{project.title}</h1>
           <p className="mt-1 text-sm text-zinc-500">
             {project.status}
+            {project.owner ? ` · 負責人 ${project.owner.name}` : ''}
             {project.customer ? ` · ${project.customer.name}` : ''}
             {project.order ? ` · 訂單 ${project.order.number}` : ''}
           </p>
@@ -67,6 +82,50 @@ export default async function ProjectDetailPage({
           項目列表
         </Link>
       </div>
+
+      <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
+        <h2 className="text-sm font-semibold text-zinc-900">本公司負責人（可按進程更換）</h2>
+        <dl className="mt-3 space-y-2 text-zinc-600">
+          <div>
+            <dt className="text-xs text-zinc-400">報價階段</dt>
+            <dd>{project.order?.quote?.owner?.name || '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-zinc-400">訂單階段</dt>
+            <dd>{project.order?.owner?.name || '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-zinc-400">項目階段</dt>
+            <dd>
+              {project.owner
+                ? `${project.owner.name}${project.owner.phoneDigits ? ` · ${project.owner.phoneDigits}` : ''}`
+                : '—'}
+            </dd>
+          </div>
+        </dl>
+        {canChangeOwner ? (
+          <form action={changeOwner} className="mt-4 space-y-2">
+            <select
+              name="ownerId"
+              defaultValue={project.ownerId || ''}
+              className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
+            >
+              {staff.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} · {s.role}
+                  {s.phoneDigits ? ` · ${s.phoneDigits}` : ''}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
+            >
+              更新項目負責人
+            </button>
+          </form>
+        ) : null}
+      </section>
 
       {canSeeFinance ? (
         <section className="grid grid-cols-3 gap-2 sm:gap-4">

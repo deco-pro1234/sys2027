@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
+import { listStaffOptions } from '@/lib/staff'
 import { createQuote } from '@/app/actions/quotes'
 import QuoteForm from '@/components/QuoteForm'
 
@@ -13,13 +14,14 @@ export default async function NewQuotePage() {
   if (!session) redirect('/login')
   if (!can(session, 'manageQuotes')) redirect('/')
 
-  const [customers, templates, company] = await Promise.all([
+  const [customers, templates, company, staff] = await Promise.all([
     prisma.customer.findMany({
       orderBy: { name: 'asc' },
       select: { id: true, name: true, phone: true, companyName: true },
     }),
     prisma.quoteTemplate.findMany({ orderBy: [{ isDefault: 'desc' }, { name: 'asc' }] }),
     prisma.companyProfile.findUnique({ where: { id: 'default' } }),
+    listStaffOptions(),
   ])
 
   return (
@@ -27,7 +29,7 @@ export default async function NewQuotePage() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-zinc-900">新增報價</h1>
-          <p className="mt-1 text-sm text-zinc-500">可自訂付款期數；建立後可產生 PDF。</p>
+          <p className="mt-1 text-sm text-zinc-500">可指定本公司負責人；接受轉訂單時仍可更換。</p>
         </div>
         <Link href="/quotes" className="text-sm font-medium text-zinc-600 hover:text-zinc-900">
           返回列表
@@ -38,6 +40,8 @@ export default async function NewQuotePage() {
         submitLabel="建立報價"
         customers={customers}
         templates={templates}
+        staff={staff}
+        defaultOwnerId={session.userId}
         defaultTerms={company?.defaultTerms}
         defaultPaymentMethod={company?.bankInfo}
       />

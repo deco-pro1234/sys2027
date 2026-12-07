@@ -4,6 +4,7 @@ import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
+import { listStaffOptions } from '@/lib/staff'
 import { acceptQuote, setQuoteStatus } from '@/app/actions/quotes'
 import QuotePdfButton from '@/components/QuotePdfButton'
 
@@ -24,17 +25,24 @@ export default async function QuoteDetailPage({
       lines: { orderBy: { sortOrder: 'asc' } },
       installments: { orderBy: { sortOrder: 'asc' } },
       customer: true,
-      order: { include: { project: true } },
+      order: { include: { project: true, owner: { select: { name: true } } } },
       createdBy: { select: { name: true } },
+      owner: { select: { id: true, name: true, email: true, phoneDigits: true } },
     },
   })
   if (!quote) notFound()
 
+  const staff = await listStaffOptions()
   const total = quote.lines.reduce((sum, line) => sum + line.amount, 0)
   const canEdit =
     can(session, 'manageQuotes') && (quote.status === 'DRAFT' || quote.status === 'SENT')
-  const canAccept = can(session, 'acceptQuotes') && canEdit && !quote.order
+  const canAccept =
+    can(session, 'acceptQuotes') &&
+    (quote.status === 'DRAFT' || quote.status === 'SENT') &&
+    !quote.order
   const percentSum = quote.installments.reduce((s, i) => s + i.percent, 0)
+  const owner = quote.owner
+  const defaultAcceptOwnerId = owner?.id || quote.createdById || session.userId
 
   async function markSent() {
     'use server'
@@ -48,9 +56,9 @@ export default async function QuoteDetailPage({
     'use server'
     await setQuoteStatus(id, 'VOID')
   }
-  async function acceptAction() {
+  async function acceptAction(formData: FormData) {
     'use server'
-    await acceptQuote(id)
+    await acceptQuote(id, formData)
   }
 
   return (
@@ -60,7 +68,8 @@ export default async function QuoteDetailPage({
           <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{quote.number}</p>
           <h1 className="mt-1 text-xl font-semibold text-zinc-900">{quote.title}</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            狀態 {quote.status} · {quote.createdBy.name}
+            狀態 {quote.status} · 建立 {quote.createdBy.name}
+            {owner ? ` · 負責人 ${owner.name}` : ''}
             {quote.customer
               ? ` · ${quote.customer.companyName ? `${quote.customer.companyName}／` : ''}${quote.customer.name}`
               : ''}
@@ -86,6 +95,18 @@ export default async function QuoteDetailPage({
           <QuotePdfButton quoteId={quote.id} quoteNumber={quote.number} />
         </div>
       </div>
+
+      {owner ? (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            本公司負責人（報價階段）
+          </div>
+          <div className="mt-2 font-medium text-zinc-900">{owner.name}</div>
+          <div className="mt-1 text-zinc-500">
+            {[owner.phoneDigits, owner.email].filter(Boolean).join(' · ') || '未填電話／電郵'}
+          </div>
+        </section>
+      ) : null}
 
       <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
         <div className="divide-y divide-zinc-100 sm:hidden">
@@ -177,52 +198,74 @@ export default async function QuoteDetailPage({
           <Link href={`/projects/${quote.order.project.id}`} className="font-semibold underline">
             {quote.order.project.code}
           </Link>
+          {quote.order.owner ? ` · 訂單負責人 ${quote.order.owner.name}` : ''}
         </section>
       ) : null}
 
-      <section className="flex flex-col gap-2 rounded-2xl border border-zinc-200 bg-white p-4 sm:flex-row sm:flex-wrap">
+      <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4">
         {quote.status === 'DRAFT' && can(session, 'manageQuotes') ? (
-          <form action={markSent} className="w-full sm:w-auto">
+          <form action={markSent}>
             <button
               type="submit"
-              className="w-full rounded-xl bg-zinc-100 px-4 py-2.5 text-sm font-semibold text-zinc-800"
+              className="w-full rounded-xl bg-zinc-100 px-4 py-2.5 text-sm font-semibold text-zinc-800 sm:w-auto"
             >
               標為已送出
             </button>
           </form>
         ) : null}
+
         {canAccept ? (
-          <form action={acceptAction} className="w-full sm:w-auto">
+          <form action={acceptAction} className="space-y-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                訂單／項目負責人（可與報價不同）
+              </label>
+              <select
+                name="ownerId"
+                defaultValue={defaultAcceptOwnerId}
+                className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
+              >
+                {staff.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} · {s.role}
+                    {s.phoneDigits ? ` · ${s.phoneDigits}` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
             <button
               type="submit"
-              className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white"
+              className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
             >
               確認接受 → 建訂單＋項目
             </button>
           </form>
         ) : null}
-        {canEdit ? (
-          <form action={markRejected} className="w-full sm:w-auto">
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-zinc-100 px-4 py-2.5 text-sm font-semibold text-zinc-700"
-            >
-              拒絕
-            </button>
-          </form>
-        ) : null}
-        {quote.status !== 'ACCEPTED' &&
-        quote.status !== 'VOID' &&
-        can(session, 'manageQuotes') ? (
-          <form action={markVoid} className="w-full sm:w-auto">
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700"
-            >
-              作廢
-            </button>
-          </form>
-        ) : null}
+
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {canEdit ? (
+            <form action={markRejected} className="w-full sm:w-auto">
+              <button
+                type="submit"
+                className="w-full rounded-xl bg-zinc-100 px-4 py-2.5 text-sm font-semibold text-zinc-700"
+              >
+                拒絕
+              </button>
+            </form>
+          ) : null}
+          {quote.status !== 'ACCEPTED' &&
+          quote.status !== 'VOID' &&
+          can(session, 'manageQuotes') ? (
+            <form action={markVoid} className="w-full sm:w-auto">
+              <button
+                type="submit"
+                className="w-full rounded-xl bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700"
+              >
+                作廢
+              </button>
+            </form>
+          ) : null}
+        </div>
       </section>
     </div>
   )

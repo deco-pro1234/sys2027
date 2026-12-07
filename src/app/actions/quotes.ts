@@ -14,6 +14,7 @@ import {
   normalizeInstallments,
   type InstallmentInput,
 } from '@/lib/installments'
+import { resolveOwnerId } from '@/lib/staff'
 
 export type QuoteLineInput = {
   description: string
@@ -109,6 +110,8 @@ export async function createQuote(formData: FormData) {
     customerCompany: String(formData.get('customerCompany') || ''),
   })
 
+  const ownerId = await resolveOwnerId(formData.get('ownerId'), session.userId)
+
   const number = await nextQuoteNumber()
   const quote = await prisma.quote.create({
     data: {
@@ -121,6 +124,7 @@ export async function createQuote(formData: FormData) {
       status: 'DRAFT',
       customerId,
       createdById: session.userId,
+      ownerId,
       lines: {
         create: lines.map((line, index) => ({
           sortOrder: index + 1,
@@ -180,6 +184,10 @@ export async function updateQuote(quoteId: string, formData: FormData) {
     customerPhone: String(formData.get('customerPhone') || ''),
     customerCompany: String(formData.get('customerCompany') || ''),
   })
+  const ownerId = await resolveOwnerId(
+    formData.get('ownerId'),
+    existing.ownerId || existing.createdById
+  )
 
   await prisma.$transaction(async (tx) => {
     await tx.quoteLine.deleteMany({ where: { quoteId } })
@@ -193,6 +201,7 @@ export async function updateQuote(quoteId: string, formData: FormData) {
         paymentMethod: paymentMethod || null,
         templateId,
         customerId,
+        ownerId,
         lines: {
           create: lines.map((line, index) => ({
             sortOrder: index + 1,
@@ -248,7 +257,7 @@ export async function setQuoteStatus(quoteId: string, status: QuoteStatus) {
 }
 
 /** Accept quote → create Order + Project + receivables from installments. */
-export async function acceptQuote(quoteId: string) {
+export async function acceptQuote(quoteId: string, formData?: FormData) {
   const session = await requireSession()
   requireCapability(session, 'acceptQuotes')
 
@@ -258,6 +267,7 @@ export async function acceptQuote(quoteId: string) {
       lines: true,
       installments: { orderBy: { sortOrder: 'asc' } },
       order: true,
+      owner: { select: { id: true, name: true } },
     },
   })
   if (!quote) throw new Error('報價不存在')
@@ -276,6 +286,16 @@ export async function acceptQuote(quoteId: string) {
     assertInstallmentsComplete(installments)
   }
 
+  // Order/project owner can differ from quote owner at accept time.
+  const ownerId = await resolveOwnerId(
+    formData?.get('ownerId'),
+    quote.ownerId || quote.createdById || session.userId
+  )
+  const ownerUser = await prisma.user.findUnique({
+    where: { id: ownerId },
+    select: { id: true, name: true },
+  })
+
   const orderNumber = await nextOrderNumber()
   const projectCode = await nextProjectCode()
 
@@ -289,6 +309,7 @@ export async function acceptQuote(quoteId: string) {
         notes: quote.notes,
         quoteId: quote.id,
         customerId: quote.customerId,
+        ownerId,
       },
     })
 
@@ -299,15 +320,25 @@ export async function acceptQuote(quoteId: string) {
         status: 'ACTIVE',
         customerId: quote.customerId,
         orderId: order.id,
+        ownerId,
         notes: `由報價 ${quote.number} 轉入`,
         members: {
           create: {
-            userId: session.userId,
+            userId: ownerId,
             roleLabel: 'owner',
           },
         },
       },
     })
+
+    // Ensure acceptor is also a member if different from owner.
+    if (session.userId !== ownerId) {
+      await tx.projectMember.upsert({
+        where: { projectId_userId: { projectId: project.id, userId: session.userId } },
+        update: {},
+        create: { projectId: project.id, userId: session.userId, roleLabel: 'member' },
+      })
+    }
 
     for (let i = 0; i < installments.length; i++) {
       const item = installments[i]
@@ -337,10 +368,16 @@ export async function acceptQuote(quoteId: string) {
     entityType: 'Quote',
     entityId: quote.id,
     action: 'ACCEPT',
-    summary: `接受報價 ${quote.number} → 訂單 ${result.order.number}／項目 ${result.project.code}`,
+    summary: `接受報價 ${quote.number} → 訂單 ${result.order.number}／項目 ${result.project.code}（負責人 ${ownerUser?.name || ownerId}）`,
     projectId: result.project.id,
     actorId: session.userId,
-    payload: { orderId: result.order.id, projectId: result.project.id, total },
+    payload: {
+      orderId: result.order.id,
+      projectId: result.project.id,
+      total,
+      ownerId,
+      quoteOwnerId: quote.ownerId,
+    },
   })
   await writeAudit({
     entityType: 'Order',

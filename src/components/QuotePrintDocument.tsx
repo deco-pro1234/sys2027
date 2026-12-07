@@ -2,6 +2,7 @@ import {
   customerBlock,
   formatDocDate,
   formatHkd,
+  ownerBlock,
   quoteTotal,
   type QuoteDocumentData,
 } from '@/lib/quote-document'
@@ -65,11 +66,21 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
         </div>
       </section>
 
-      <section className="relative mt-6">
-        <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">客戶資料</div>
-        <pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-6 text-zinc-800">
-          {customerBlock(data.customer)}
-        </pre>
+      <section className="relative mt-6 grid gap-6 sm:grid-cols-2">
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">客戶資料</div>
+          <pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-6 text-zinc-800">
+            {customerBlock(data.customer)}
+          </pre>
+        </div>
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            本公司負責人
+          </div>
+          <pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-6 text-zinc-800">
+            {ownerBlock(data.owner, data.company)}
+          </pre>
+        </div>
       </section>
 
       <section className="relative mt-6 overflow-hidden rounded-xl border border-zinc-200">

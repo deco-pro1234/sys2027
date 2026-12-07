@@ -43,6 +43,13 @@ export type QuoteDocumentData = {
     watermarkDataUrl: string | null
     footerText: string | null
   } | null
+  /** 本公司本階段負責人 */
+  owner: {
+    name: string
+    email: string
+    phoneDigits: string | null
+    roleLabel?: string | null
+  } | null
 }
 
 export function quoteTotal(lines: QuoteDocumentData['lines']) {
@@ -70,6 +77,21 @@ export function customerBlock(customer: QuoteDocumentData['customer']) {
     customer.address,
     customer.taxId ? `商業登記／稅號：${customer.taxId}` : null,
   ].filter(Boolean)
+  return parts.join('\n')
+}
+
+export function ownerBlock(
+  owner: QuoteDocumentData['owner'],
+  company: QuoteDocumentData['company']
+) {
+  const parts = [
+    owner
+      ? [owner.name, owner.roleLabel].filter(Boolean).join(' · ')
+      : null,
+    owner?.phoneDigits ? `電話 ${owner.phoneDigits}` : company?.phone ? `公司電話 ${company.phone}` : null,
+    owner?.email || company?.email || null,
+  ].filter(Boolean)
+  if (parts.length === 0) return '（未指定本公司負責人）'
   return parts.join('\n')
 }
 

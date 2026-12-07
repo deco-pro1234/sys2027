@@ -101,6 +101,9 @@ model User {
 
   memberships       ProjectMember[]
   quotesCreated     Quote[]              @relation("QuoteCreator")
+  quotesOwned       Quote[]              @relation("QuoteOwner")
+  ordersOwned       Order[]              @relation("OrderOwner")
+  projectsOwned     Project[]            @relation("ProjectOwner")
   updates           ProjectUpdate[]
   auditEvents       AuditEvent[]
   ledgerEntries     LedgerEntry[]
@@ -172,18 +175,22 @@ model Quote {
   customerId      String?
   templateId      String?
   createdById     String
+  /** 本公司本階段負責人（可與建立者不同；轉訂單時可再換） */
+  ownerId         String?
   acceptedAt      DateTime?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
   customer     Customer?          @relation(fields: [customerId], references: [id])
   createdBy    User               @relation("QuoteCreator", fields: [createdById], references: [id])
+  owner        User?              @relation("QuoteOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   lines        QuoteLine[]
   installments QuoteInstallment[]
   order        Order?
   versions     QuoteVersion[]
 
   @@index([status, createdAt])
+  @@index([ownerId])
 }
 
 /** 報價付款期數（名稱自訂；百分比合計應為 100） */
@@ -237,14 +244,18 @@ model Order {
   notes       String?
   quoteId     String?     @unique
   customerId  String?
+  /** 訂單階段本公司負責人（接受報價時可更換） */
+  ownerId     String?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
   quote    Quote?    @relation(fields: [quoteId], references: [id])
   customer Customer? @relation(fields: [customerId], references: [id])
+  owner    User?     @relation("OrderOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   project  Project?
 
   @@index([status])
+  @@index([ownerId])
 }
 
 model Project {
@@ -254,6 +265,8 @@ model Project {
   status      ProjectStatus @default(ACTIVE)
   customerId  String?
   orderId     String?       @unique
+  /** 項目階段本公司負責人（可隨時更換） */
+  ownerId     String?
   startDate   DateTime?
   endDate     DateTime?
   notes       String?
@@ -262,6 +275,7 @@ model Project {
 
   customer      Customer?       @relation(fields: [customerId], references: [id])
   order         Order?          @relation(fields: [orderId], references: [id])
+  owner         User?           @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   members       ProjectMember[]
   changeOrders  ChangeOrder[]
   updates       ProjectUpdate[]
@@ -271,6 +285,7 @@ model Project {
   attachments   Attachment[]
 
   @@index([status, updatedAt])
+  @@index([ownerId])
 }
 
 model ProjectMember {

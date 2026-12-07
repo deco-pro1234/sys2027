@@ -4,6 +4,7 @@ import {
   customerBlock,
   formatDocDate,
   formatHkd,
+  ownerBlock,
   quoteTotal,
   type QuoteDocumentData,
 } from './quote-document'
@@ -61,9 +62,15 @@ export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array
   y += 5
   doc.setFontSize(9)
   const cust = customerBlock(data.customer)
-  const custLines = doc.splitTextToSize(cust, pageW - margin * 2) as string[]
+  const custLines = doc.splitTextToSize(cust, pageW / 2 - margin - 2) as string[]
   doc.text(custLines, margin, y)
-  y += custLines.length * 4.5 + 4
+  doc.setFontSize(10)
+  doc.text('Our contact', pageW / 2, y - 5)
+  doc.setFontSize(9)
+  const own = ownerBlock(data.owner, data.company)
+  const ownLines = doc.splitTextToSize(own, pageW / 2 - margin - 2) as string[]
+  doc.text(ownLines, pageW / 2, y)
+  y += Math.max(custLines.length, ownLines.length) * 4.5 + 4
 
   autoTable(doc, {
     startY: y,

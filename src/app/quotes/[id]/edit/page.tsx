@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
+import { listStaffOptions } from '@/lib/staff'
 import { updateQuote } from '@/app/actions/quotes'
 import QuoteForm from '@/components/QuoteForm'
 
@@ -31,13 +32,14 @@ export default async function EditQuotePage({
     redirect(`/quotes/${id}`)
   }
 
-  const [customers, templates, company] = await Promise.all([
+  const [customers, templates, company, staff] = await Promise.all([
     prisma.customer.findMany({
       orderBy: { name: 'asc' },
       select: { id: true, name: true, phone: true, companyName: true },
     }),
     prisma.quoteTemplate.findMany({ orderBy: [{ isDefault: 'desc' }, { name: 'asc' }] }),
     prisma.companyProfile.findUnique({ where: { id: 'default' } }),
+    listStaffOptions(),
   ])
 
   async function save(formData: FormData) {
@@ -61,6 +63,8 @@ export default async function EditQuotePage({
         submitLabel="儲存變更"
         customers={customers}
         templates={templates}
+        staff={staff}
+        defaultOwnerId={quote.ownerId || quote.createdById}
         defaultTerms={company?.defaultTerms}
         defaultPaymentMethod={company?.bankInfo}
         initial={{
@@ -73,6 +77,7 @@ export default async function EditQuotePage({
           customerName: quote.customer?.name || '',
           customerPhone: quote.customer?.phone || '',
           customerCompany: quote.customer?.companyName || '',
+          ownerId: quote.ownerId || quote.createdById,
           lines: quote.lines.map((line) => ({
             description: line.description,
             quantity: line.quantity,
