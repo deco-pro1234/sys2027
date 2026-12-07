@@ -44,9 +44,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: '工作項目不存在' }, { status: 404 })
   }
 
-  const files = formData
-    .getAll('files')
-    .filter((f): f is Blob => typeof f !== 'string' && !!f && typeof (f as Blob).arrayBuffer === 'function' && (f as Blob).size > 0)
+  const files: Array<Blob & { name?: string }> = []
+  for (const entry of formData.getAll('files')) {
+    if (typeof entry === 'string') continue
+    const blob = entry as Blob & { name?: string }
+    if (!blob || typeof blob.arrayBuffer !== 'function' || !blob.size) continue
+    files.push(blob)
+  }
   const sourceNames = formData.getAll('sourceNames').map((v) => String(v || ''))
 
   if (files.length === 0) {
@@ -72,8 +76,7 @@ export async function POST(request: Request) {
       if (converted.size > MAX_ATTACHMENT_BYTES) {
         return NextResponse.json({ error: `壓縮後仍過大：第 ${i + 1} 個` }, { status: 400 })
       }
-      const named = files[i] as Blob & { name?: string }
-      const sourceName = sourceNames[i] || named.name || `upload-${i + 1}`
+      const sourceName = sourceNames[i] || file.name || `upload-${i + 1}`
       const baseName = (sourceName.replace(/\.[^.]+$/, '') || 'drawing').slice(0, 80)
       const row = await prisma.attachment.create({
         data: {
