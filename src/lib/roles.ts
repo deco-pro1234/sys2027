@@ -8,19 +8,33 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   UPDATER: '項目日誌',
 }
 
-/** Capability matrix — keep narrow and explicit. */
+/**
+ * 權限矩陣（產品定義）：
+ * - 管理員：全部
+ * - 財務：除公司／用戶設定及 WhatsApp，其餘全部開放
+ * - 出報價：除公司／用戶設定、收款、財務、WhatsApp，其餘全部開放
+ * - 項目日誌：僅可為項目新增更新內容
+ */
 const CAPABILITIES = {
   manageUsers: ['ADMIN'],
   manageCompany: ['ADMIN'],
-  manageTemplates: ['ADMIN', 'QUOTER'],
-  manageContacts: ['ADMIN', 'QUOTER', 'FINANCE'],
-  manageQuotes: ['ADMIN', 'QUOTER'],
-  acceptQuotes: ['ADMIN', 'QUOTER', 'FINANCE'],
+  manageWhatsApp: ['ADMIN'],
+
+  /** 收款／財務模組（出報價不可見） */
   viewFinance: ['ADMIN', 'FINANCE'],
   manageFinance: ['ADMIN', 'FINANCE'],
-  manageWhatsApp: ['ADMIN', 'FINANCE'],
-  updateProjectLog: ['ADMIN', 'FINANCE', 'QUOTER', 'UPDATER'],
+  viewReceivables: ['ADMIN', 'FINANCE'],
+
+  /** 報價／聯絡人／模版／接受報價（財務＋出報價均可） */
+  manageTemplates: ['ADMIN', 'FINANCE', 'QUOTER'],
+  manageContacts: ['ADMIN', 'FINANCE', 'QUOTER'],
+  manageQuotes: ['ADMIN', 'FINANCE', 'QUOTER'],
+  acceptQuotes: ['ADMIN', 'FINANCE', 'QUOTER'],
+  viewQuotes: ['ADMIN', 'FINANCE', 'QUOTER'],
+
+  /** 項目：日誌角色可看項目並寫更新；其餘角色也可 */
   viewProjects: ['ADMIN', 'FINANCE', 'QUOTER', 'UPDATER'],
+  updateProjectLog: ['ADMIN', 'FINANCE', 'QUOTER', 'UPDATER'],
 } as const
 
 export type Capability = keyof typeof CAPABILITIES
@@ -39,7 +53,7 @@ export function requireCapability(user: SessionUser, capability: Capability) {
 export function navLinksFor(user: SessionUser | null) {
   const all = [
     { href: '/', label: '總覽', cap: null as Capability | null },
-    { href: '/quotes', label: '報價', cap: 'manageQuotes' as Capability | null },
+    { href: '/quotes', label: '報價', cap: 'viewQuotes' as Capability | null },
     { href: '/contacts', label: '聯絡人', cap: 'manageContacts' as Capability | null },
     { href: '/projects', label: '項目', cap: 'viewProjects' as Capability | null },
     { href: '/finance', label: '財務', cap: 'viewFinance' as Capability | null },

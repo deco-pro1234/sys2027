@@ -8,9 +8,12 @@ import { ROLE_LABELS, navLinksFor } from '@/lib/roles'
 export default function AppNav({ user }: { user: SessionUser | null }) {
   const pathname = usePathname()
   const links = navLinksFor(user)
-  const primary = links.filter((l) =>
-    ['/', '/quotes', '/contacts', '/projects', '/finance'].includes(l.href)
-  )
+  // Mobile bottom bar: keep core ops links the user can see (max 5).
+  const preferredPrimary = ['/', '/quotes', '/contacts', '/projects', '/finance']
+  const primary = preferredPrimary
+    .map((href) => links.find((l) => l.href === href))
+    .filter((l): l is (typeof links)[number] => Boolean(l))
+    .slice(0, 5)
   const secondary = links.filter((l) => !primary.includes(l))
 
   return (
@@ -79,7 +82,10 @@ export default function AppNav({ user }: { user: SessionUser | null }) {
 
       {user ? (
         <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-          <div className="mx-auto grid max-w-3xl grid-cols-5">
+          <div
+            className="mx-auto grid max-w-3xl"
+            style={{ gridTemplateColumns: `repeat(${Math.max(primary.length, 1)}, minmax(0, 1fr))` }}
+          >
             {primary.map((link) => {
               const active =
                 link.href === '/'

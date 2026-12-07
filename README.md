@@ -36,10 +36,10 @@ Default seed admin: `admin@example.com` / `changeme123` (or `SEED_ADMIN_PASSWORD
 
 | 角色 | 能力 |
 |------|------|
-| ADMIN | 全部（公司／用戶／模版／報價／財務／WhatsApp） |
-| FINANCE | 財務、接受報價、WhatsApp、項目日誌 |
-| QUOTER | 報價、聯絡人、模版、項目日誌 |
-| UPDATER | 僅項目日誌更新 |
+| ADMIN | 全部權限 |
+| FINANCE | 除公司／用戶設定及 WhatsApp，其餘全部開放 |
+| QUOTER | 除公司／用戶設定、收款、財務、WhatsApp，其餘全部開放 |
+| UPDATER | 僅可為項目新增更新內容 |
 
 ## WhatsApp Gateway
 

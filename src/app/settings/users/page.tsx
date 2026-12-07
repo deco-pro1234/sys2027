@@ -31,15 +31,15 @@ export default async function UsersSettingsPage() {
       </div>
 
       <div className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
-        <ul className="space-y-1">
+        <ul className="space-y-1.5">
           <li>
-            <strong>管理員</strong>：全部權限、公司／用戶設定
+            <strong>管理員</strong>：全部權限
           </li>
           <li>
-            <strong>財務</strong>：收款、財務、WhatsApp、接受報價
+            <strong>財務</strong>：除公司／用戶設定及 WhatsApp，其餘全部開放
           </li>
           <li>
-            <strong>出報價</strong>：報價、聯絡人、模版
+            <strong>出報價</strong>：除公司／用戶設定、收款、財務、WhatsApp，其餘全部開放
           </li>
           <li>
             <strong>項目日誌</strong>：僅可為項目新增更新內容

@@ -13,7 +13,7 @@ export async function GET(
 ) {
   const session = await getSession().catch(() => null)
   if (!session) return new NextResponse('UNAUTHORIZED', { status: 401 })
-  if (!can(session, 'manageQuotes') && !can(session, 'viewFinance')) {
+  if (!can(session, 'viewQuotes')) {
     return new NextResponse('FORBIDDEN', { status: 403 })
   }
 

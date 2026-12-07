@@ -44,7 +44,7 @@ export default async function ProjectDetailPage({
   const receivableTotal = project.receivables.reduce((s, r) => s + r.amount, 0)
   const paidTotal = project.receivables.reduce((s, r) => s + r.paidAmount, 0)
   const canUpdate = can(session, 'updateProjectLog')
-  const canSeeFinance = can(session, 'viewFinance')
+  const canSeeFinance = can(session, 'viewReceivables')
 
   async function postUpdate(formData: FormData) {
     'use server'
@@ -96,7 +96,7 @@ export default async function ProjectDetailPage({
       {project.order?.quote ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
           來源報價{' '}
-          {can(session, 'manageQuotes') || can(session, 'viewFinance') ? (
+          {can(session, 'viewQuotes') ? (
             <Link href={`/quotes/${project.order.quote.id}`} className="font-semibold underline">
               {project.order.quote.number}
             </Link>
