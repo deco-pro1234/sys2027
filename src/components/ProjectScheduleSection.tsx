@@ -10,7 +10,7 @@ import {
   toggleProjectScheduleComplete,
   updateProjectScheduleItem,
 } from '@/app/actions/projects'
-import { convertUploadFilesToWebp } from '@/lib/media/client-webp'
+import { prepareScheduleUploads } from '@/lib/media/client-webp'
 import {
   formatHkRange,
   scheduleKindLabel,
@@ -241,23 +241,23 @@ export default function ProjectScheduleSection({
     setUploadingId(itemId)
     setError('')
     try {
-      const pages = await convertUploadFilesToWebp(fileList)
-      if (pages.length === 0) throw new Error('沒有可上傳的內容')
-      const fd = new FormData()
-      fd.set('projectId', projectId)
-      fd.set('itemId', itemId)
-      for (const page of pages) {
-        fd.append('files', page.blob, page.fileName)
-        fd.append('sourceNames', page.sourceName)
-      }
+      const files = await prepareScheduleUploads(fileList)
+      if (files.length === 0) throw new Error('沒有可上傳的內容')
       const res = await fetch('/api/schedule/attachments', {
         method: 'POST',
-        body: fd,
         credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, itemId, files }),
       })
-      const json = (await res.json().catch(() => null)) as { error?: string } | null
-      if (!res.ok) {
-        throw new Error(json?.error || `上傳失敗（${res.status}）`)
+      const rawText = await res.text()
+      let json: { error?: string; ok?: boolean } | null = null
+      try {
+        json = JSON.parse(rawText) as { error?: string; ok?: boolean }
+      } catch {
+        json = null
+      }
+      if (!res.ok || json?.ok === false) {
+        throw new Error(json?.error || `上傳失敗（${res.status}） ${rawText.slice(0, 160)}`)
       }
       router.refresh()
     } catch (err) {

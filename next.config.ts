@@ -1,7 +1,8 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  // Next 16 still reads this under experimental (see next/dist/server/config.js).
+  // Keep sharp as a native external so Railway/Nix does not break its binary.
+  serverExternalPackages: ['sharp'],
   experimental: {
     serverActions: {
       bodySizeLimit: '12mb',
