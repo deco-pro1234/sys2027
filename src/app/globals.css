@@ -21,6 +21,11 @@ button {
 }
 
 @media print {
+  /* Browser may still add URL headers/footers — prefer DOM「下載 PDF」to avoid leaking URLs. */
+  @page {
+    margin: 12mm;
+  }
+
   /* Only hide app chrome — never the quote document brand/logo */
   .app-chrome,
   .no-print {
@@ -35,7 +40,7 @@ button {
   .app-main {
     max-width: none !important;
     width: 100% !important;
-    padding: 8mm !important;
+    padding: 0 !important;
     margin: 0 !important;
   }
 
@@ -43,4 +48,9 @@ button {
     text-decoration: none !important;
     color: inherit !important;
   }
+
+  a[href]::after {
+    content: none !important;
+  }
 }
+

@@ -4,7 +4,9 @@ import { getSession } from '@/lib/auth'
 import { loadQuoteDocument } from '@/lib/load-quote-document'
 import QuotePrintDocument from '@/components/QuotePrintDocument'
 import PrintButton from '@/components/PrintButton'
-import AutoPrint from '@/components/AutoPrint'
+import QuoteDomPdfButton from '@/components/QuoteDomPdfButton'
+import AutoDownloadPdf from '@/components/AutoDownloadPdf'
+import PrintTitle from '@/components/PrintTitle'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +15,7 @@ export default async function QuotePrintPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ embed?: string; autoprint?: string }>
+  searchParams: Promise<{ embed?: string; autodownload?: string; autoprint?: string }>
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
@@ -21,14 +23,20 @@ export default async function QuotePrintPage({
   const { id } = await params
   const sp = await searchParams
   const embed = sp.embed === '1'
-  const autoprint = sp.autoprint === '1'
+  const autodownload = sp.autodownload === '1' || sp.autoprint === '1'
 
   const data = await loadQuoteDocument(id)
   if (!data) notFound()
 
+  const printTitle =
+    [data.company?.companyName?.trim(), data.quote.number, data.quote.title?.trim()]
+      .filter(Boolean)
+      .join(' · ') || data.quote.number
+
   if (embed) {
     return (
       <div style={{ margin: 0, padding: 0, background: '#ffffff' }}>
+        <PrintTitle title={printTitle} />
         <QuotePrintDocument data={data} />
       </div>
     )
@@ -36,16 +44,21 @@ export default async function QuotePrintPage({
 
   return (
     <div className="space-y-4">
-      <AutoPrint enabled={autoprint} />
+      <PrintTitle title={printTitle} />
+      <AutoDownloadPdf enabled={autodownload} quoteNumber={data.quote.number} />
       <div className="no-print flex flex-wrap items-center justify-between gap-2">
         <Link href={`/quotes/${id}`} className="text-sm font-medium text-zinc-600">
           ← 返回報價
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-xs text-zinc-500">列印對話框可選「儲存為 PDF」</p>
+          <QuoteDomPdfButton quoteNumber={data.quote.number} />
           <PrintButton />
         </div>
       </div>
+      <p className="no-print text-[11px] text-zinc-500">
+        「下載 PDF」不會附帶系統網址。若用瀏覽器列印／另存 PDF，請在對話框取消勾選「頁首與頁尾／Headers and
+        footers」，否則會印出網址。
+      </p>
       <QuotePrintDocument data={data} />
     </div>
   )
