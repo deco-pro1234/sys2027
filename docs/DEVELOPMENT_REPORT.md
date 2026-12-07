@@ -90,6 +90,12 @@ Greenfield 工程作業系統，主線：
 - 列表 PDF、月曆 PDF（A4 固定闊）
 - 提醒預留：`ReminderChannel`（WHATSAPP／EMAIL）、`scheduleItemId`、`provider`；`src/lib/reminders/channels.ts`（Resend 未接線）
 
+### 工作附件／單項 PDF（Phase 3 延伸）
+
+- 每項工作可上傳施工圖；PDF／PNG／JPG **轉 WebP** 後存庫
+- `/schedule/items/[id]/print`：單項工作 PDF（資料＋詳情＋全部附件圖）
+- 項目卡片與全站排程列表均有「生成 PDF」
+
 ### Phase 4（計劃 — 未做）
 
 建議範圍：

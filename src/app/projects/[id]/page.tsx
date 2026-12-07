@@ -40,7 +40,10 @@ export default async function ProjectDetailPage({
           createdBy: { select: { name: true } },
         },
       },
-      scheduleItems: { orderBy: [{ startsAt: 'asc' }, { sortOrder: 'asc' }] },
+      scheduleItems: {
+        orderBy: [{ startsAt: 'asc' }, { sortOrder: 'asc' }],
+        include: { attachments: { orderBy: { createdAt: 'asc' } } },
+      },
       updates: {
         orderBy: { createdAt: 'desc' },
         take: 30,
@@ -199,6 +202,13 @@ export default async function ProjectDetailPage({
           startsAt: item.startsAt.toISOString(),
           endsAt: item.endsAt ? item.endsAt.toISOString() : null,
           completedAt: item.completedAt ? item.completedAt.toISOString() : null,
+          attachments: item.attachments.map((a) => ({
+            id: a.id,
+            fileUrl: a.fileUrl,
+            fileName: a.fileName,
+            sourceName: a.sourceName,
+            size: a.size,
+          })),
         }))}
       />
 

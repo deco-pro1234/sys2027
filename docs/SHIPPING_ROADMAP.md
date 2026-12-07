@@ -46,6 +46,7 @@
 | 列表／月曆 | `/schedule`；按月、期間、未來 N 月 |
 | PDF | 列表式＋月曆式 |
 | 提醒預留 | WHATSAPP／EMAIL（Resend）渠道欄位；尚未真正寄出 |
+| 工作附件 | PDF／圖 → WebP；單項工作 PDF（含附件） |
 
 ## Phase 4 — 收款＋收支總結 ⬜ Next
 

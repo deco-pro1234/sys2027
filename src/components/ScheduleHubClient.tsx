@@ -12,6 +12,7 @@ type Props = {
       startsAt: string
       endsAt: string | null
       completedAt: string | null
+      attachmentCount: number
     }
   >
   mode: 'month' | 'range' | 'ahead'
@@ -181,6 +182,7 @@ export default function ScheduleHubClient({
                       <div className="text-xs font-semibold text-zinc-500">
                         {scheduleKindLabel(item.kind)}
                         {item.completedAt ? ' · 已完成' : ''}
+                        {item.attachmentCount > 0 ? ` · 附件 ${item.attachmentCount}` : ''}
                       </div>
                       <div className="font-medium text-zinc-900">{item.title}</div>
                       <div className="mt-1 text-sm text-zinc-600">
@@ -200,6 +202,12 @@ export default function ScheduleHubClient({
                         <div className="mt-1 text-sm text-zinc-400">（未掛項目）</div>
                       )}
                     </div>
+                    <Link
+                      href={`/schedule/items/${item.id}/print?autodownload=1`}
+                      className="rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white"
+                    >
+                      生成 PDF
+                    </Link>
                   </div>
                 </li>
               ))}
@@ -275,16 +283,27 @@ export default function ScheduleHubClient({
             ) : (
               <ul className="mt-3 space-y-2">
                 {dayItems.map((item) => (
-                  <li key={item.id} className="rounded-xl bg-zinc-50 px-3 py-2 text-sm">
-                    <div className="font-medium text-zinc-900">
-                      {scheduleKindLabel(item.kind)} · {item.title}
+                  <li
+                    key={item.id}
+                    className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-sm"
+                  >
+                    <div>
+                      <div className="font-medium text-zinc-900">
+                        {scheduleKindLabel(item.kind)} · {item.title}
+                      </div>
+                      <div className="text-zinc-600">{formatHkRange(item.startsAt, item.endsAt)}</div>
+                      {item.project ? (
+                        <Link href={`/projects/${item.project.id}`} className="text-xs underline">
+                          {item.project.code}
+                        </Link>
+                      ) : null}
                     </div>
-                    <div className="text-zinc-600">{formatHkRange(item.startsAt, item.endsAt)}</div>
-                    {item.project ? (
-                      <Link href={`/projects/${item.project.id}`} className="text-xs underline">
-                        {item.project.code}
-                      </Link>
-                    ) : null}
+                    <Link
+                      href={`/schedule/items/${item.id}/print?autodownload=1`}
+                      className="rounded-lg bg-zinc-900 px-2 py-1 text-xs font-semibold text-white"
+                    >
+                      生成 PDF
+                    </Link>
                   </li>
                 ))}
               </ul>

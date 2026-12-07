@@ -86,6 +86,7 @@ export default async function ScheduleHubPage({
           startsAt: item.startsAt.toISOString(),
           endsAt: item.endsAt ? item.endsAt.toISOString() : null,
           completedAt: item.completedAt ? item.completedAt.toISOString() : null,
+          attachmentCount: item.attachmentCount,
         }))}
       />
     </div>

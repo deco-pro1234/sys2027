@@ -13,6 +13,7 @@ export type ScheduleHubItem = {
   startsAt: Date
   endsAt: Date | null
   completedAt: Date | null
+  attachmentCount: number
   project: {
     id: string
     code: string
@@ -132,6 +133,7 @@ export async function listScheduleHubItems(from: Date, to: Date): Promise<Schedu
     },
     include: {
       project: { select: { id: true, code: true, title: true, status: true } },
+      _count: { select: { attachments: true } },
     },
     orderBy: [{ startsAt: 'asc' }, { sortOrder: 'asc' }],
   })
@@ -146,6 +148,7 @@ export async function listScheduleHubItems(from: Date, to: Date): Promise<Schedu
     startsAt: row.startsAt,
     endsAt: row.endsAt,
     completedAt: row.completedAt,
+    attachmentCount: row._count.attachments,
     project: row.project,
   }))
 }
