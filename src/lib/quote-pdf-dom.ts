@@ -34,6 +34,88 @@ function findBreakY(
   return maxY
 }
 
+type KeepZone = { top: number; bottom: number }
+
+/** Measure [data-pdf-keep] blocks in canvas pixel space (after html2canvas scale). */
+function measureKeepZones(el: HTMLElement, canvasWidth: number, scale: number): KeepZone[] {
+  const rootRect = el.getBoundingClientRect()
+  const nodes = el.querySelectorAll<HTMLElement>('[data-pdf-keep]')
+  const zones: KeepZone[] = []
+  // html2canvas width may differ slightly from layout width
+  const layoutToCanvas = canvasWidth / Math.max(1, el.offsetWidth)
+
+  for (const node of Array.from(nodes)) {
+    const r = node.getBoundingClientRect()
+    const top = Math.max(0, Math.floor((r.top - rootRect.top) * layoutToCanvas))
+    const bottom = Math.max(
+      top + 1,
+      Math.ceil((r.bottom - rootRect.top) * layoutToCanvas)
+    )
+    // Ignore tiny nodes
+    if (bottom - top < 8) continue
+    zones.push({ top, bottom })
+  }
+
+  zones.sort((a, b) => a.top - b.top)
+  void scale
+  return zones
+}
+
+/**
+ * Choose a page break that does not cut through keep-together zones when possible.
+ * If a zone starts on this page and overflows, break before the zone.
+ * If a zone is taller than one page and already started, fall back to blank-row search.
+ */
+function chooseBreakY(opts: {
+  data: Uint8ClampedArray
+  width: number
+  height: number
+  srcY: number
+  idealEnd: number
+  pageHeightPx: number
+  keepZones: KeepZone[]
+}) {
+  const { data, width, height, srcY, idealEnd, pageHeightPx, keepZones } = opts
+  if (idealEnd >= height) return height
+
+  // Zone that would be split by idealEnd
+  const split = keepZones.find((z) => z.top < idealEnd && z.bottom > idealEnd)
+  if (split) {
+    // Whole block fits on the next page → break before it
+    if (split.top > srcY && split.bottom - split.top <= pageHeightPx) {
+      // Prefer a blank row just above the block
+      const before = findBreakY(
+        data,
+        width,
+        height,
+        split.top,
+        Math.min(40, Math.floor(pageHeightPx * 0.08))
+      )
+      if (before > srcY + 20) return before
+      return split.top
+    }
+    // Block already started on this page and is taller than remaining space —
+    // try blank search inside remaining region only as last resort
+  }
+
+  // Also: if idealEnd is inside padding after a keep zone, snap to zone bottom + gap
+  const justAfter = keepZones.find(
+    (z) => z.bottom <= idealEnd && idealEnd - z.bottom < 24 && z.bottom > srcY
+  )
+  if (justAfter) {
+    const y = Math.min(height, justAfter.bottom + 2)
+    if (y > srcY + 20) return y
+  }
+
+  return findBreakY(
+    data,
+    width,
+    height,
+    idealEnd,
+    Math.floor(pageHeightPx * 0.28)
+  )
+}
+
 /** A4 CSS px at 96dpi — force capture width so mobile portrait cannot squash layout. */
 const A4_CAPTURE_WIDTH_PX = 794
 
@@ -55,9 +137,11 @@ export async function downloadQuotePdfFromElement(el: HTMLElement, filename: str
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
   })
 
+  const scale = 2
+
   try {
     const canvas = await html2canvas(el, {
-      scale: 2,
+      scale,
       useCORS: true,
       allowTaint: true,
       backgroundColor: '#ffffff',
@@ -66,6 +150,8 @@ export async function downloadQuotePdfFromElement(el: HTMLElement, filename: str
       windowWidth: A4_CAPTURE_WIDTH_PX,
       windowHeight: Math.max(el.scrollHeight, el.offsetHeight),
     })
+
+    const keepZones = measureKeepZones(el, canvas.width, scale)
 
     const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
     const pageW = pdf.internal.pageSize.getWidth()
@@ -84,16 +170,15 @@ export async function downloadQuotePdfFromElement(el: HTMLElement, filename: str
     let page = 0
     while (srcY < canvas.height - 2) {
       const idealEnd = Math.min(canvas.height, srcY + pageHeightPx)
-      const breakY =
-        idealEnd >= canvas.height
-          ? canvas.height
-          : findBreakY(
-              imgData.data,
-              canvas.width,
-              canvas.height,
-              idealEnd,
-              Math.floor(pageHeightPx * 0.12)
-            )
+      const breakY = chooseBreakY({
+        data: imgData.data,
+        width: canvas.width,
+        height: canvas.height,
+        srcY,
+        idealEnd,
+        pageHeightPx,
+        keepZones,
+      })
       const sliceH = Math.max(1, breakY - srcY)
 
       const pageCanvas = document.createElement('canvas')
