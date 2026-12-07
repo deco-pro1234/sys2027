@@ -75,22 +75,23 @@
 
 ---
 
-## 6. 首次建立管理員（seed）
+## 6. 管理員帳號
 
-DB migrate 會在每次 start 自動跑。Seed **不會**每次自動跑（避免蓋資料）。
+每次 `start:prod` 會自動：
 
-第一次部署成功後，用 Railway 的 **Shell**（或一次性 job）執行：
+1. `prisma migrate deploy`
+2. `node scripts/ensure-admin.mjs`（建立／更新 `admin@example.com`）
+3. `next start`
 
-```bash
-npm run db:seed
-```
-
-然後用：
+登入：
 
 - 電郵：`admin@example.com`
-- 密碼：你設的 `SEED_ADMIN_PASSWORD`（未設則 `changeme123`）
+- 密碼：Variables 的 **`SEED_ADMIN_PASSWORD`**（未設則 `changeme123`）
 
-登入網站驗收 Phase 1：新增報價 → 確認接受 → 睇項目。
+改密碼：改 `SEED_ADMIN_PASSWORD` 後 Redeploy 即可。
+
+可选手動（Shell）：`npm run db:ensure-admin`  
+完整示範資料（可選）：`npm run db:seed`
 
 ---
 
