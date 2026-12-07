@@ -52,15 +52,18 @@
 
 ## 4. Build / Start 指令
 
-本 repo 已設好（見 `railway.toml` + `package.json`）：
+本 repo 已設好（見 `nixpacks.toml` / `railway.toml` + `package.json`）：
 
-- **Build：** `npm ci && npm run build`（內含 `prisma generate`）
+- **Node：** `>=20.9.0`（Next.js 16 要求；已用 `engines` + `nixpacks.toml` 鎖定，避免 Railway 預設 Node 18）
+- **Build：** `npm run build`（內含 `prisma generate`）
 - **Start：** `npm run start:prod` = `prisma migrate deploy` → `next start`
 
 若 Railway UI 要手動填：
 
 - Build Command: `npm run build`
 - Start Command: `npm run start:prod`
+
+若仍出現 Node 18 錯誤：Settings → Build → 確認有用 Nixpacks，或設環境變數 `NIXPACKS_NODE_VERSION=20`。
 
 ---
 
