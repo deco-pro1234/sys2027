@@ -152,18 +152,23 @@ function AttachmentPanel({
           施工圖附件 · {attachments.length}
         </div>
         {canEdit ? (
-          <label className="cursor-pointer rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200">
-            {uploading ? '處理中…' : '上傳 PDF／圖'}
+          // iOS Safari: display:none / .hidden file inputs ignore label taps — keep opacity-0 overlay.
+          <label
+            className={`relative inline-flex cursor-pointer items-center overflow-hidden rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200 ${
+              uploading || pending ? 'pointer-events-none opacity-50' : ''
+            }`}
+          >
+            <span>{uploading ? '處理中…' : '上傳 PDF／圖'}</span>
             <input
               type="file"
               accept="application/pdf,image/png,image/jpeg,image/jpg,image/webp,.pdf,.png,.jpg,.jpeg,.webp"
               multiple
-              className="hidden"
               disabled={uploading || pending}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               onChange={(e) => {
                 const files = e.target.files
                 e.target.value = ''
-                onUpload(files)
+                if (files && files.length > 0) onUpload(files)
               }}
             />
           </label>
