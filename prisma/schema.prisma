@@ -416,16 +416,22 @@ model LedgerEntry {
   @@index([type, date])
 }
 
+/** 項目工作排程（set／拆／演出等）— 與報價加項分開，負責何時何地做什麼 */
 model ScheduleItem {
   id          String    @id @default(uuid())
   projectId   String?
+  /** SET / STRIKE / SHOW / DELIVERY / OTHER 或自訂短碼 */
+  kind        String    @default("OTHER")
   title       String
+  location    String?
   startsAt    DateTime
   endsAt      DateTime?
   allDay      Boolean   @default(false)
   assigneeId  String?
+  /** 工作詳情／內容 */
   notes       String?
   completedAt DateTime?
+  sortOrder   Int       @default(0)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
