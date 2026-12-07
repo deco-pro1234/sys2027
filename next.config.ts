@@ -1,9 +1,11 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  // Top-level (not experimental) — default action body is only 1MB.
-  serverActions: {
-    bodySizeLimit: '12mb',
+  // Next 16 still reads this under experimental (see next/dist/server/config.js).
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '12mb',
+    },
   },
 }
 

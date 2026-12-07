@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import {
   addProjectScheduleItem,
@@ -8,7 +9,6 @@ import {
   deleteScheduleItemAttachment,
   toggleProjectScheduleComplete,
   updateProjectScheduleItem,
-  uploadScheduleItemAttachments,
 } from '@/app/actions/projects'
 import { convertUploadFilesToWebp } from '@/lib/media/client-webp'
 import {
@@ -217,6 +217,7 @@ export default function ProjectScheduleSection({
   items: ScheduleItemView[]
   canEdit: boolean
 }) {
+  const router = useRouter()
   const [editingId, setEditingId] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [uploadingId, setUploadingId] = useState<string | null>(null)
@@ -243,11 +244,22 @@ export default function ProjectScheduleSection({
       const pages = await convertUploadFilesToWebp(fileList)
       if (pages.length === 0) throw new Error('沒有可上傳的內容')
       const fd = new FormData()
+      fd.set('projectId', projectId)
+      fd.set('itemId', itemId)
       for (const page of pages) {
         fd.append('files', page.blob, page.fileName)
         fd.append('sourceNames', page.sourceName)
       }
-      await uploadScheduleItemAttachments(projectId, itemId, fd)
+      const res = await fetch('/api/schedule/attachments', {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+      })
+      const json = (await res.json().catch(() => null)) as { error?: string } | null
+      if (!res.ok) {
+        throw new Error(json?.error || `上傳失敗（${res.status}）`)
+      }
+      router.refresh()
     } catch (err) {
       const nested =
         err && typeof err === 'object' && 'cause' in err && (err as { cause?: unknown }).cause
