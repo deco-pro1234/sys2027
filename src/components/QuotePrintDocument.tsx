@@ -109,6 +109,13 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
         </div>
       </section>
 
+      {data.quote.notes ? (
+        <section className="relative mt-6">
+          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">備註</div>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-zinc-700">{data.quote.notes}</p>
+        </section>
+      ) : null}
+
       {data.installments.length > 0 ? (
         <section className="relative mt-6">
           <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">付款期數</div>
@@ -135,8 +142,12 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
 
       {data.quote.terms ? (
         <section className="relative mt-6">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">條款細則</div>
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-zinc-700">{data.quote.terms}</p>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            條款及細則 Terms &amp; Conditions
+          </div>
+          <p className="mt-2 whitespace-pre-wrap text-[11px] leading-5 text-zinc-600">
+            {data.quote.terms}
+          </p>
         </section>
       ) : null}
 
@@ -146,13 +157,6 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
           <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-zinc-700">
             {data.quote.paymentMethod || company?.bankInfo}
           </p>
-        </section>
-      ) : null}
-
-      {data.quote.notes ? (
-        <section className="relative mt-6">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">備註</div>
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-zinc-700">{data.quote.notes}</p>
         </section>
       ) : null}
 

@@ -328,6 +328,18 @@ export default function QuoteForm({
       </div>
 
       <div>
+        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">備註</label>
+        <textarea
+          name="notes"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={2}
+          className={inputClass}
+          placeholder="顯示於報價單付款期數上方"
+        />
+      </div>
+
+      <div>
         <div className="mb-2 flex items-center justify-between gap-2">
           <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
             付款期數
@@ -415,15 +427,15 @@ export default function QuoteForm({
 
       <div>
         <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
-          條款細則
+          條款及細則 Terms &amp; Conditions
         </label>
         <textarea
           name="terms"
           value={terms}
           onChange={(e) => setTerms(e.target.value)}
           rows={4}
-          className={inputClass}
-          placeholder="工程範圍、保固、工期、責任條款等"
+          className={`${inputClass} text-[13px] leading-5`}
+          placeholder="工程範圍、保固、工期、責任條款等（文件上以較細字顯示）"
         />
       </div>
 
@@ -438,18 +450,6 @@ export default function QuoteForm({
           rows={3}
           className={inputClass}
           placeholder="銀行轉帳資料、支票抬頭等"
-        />
-      </div>
-
-      <div>
-        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">備註</label>
-        <textarea
-          name="notes"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={2}
-          className={inputClass}
-          placeholder="內部備註（可選）"
         />
       </div>
 

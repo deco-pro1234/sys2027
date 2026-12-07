@@ -92,6 +92,20 @@ export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array
   doc.text(`Total: ${formatHkd(total)}`, pageW - margin, y, { align: 'right' })
   y += 10
 
+  if (data.quote.notes) {
+    if (y > pageH - 40) {
+      doc.addPage()
+      y = margin
+    }
+    doc.setFontSize(10)
+    doc.text('Notes', margin, y)
+    y += 5
+    doc.setFontSize(9)
+    const noteLines = doc.splitTextToSize(data.quote.notes, pageW - margin * 2) as string[]
+    doc.text(noteLines, margin, y)
+    y += noteLines.length * 4 + 4
+  }
+
   if (data.installments.length) {
     autoTable(doc, {
       startY: y,
@@ -105,23 +119,33 @@ export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array
     y = ((doc as any).lastAutoTable?.finalY || y) + 8
   }
 
-  const extras = [
-    data.quote.terms ? `Terms:\n${data.quote.terms}` : '',
-    data.quote.paymentMethod || company?.bankInfo
-      ? `Payment:\n${data.quote.paymentMethod || company?.bankInfo}`
-      : '',
-    data.quote.notes ? `Notes:\n${data.quote.notes}` : '',
-  ].filter(Boolean)
-
-  for (const block of extras) {
+  if (data.quote.terms) {
     if (y > pageH - 40) {
       doc.addPage()
       y = margin
     }
-    const lines = doc.splitTextToSize(block, pageW - margin * 2) as string[]
     doc.setFontSize(8)
-    doc.text(lines, margin, y)
-    y += lines.length * 4 + 4
+    doc.text('Terms & Conditions', margin, y)
+    y += 4
+    doc.setFontSize(7)
+    const termLines = doc.splitTextToSize(data.quote.terms, pageW - margin * 2) as string[]
+    doc.text(termLines, margin, y)
+    y += termLines.length * 3.5 + 4
+  }
+
+  const payText = data.quote.paymentMethod || company?.bankInfo
+  if (payText) {
+    if (y > pageH - 40) {
+      doc.addPage()
+      y = margin
+    }
+    doc.setFontSize(9)
+    doc.text('Payment', margin, y)
+    y += 5
+    doc.setFontSize(8)
+    const payLines = doc.splitTextToSize(payText, pageW - margin * 2) as string[]
+    doc.text(payLines, margin, y)
+    y += payLines.length * 4 + 4
   }
 
   if (company?.footerText || company?.companyName) {

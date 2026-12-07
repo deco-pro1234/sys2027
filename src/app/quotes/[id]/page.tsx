@@ -145,6 +145,13 @@ export default async function QuoteDetailPage({
         </div>
       </section>
 
+      {quote.notes ? (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-700">
+          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">備註</div>
+          <p className="mt-2 whitespace-pre-wrap">{quote.notes}</p>
+        </section>
+      ) : null}
+
       {quote.installments.length > 0 ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4">
           <div className="flex items-center justify-between gap-2">
@@ -172,9 +179,11 @@ export default async function QuoteDetailPage({
       ) : null}
 
       {quote.terms ? (
-        <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-700">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">條款細則</div>
-          <p className="mt-2 whitespace-pre-wrap">{quote.terms}</p>
+        <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-zinc-700">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            條款及細則 Terms &amp; Conditions
+          </div>
+          <p className="mt-2 whitespace-pre-wrap text-[11px] leading-5 text-zinc-600">{quote.terms}</p>
         </section>
       ) : null}
 
@@ -182,13 +191,6 @@ export default async function QuoteDetailPage({
         <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-700">
           <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">付款方法</div>
           <p className="mt-2 whitespace-pre-wrap">{quote.paymentMethod}</p>
-        </section>
-      ) : null}
-
-      {quote.notes ? (
-        <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-700">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">備註</div>
-          <p className="mt-2 whitespace-pre-wrap">{quote.notes}</p>
         </section>
       ) : null}
 
