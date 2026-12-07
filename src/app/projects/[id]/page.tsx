@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
 import { listStaffOptions } from '@/lib/staff'
 import { addProjectUpdate, updateProjectOwner } from '@/app/actions/projects'
+import ProjectScheduleSection from '@/components/ProjectScheduleSection'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,6 +33,7 @@ export default async function ProjectDetailPage({
       },
       receivables: { orderBy: { createdAt: 'asc' } },
       changeOrders: { orderBy: { createdAt: 'desc' }, take: 5 },
+      scheduleItems: { orderBy: [{ startsAt: 'asc' }, { sortOrder: 'asc' }] },
       updates: {
         orderBy: { createdAt: 'desc' },
         take: 30,
@@ -164,6 +166,21 @@ export default async function ProjectDetailPage({
           )}
         </section>
       ) : null}
+
+      <ProjectScheduleSection
+        projectId={project.id}
+        canEdit={canUpdate}
+        items={project.scheduleItems.map((item) => ({
+          id: item.id,
+          kind: item.kind,
+          title: item.title,
+          location: item.location,
+          notes: item.notes,
+          startsAt: item.startsAt.toISOString(),
+          endsAt: item.endsAt ? item.endsAt.toISOString() : null,
+          completedAt: item.completedAt ? item.completedAt.toISOString() : null,
+        }))}
+      />
 
       {canUpdate ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4">

@@ -6,6 +6,23 @@ import { requireSession } from '@/lib/auth'
 import { can, requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
 import { resolveOwnerId } from '@/lib/staff'
+import { parseHkDatetimeLocal, scheduleKindLabel, SCHEDULE_KINDS } from '@/lib/schedule'
+
+function readScheduleForm(formData: FormData) {
+  const kindRaw = String(formData.get('kind') || 'OTHER').trim().toUpperCase()
+  const kind = SCHEDULE_KINDS.some((k) => k.value === kindRaw) ? kindRaw : 'OTHER'
+  const title = String(formData.get('title') || '').trim()
+  const location = String(formData.get('location') || '').trim() || null
+  const notes = String(formData.get('notes') || '').trim() || null
+  const startsAt = parseHkDatetimeLocal(String(formData.get('startsAt') || ''))
+  const endsRaw = String(formData.get('endsAt') || '').trim()
+  const endsAt = endsRaw ? parseHkDatetimeLocal(endsRaw) : null
+  if (endsAt && endsAt.getTime() < startsAt.getTime()) {
+    throw new Error('結束時間不可早於開始時間')
+  }
+  if (!title) throw new Error('請填寫工作名稱／內容標題')
+  return { kind, title, location, notes, startsAt, endsAt }
+}
 
 export async function addProjectUpdate(projectId: string, formData: FormData) {
   const session = await requireSession()
@@ -83,4 +100,130 @@ export async function updateProjectOwner(projectId: string, formData: FormData) 
 
   revalidatePath(`/projects/${projectId}`)
   revalidatePath('/projects')
+}
+
+export async function addProjectScheduleItem(projectId: string, formData: FormData) {
+  const session = await requireSession()
+  requireCapability(session, 'updateProjectLog')
+
+  const project = await prisma.project.findUnique({ where: { id: projectId } })
+  if (!project) throw new Error('項目不存在')
+
+  const data = readScheduleForm(formData)
+  const maxSort = await prisma.scheduleItem.aggregate({
+    where: { projectId },
+    _max: { sortOrder: true },
+  })
+
+  const item = await prisma.scheduleItem.create({
+    data: {
+      projectId,
+      kind: data.kind,
+      title: data.title,
+      location: data.location,
+      notes: data.notes,
+      startsAt: data.startsAt,
+      endsAt: data.endsAt,
+      sortOrder: (maxSort._max.sortOrder ?? 0) + 1,
+    },
+  })
+
+  await writeAudit({
+    entityType: 'ScheduleItem',
+    entityId: item.id,
+    projectId,
+    action: 'CREATE',
+    summary: `新增工作：${scheduleKindLabel(data.kind)} · ${data.title}`,
+    actorId: session.userId,
+  })
+
+  revalidatePath(`/projects/${projectId}`)
+}
+
+export async function updateProjectScheduleItem(
+  projectId: string,
+  itemId: string,
+  formData: FormData
+) {
+  const session = await requireSession()
+  requireCapability(session, 'updateProjectLog')
+
+  const existing = await prisma.scheduleItem.findFirst({
+    where: { id: itemId, projectId },
+  })
+  if (!existing) throw new Error('工作項目不存在')
+
+  const data = readScheduleForm(formData)
+  await prisma.scheduleItem.update({
+    where: { id: itemId },
+    data: {
+      kind: data.kind,
+      title: data.title,
+      location: data.location,
+      notes: data.notes,
+      startsAt: data.startsAt,
+      endsAt: data.endsAt,
+    },
+  })
+
+  await writeAudit({
+    entityType: 'ScheduleItem',
+    entityId: itemId,
+    projectId,
+    action: 'UPDATE',
+    summary: `更新工作：${scheduleKindLabel(data.kind)} · ${data.title}`,
+    actorId: session.userId,
+  })
+
+  revalidatePath(`/projects/${projectId}`)
+}
+
+export async function toggleProjectScheduleComplete(projectId: string, itemId: string) {
+  const session = await requireSession()
+  requireCapability(session, 'updateProjectLog')
+
+  const existing = await prisma.scheduleItem.findFirst({
+    where: { id: itemId, projectId },
+  })
+  if (!existing) throw new Error('工作項目不存在')
+
+  const completedAt = existing.completedAt ? null : new Date()
+  await prisma.scheduleItem.update({
+    where: { id: itemId },
+    data: { completedAt },
+  })
+
+  await writeAudit({
+    entityType: 'ScheduleItem',
+    entityId: itemId,
+    projectId,
+    action: completedAt ? 'COMPLETE' : 'REOPEN',
+    summary: `${completedAt ? '完成' : '重開'}工作：${existing.title}`,
+    actorId: session.userId,
+  })
+
+  revalidatePath(`/projects/${projectId}`)
+}
+
+export async function deleteProjectScheduleItem(projectId: string, itemId: string) {
+  const session = await requireSession()
+  requireCapability(session, 'updateProjectLog')
+
+  const existing = await prisma.scheduleItem.findFirst({
+    where: { id: itemId, projectId },
+  })
+  if (!existing) throw new Error('工作項目不存在')
+
+  await prisma.scheduleItem.delete({ where: { id: itemId } })
+
+  await writeAudit({
+    entityType: 'ScheduleItem',
+    entityId: itemId,
+    projectId,
+    action: 'DELETE',
+    summary: `刪除工作：${existing.title}`,
+    actorId: session.userId,
+  })
+
+  revalidatePath(`/projects/${projectId}`)
 }

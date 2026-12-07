@@ -42,7 +42,9 @@ export default async function ProjectsPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">項目</h1>
-        <p className="mt-1 text-sm text-zinc-500">由報價確認後自動開立。Phase 2 將加入動態與後加單 UI。</p>
+        <p className="mt-1 text-sm text-zinc-500">
+          由報價確認後自動開立。項目內可加工作排程（日期／時間／地點）；後加單 UI 屬下一階段。
+        </p>
       </div>
 
       {dbError ? (
