@@ -12,6 +12,7 @@ type Profile = {
   website: string | null
   bankInfo: string | null
   defaultTerms: string | null
+  defaultChangeOrderTerms: string | null
   footerText: string | null
   logoDataUrl: string | null
   watermarkDataUrl: string | null
@@ -133,7 +134,7 @@ export default function CompanySettingsForm({ action, initial }: Props) {
 
       <div>
         <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
-          預設條款細則
+          預設報價條款細則
         </label>
         <textarea
           name="defaultTerms"
@@ -141,6 +142,22 @@ export default function CompanySettingsForm({ action, initial }: Props) {
           rows={4}
           className={inputClass}
         />
+      </div>
+
+      <div>
+        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          預設後加／減單變更條款
+        </label>
+        <textarea
+          name="defaultChangeOrderTerms"
+          defaultValue={initial.defaultChangeOrderTerms || ''}
+          rows={6}
+          placeholder="留空則使用系統內建預設；建立後加單時會帶入，每張單仍可改。"
+          className={inputClass}
+        />
+        <p className="mt-1 text-[11px] text-zinc-500">
+          用於後加單 PDF「變更條款」區塊。可在公司層改默認，亦可每張單覆寫。
+        </p>
       </div>
 
       <div>

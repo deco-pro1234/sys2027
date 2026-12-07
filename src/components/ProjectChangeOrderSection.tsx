@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import {
   confirmChangeOrder,
   createChangeOrder,
+  updateChangeOrderContent,
   voidChangeOrder,
 } from '@/app/actions/change-orders'
 import {
@@ -11,6 +12,7 @@ import {
   changeOrderStatusLabel,
   changeOrderTypeLabel,
 } from '@/lib/change-orders'
+import { DEFAULT_CHANGE_ORDER_TERMS } from '@/lib/change-order-defaults'
 import { formatHkd, roundMoney } from '@/lib/money'
 
 export type ChangeOrderLineView = {
@@ -26,6 +28,8 @@ export type ChangeOrderView = {
   status: string
   title: string
   description: string | null
+  terms: string | null
+  remarks: string | null
   amountDelta: number
   confirmedAt: string | null
   createdAt: string
@@ -46,16 +50,22 @@ export default function ProjectChangeOrderSection({
   projectId,
   items,
   canManage,
+  defaultTerms,
 }: {
   projectId: string
   items: ChangeOrderView[]
   canManage: boolean
+  defaultTerms?: string | null
 }) {
+  const initialTerms = (defaultTerms || '').trim() || DEFAULT_CHANGE_ORDER_TERMS
   const [type, setType] = useState<'ADD' | 'OMIT' | 'CHANGE'>('ADD')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [terms, setTerms] = useState(initialTerms)
+  const [remarks, setRemarks] = useState('')
   const [changeAmount, setChangeAmount] = useState('')
   const [lines, setLines] = useState<DraftLine[]>([newLine()])
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
 
@@ -85,6 +95,8 @@ export default function ProjectChangeOrderSection({
     fd.set('type', type)
     fd.set('title', title)
     fd.set('description', description)
+    fd.set('terms', terms)
+    fd.set('remarks', remarks)
     if (type === 'CHANGE') fd.set('changeAmount', changeAmount)
     fd.set(
       'linesJson',
@@ -99,6 +111,8 @@ export default function ProjectChangeOrderSection({
       await createChangeOrder(projectId, fd)
       setTitle('')
       setDescription('')
+      setRemarks('')
+      setTerms(initialTerms)
       setChangeAmount('')
       setLines([newLine()])
       setType('ADD')
@@ -110,7 +124,7 @@ export default function ProjectChangeOrderSection({
       <div>
         <h2 className="text-sm font-semibold text-zinc-900">後加／減單</h2>
         <p className="mt-1 text-xs text-zinc-500">
-          建立後先待確認；未確認亦可出 PDF（工程變更格式，與報價單不同）給客戶。確認後才調整應收。
+          文件含：標題／說明、明細金額、變更條款、備註、簽署欄。條款有系統／公司默認，建立後仍可改（待確認時）。
         </p>
       </div>
 
@@ -118,94 +132,174 @@ export default function ProjectChangeOrderSection({
         <p className="mt-3 text-sm text-zinc-500">尚無後加單。</p>
       ) : (
         <ul className="mt-3 space-y-3">
-          {items.map((item) => (
-            <li key={item.id} className="rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div className="text-xs font-semibold text-zinc-500">
-                    {item.number} · {changeOrderTypeLabel(item.type)} ·{' '}
-                    {changeOrderStatusLabel(item.status)}
-                  </div>
-                  <div className="mt-0.5 font-medium text-zinc-900">{item.title}</div>
-                  <div
-                    className={`mt-1 text-sm font-semibold ${
-                      item.amountDelta >= 0 ? 'text-emerald-700' : 'text-amber-800'
-                    }`}
+          {items.map((item) => {
+            const isEditing = editingId === item.id
+            return (
+              <li key={item.id} className="rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-3">
+                {isEditing && canManage ? (
+                  <form
+                    className="space-y-3"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const fd = new FormData(e.currentTarget)
+                      void run(async () => {
+                        await updateChangeOrderContent(projectId, item.id, fd)
+                        setEditingId(null)
+                      })
+                    }}
                   >
-                    {item.amountDelta >= 0 ? '+' : ''}
-                    {formatHkd(item.amountDelta)}
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  <a
-                    href={`/projects/${projectId}/change-orders/${item.id}/print`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
-                  >
-                    PDF
-                  </a>
-                  <a
-                    href={`/projects/${projectId}/change-orders/${item.id}/print?autodownload=1`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
-                  >
-                    下載
-                  </a>
-                  {canManage && item.status === 'PENDING' ? (
-                    <>
+                    <input
+                      name="title"
+                      required
+                      defaultValue={item.title}
+                      className={inputClass}
+                      placeholder="標題"
+                    />
+                    <textarea
+                      name="description"
+                      rows={2}
+                      defaultValue={item.description || ''}
+                      className={inputClass}
+                      placeholder="說明"
+                    />
+                    <textarea
+                      name="terms"
+                      rows={5}
+                      required
+                      defaultValue={item.terms || initialTerms}
+                      className={inputClass}
+                      placeholder="變更條款"
+                    />
+                    <textarea
+                      name="remarks"
+                      rows={2}
+                      defaultValue={item.remarks || ''}
+                      className={inputClass}
+                      placeholder="備註（可選）"
+                    />
+                    <div className="flex flex-wrap gap-2">
                       <button
-                        type="button"
+                        type="submit"
                         disabled={pending}
-                        onClick={() =>
-                          void run(async () => {
-                            await confirmChangeOrder(projectId, item.id)
-                          })
-                        }
-                        className="rounded-lg bg-zinc-900 px-2 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                        className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
                       >
-                        確認
+                        儲存內容
                       </button>
                       <button
                         type="button"
-                        disabled={pending}
-                        onClick={() => {
-                          if (!window.confirm('確定作廢此後加單？')) return
-                          void run(async () => {
-                            await voidChangeOrder(projectId, item.id)
-                          })
-                        }}
-                        className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-red-600 ring-1 ring-red-100 disabled:opacity-50"
+                        onClick={() => setEditingId(null)}
+                        className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-zinc-700 ring-1 ring-zinc-200"
                       >
-                        作廢
+                        取消
                       </button>
-                    </>
-                  ) : null}
-                </div>
-              </div>
-              {item.description ? (
-                <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-600">{item.description}</p>
-              ) : null}
-              <ul className="mt-2 space-y-1 text-sm text-zinc-600">
-                {item.lines.map((line) => (
-                  <li key={line.id} className="flex justify-between gap-3">
-                    <span>{line.description}</span>
-                    <span className="shrink-0 font-medium">{formatHkd(line.amountDelta)}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-xs text-zinc-400">
-                {new Date(item.createdAt).toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })} ·{' '}
-                {item.createdByName}
-                {item.confirmedAt
-                  ? ` · 確認於 ${new Date(item.confirmedAt).toLocaleString('zh-HK', {
-                      timeZone: 'Asia/Hong_Kong',
-                    })}`
-                  : ''}
-              </p>
-            </li>
-          ))}
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-zinc-500">
+                          {item.number} · {changeOrderTypeLabel(item.type)} ·{' '}
+                          {changeOrderStatusLabel(item.status)}
+                        </div>
+                        <div className="mt-0.5 font-medium text-zinc-900">{item.title}</div>
+                        <div
+                          className={`mt-1 text-sm font-semibold ${
+                            item.amountDelta >= 0 ? 'text-emerald-700' : 'text-amber-800'
+                          }`}
+                        >
+                          {item.amountDelta >= 0 ? '+' : ''}
+                          {formatHkd(item.amountDelta)}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        <a
+                          href={`/projects/${projectId}/change-orders/${item.id}/print`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
+                        >
+                          PDF
+                        </a>
+                        <a
+                          href={`/projects/${projectId}/change-orders/${item.id}/print?autodownload=1`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
+                        >
+                          下載
+                        </a>
+                        {canManage && item.status === 'PENDING' ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={pending}
+                              onClick={() => setEditingId(item.id)}
+                              className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
+                            >
+                              改內容
+                            </button>
+                            <button
+                              type="button"
+                              disabled={pending}
+                              onClick={() =>
+                                void run(async () => {
+                                  await confirmChangeOrder(projectId, item.id)
+                                })
+                              }
+                              className="rounded-lg bg-zinc-900 px-2 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                            >
+                              確認
+                            </button>
+                            <button
+                              type="button"
+                              disabled={pending}
+                              onClick={() => {
+                                if (!window.confirm('確定作廢此後加單？')) return
+                                void run(async () => {
+                                  await voidChangeOrder(projectId, item.id)
+                                })
+                              }}
+                              className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-red-600 ring-1 ring-red-100 disabled:opacity-50"
+                            >
+                              作廢
+                            </button>
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                    {item.description ? (
+                      <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-600">{item.description}</p>
+                    ) : null}
+                    <ul className="mt-2 space-y-1 text-sm text-zinc-600">
+                      {item.lines.map((line) => (
+                        <li key={line.id} className="flex justify-between gap-3">
+                          <span>{line.description}</span>
+                          <span className="shrink-0 font-medium">{formatHkd(line.amountDelta)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {item.terms ? (
+                      <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-xs text-zinc-500">
+                        條款：{item.terms}
+                      </p>
+                    ) : null}
+                    <p className="mt-2 text-xs text-zinc-400">
+                      {new Date(item.createdAt).toLocaleString('zh-HK', {
+                        timeZone: 'Asia/Hong_Kong',
+                      })}{' '}
+                      · {item.createdByName}
+                      {item.confirmedAt
+                        ? ` · 確認於 ${new Date(item.confirmedAt).toLocaleString('zh-HK', {
+                            timeZone: 'Asia/Hong_Kong',
+                          })}`
+                        : ''}
+                    </p>
+                  </>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
 
@@ -267,8 +361,8 @@ export default function ProjectChangeOrderSection({
           ) : null}
 
           <div className="space-y-2">
-            <div className="text-xs font-medium text-zinc-500">明細（類似報價加項）</div>
-            {lines.map((line, index) => (
+            <div className="text-xs font-medium text-zinc-500">明細</div>
+            {lines.map((line) => (
               <div key={line.key} className="grid gap-2 sm:grid-cols-[1fr_120px_auto]">
                 <input
                   value={line.description}
@@ -305,7 +399,6 @@ export default function ProjectChangeOrderSection({
                 >
                   刪
                 </button>
-                <span className="sr-only">行 {index + 1}</span>
               </div>
             ))}
             <button
@@ -317,9 +410,35 @@ export default function ProjectChangeOrderSection({
             </button>
           </div>
 
+          <label className="block text-sm">
+            <span className="mb-1 block text-xs font-medium text-zinc-500">
+              變更條款（默認可改）
+            </span>
+            <textarea
+              value={terms}
+              onChange={(e) => setTerms(e.target.value)}
+              rows={6}
+              required
+              className={inputClass}
+            />
+          </label>
+
+          <label className="block text-sm">
+            <span className="mb-1 block text-xs font-medium text-zinc-500">備註（可選，印於 PDF）</span>
+            <textarea
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+              rows={2}
+              className={inputClass}
+              placeholder="工期／場地特別安排等"
+            />
+          </label>
+
           <p className="text-sm text-zinc-600">
             預計應收變動：{' '}
-            <span className={`font-semibold ${previewDelta >= 0 ? 'text-emerald-700' : 'text-amber-800'}`}>
+            <span
+              className={`font-semibold ${previewDelta >= 0 ? 'text-emerald-700' : 'text-amber-800'}`}
+            >
               {previewDelta >= 0 ? '+' : ''}
               {formatHkd(previewDelta)}
             </span>

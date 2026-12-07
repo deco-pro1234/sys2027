@@ -230,6 +230,26 @@ const PRINT_CSS = `
   font-size: 18px;
   font-variant-numeric: tabular-nums;
 }
+#change-order-print-root .co-terms,
+#change-order-print-root .co-remarks {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #e4e4e7;
+}
+#change-order-print-root .co-terms-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #71717a;
+  text-transform: uppercase;
+}
+#change-order-print-root .co-terms-body {
+  margin-top: 6px;
+  white-space: pre-wrap;
+  font-size: 11px;
+  line-height: 1.55;
+  color: #3f3f46;
+}
 #change-order-print-root .co-sign {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -416,6 +436,20 @@ export default function ChangeOrderPrintDocument({ data }: { data: ChangeOrderDo
               <span>淨變動 Net change</span>
               <strong>{formatSignedHkd(data.changeOrder.amountDelta)}</strong>
             </div>
+
+            {data.changeOrder.terms ? (
+              <div className="co-terms">
+                <div className="co-terms-title">變更條款 Terms of variation</div>
+                <div className="co-terms-body">{data.changeOrder.terms}</div>
+              </div>
+            ) : null}
+
+            {data.changeOrder.remarks ? (
+              <div className="co-remarks">
+                <div className="co-terms-title">備註 Remarks</div>
+                <div className="co-terms-body">{data.changeOrder.remarks}</div>
+              </div>
+            ) : null}
 
             <div className="co-sign">
               <div className="co-sign-box">

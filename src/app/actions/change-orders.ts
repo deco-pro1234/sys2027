@@ -8,6 +8,7 @@ import { requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
 import { roundMoney } from '@/lib/money'
 import { nextChangeOrderNumber, type ChangeOrderTypeValue } from '@/lib/change-orders'
+import { resolveChangeOrderTerms } from '@/lib/change-order-defaults'
 
 function parseLines(formData: FormData) {
   const raw = String(formData.get('linesJson') || '[]')
@@ -108,6 +109,7 @@ export async function createChangeOrder(projectId: string, formData: FormData) {
   const type = parseType(formData)
   const title = String(formData.get('title') || '').trim()
   const description = String(formData.get('description') || '').trim() || null
+  const remarks = String(formData.get('remarks') || '').trim() || null
   if (!title) throw new Error('請填寫後加單標題')
 
   const lines = parseLines(formData)
@@ -125,6 +127,12 @@ export async function createChangeOrder(projectId: string, formData: FormData) {
     if (amountDelta === 0) throw new Error('變更金額不可為 0')
   }
 
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const terms = resolveChangeOrderTerms(
+    String(formData.get('terms') || ''),
+    company?.defaultChangeOrderTerms
+  )
+
   const count = await prisma.changeOrder.count({ where: { projectId } })
   const number = nextChangeOrderNumber(count)
 
@@ -135,6 +143,8 @@ export async function createChangeOrder(projectId: string, formData: FormData) {
       type: type as ChangeOrderType,
       title,
       description,
+      terms,
+      remarks,
       amountDelta,
       createdById: session.userId,
       lines: {
@@ -193,6 +203,46 @@ export async function confirmChangeOrder(projectId: string, changeOrderId: strin
   })
 
   revalidatePath(`/projects/${projectId}`)
+}
+
+/** Update title/description/terms/remarks on a PENDING change order. */
+export async function updateChangeOrderContent(
+  projectId: string,
+  changeOrderId: string,
+  formData: FormData
+) {
+  const session = await requireSession()
+  requireCapability(session, 'manageQuotes')
+
+  const order = await prisma.changeOrder.findFirst({
+    where: { id: changeOrderId, projectId },
+  })
+  if (!order) throw new Error('後加單不存在')
+  if (order.status !== 'PENDING') throw new Error('已確認／作廢的後加單不可再改內容')
+
+  const title = String(formData.get('title') || '').trim()
+  const description = String(formData.get('description') || '').trim() || null
+  const terms = String(formData.get('terms') || '').trim() || null
+  const remarks = String(formData.get('remarks') || '').trim() || null
+  if (!title) throw new Error('請填寫後加單標題')
+  if (!terms) throw new Error('請填寫變更條款')
+
+  await prisma.changeOrder.update({
+    where: { id: changeOrderId },
+    data: { title, description, terms, remarks },
+  })
+
+  await writeAudit({
+    entityType: 'ChangeOrder',
+    entityId: changeOrderId,
+    projectId,
+    action: 'UPDATE',
+    summary: `更新後加單內容 ${order.number}`,
+    actorId: session.userId,
+  })
+
+  revalidatePath(`/projects/${projectId}`)
+  revalidatePath(`/projects/${projectId}/change-orders/${changeOrderId}/print`)
 }
 
 export async function voidChangeOrder(projectId: string, changeOrderId: string) {

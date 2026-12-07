@@ -9,6 +9,8 @@ export type ChangeOrderDocumentData = {
     status: string
     title: string
     description: string | null
+    terms: string | null
+    remarks: string | null
     amountDelta: number
     createdAt: Date | string
     confirmedAt: Date | string | null
