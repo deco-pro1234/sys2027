@@ -129,7 +129,6 @@ async function pdfToPrepared(file: File, onProgress?: (msg: string) => void): Pr
   const doc = await pdfjs.getDocument({
     data,
     useSystemFonts: true,
-    isEvalSupported: false,
   }).promise
 
   const pageCount = Math.min(doc.numPages, MAX_PAGES)
