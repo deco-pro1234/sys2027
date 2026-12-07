@@ -6,6 +6,12 @@ import { prisma } from '@/lib/prisma'
 import { hashPassword, requireSession } from '@/lib/auth'
 import { requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
+import { normalizePhoneDigits } from '@/lib/phone'
+import {
+  removeUserWhatsAppTargets,
+  syncUserWhatsAppTarget,
+  trySyncRoutingToGateway,
+} from '@/lib/whatsapp/targets'
 
 const ROLES: UserRole[] = ['ADMIN', 'FINANCE', 'QUOTER', 'UPDATER']
 
@@ -13,6 +19,17 @@ function parseRole(raw: FormDataEntryValue | null): UserRole {
   const value = String(raw || '')
   if (!ROLES.includes(value as UserRole)) throw new Error('無效角色')
   return value as UserRole
+}
+
+function wantsWaWhitelist(formData: FormData) {
+  const raw = formData.get('waWhitelist')
+  return raw === 'on' || raw === '1' || raw === 'true'
+}
+
+async function afterWaChange() {
+  revalidatePath('/settings/users')
+  revalidatePath('/settings/whatsapp')
+  await trySyncRoutingToGateway()
 }
 
 export async function createUser(formData: FormData) {
@@ -25,25 +42,78 @@ export async function createUser(formData: FormData) {
   const name = String(formData.get('name') || '').trim()
   const password = String(formData.get('password') || '')
   const role = parseRole(formData.get('role'))
-  const phoneDigits = String(formData.get('phoneDigits') || '').trim() || null
+  const phoneDigits = normalizePhoneDigits(String(formData.get('phoneDigits') || ''))
+  const waWhitelist = wantsWaWhitelist(formData)
 
   if (!email || !name) throw new Error('請填寫姓名與電郵')
   if (password.length < 8) throw new Error('密碼最少 8 位')
+  if (String(formData.get('phoneDigits') || '').trim() && !phoneDigits) {
+    throw new Error('電話格式不正確（請用 852xxxxxxxx 或 8 位本地號碼）')
+  }
 
   const passwordHash = await hashPassword(password)
   const user = await prisma.user.create({
     data: { email, name, role, passwordHash, phoneDigits },
   })
 
+  await syncUserWhatsAppTarget({
+    userId: user.id,
+    name: user.name,
+    phoneDigits: waWhitelist ? phoneDigits : null,
+  })
+
   await writeAudit({
     entityType: 'User',
     entityId: user.id,
     action: 'CREATE',
-    summary: `建立用戶 ${user.email}（${role}）`,
+    summary: `建立用戶 ${user.email}（${role}）${phoneDigits ? `／電話 ${phoneDigits}` : ''}${
+      waWhitelist && phoneDigits ? '／已加入 WhatsApp 白名單' : ''
+    }`,
     actorId: session.userId,
   })
 
-  revalidatePath('/settings/users')
+  await afterWaChange()
+}
+
+export async function updateUserProfile(userId: string, formData: FormData) {
+  const session = await requireSession()
+  requireCapability(session, 'manageUsers')
+
+  const name = String(formData.get('name') || '').trim()
+  const phoneDigits = normalizePhoneDigits(String(formData.get('phoneDigits') || ''))
+  const waWhitelist = wantsWaWhitelist(formData)
+  const role = parseRole(formData.get('role'))
+
+  if (!name) throw new Error('請填寫姓名')
+  if (String(formData.get('phoneDigits') || '').trim() && !phoneDigits) {
+    throw new Error('電話格式不正確（請用 852xxxxxxxx 或 8 位本地號碼）')
+  }
+  if (userId === session.userId && role !== 'ADMIN') {
+    throw new Error('不可移除自己的管理員身分')
+  }
+
+  const user = await prisma.user.update({
+    where: { id: userId },
+    data: { name, phoneDigits, role },
+  })
+
+  await syncUserWhatsAppTarget({
+    userId: user.id,
+    name: user.name,
+    phoneDigits: waWhitelist ? phoneDigits : null,
+  })
+
+  await writeAudit({
+    entityType: 'User',
+    entityId: user.id,
+    action: 'UPDATE',
+    summary: `更新用戶 ${user.email}（${role}${phoneDigits ? `／${phoneDigits}` : ''}）${
+      waWhitelist && phoneDigits ? '／白名單' : phoneDigits ? '／不加入白名單' : ''
+    }`,
+    actorId: session.userId,
+  })
+
+  await afterWaChange()
 }
 
 export async function updateUserRole(userId: string, formData: FormData) {
@@ -92,4 +162,50 @@ export async function resetUserPassword(userId: string, formData: FormData) {
   })
 
   revalidatePath('/settings/users')
+}
+
+export async function deleteUser(userId: string) {
+  const session = await requireSession()
+  requireCapability(session, 'manageUsers')
+
+  if (userId === session.userId) {
+    throw new Error('不可刪除目前登入的帳號')
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: userId } })
+  if (!user) throw new Error('用戶不存在')
+
+  if (user.role === 'ADMIN') {
+    const adminCount = await prisma.user.count({ where: { role: 'ADMIN' } })
+    if (adminCount <= 1) throw new Error('不可刪除唯一的管理員')
+  }
+
+  const [quoteCount, updateCount, changeOrderCount] = await Promise.all([
+    prisma.quote.count({ where: { createdById: userId } }),
+    prisma.projectUpdate.count({ where: { authorId: userId } }),
+    prisma.changeOrder.count({ where: { createdById: userId } }),
+  ])
+  if (quoteCount + updateCount + changeOrderCount > 0) {
+    throw new Error('此用戶已有報價／日誌／後加單紀錄，無法刪除（可改角色停用）')
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.whatsAppTarget.deleteMany({ where: { userId } })
+    await tx.projectMember.deleteMany({ where: { userId } })
+    await tx.auditEvent.updateMany({ where: { actorId: userId }, data: { actorId: null } })
+    await tx.ledgerEntry.updateMany({ where: { createdById: userId }, data: { createdById: null } })
+    await tx.payment.updateMany({ where: { recordedById: userId }, data: { recordedById: null } })
+    await tx.user.delete({ where: { id: userId } })
+  })
+
+  await writeAudit({
+    entityType: 'User',
+    entityId: userId,
+    action: 'DELETE',
+    summary: `刪除用戶 ${user.email}`,
+    actorId: session.userId,
+  })
+
+  await removeUserWhatsAppTargets(userId).catch(() => undefined)
+  await afterWaChange()
 }
