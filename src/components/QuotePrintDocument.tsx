@@ -196,6 +196,22 @@ const PRINT_CSS = `
   break-inside: avoid;
   page-break-inside: avoid;
 }
+#quote-print-root .qp-notes-box {
+  margin-top: 6px;
+  padding: 10px 12px;
+  background: #f4f4f5;
+  border: 1px solid #e4e4e7;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #27272a;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+#quote-print-root .qp-notes-box.qp-notes-long {
+  font-size: 11px;
+  line-height: 1.5;
+}
 #quote-print-root .qp-pay table th,
 #quote-print-root .qp-pay table td {
   padding: 6px 0;
@@ -356,8 +372,10 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
 
         {data.quote.notes ? (
           <div className="qp-block qp-keep">
-            <div className="qp-label">備註 Remarks</div>
-            <div className="qp-field-value" style={{ marginTop: 6 }}>
+            <div className="qp-label">備註／項目詳情 Remarks / Project Details</div>
+            <div
+              className={`qp-notes-box${data.quote.notes.length > 180 ? ' qp-notes-long' : ''}`}
+            >
               {data.quote.notes}
             </div>
           </div>
