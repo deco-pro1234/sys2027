@@ -142,7 +142,7 @@ function AttachmentPanel({
   uploading: boolean
   uploadStatus: string
   pending: boolean
-  onUpload: (files: FileList | null) => void
+  onUpload: (files: File[]) => void
   onDelete: (attachmentId: string) => void
 }) {
   return (
@@ -166,9 +166,10 @@ function AttachmentPanel({
               disabled={uploading || pending}
               className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               onChange={(e) => {
-                const files = e.target.files
+                // Copy File objects BEFORE clearing value — iOS FileList goes empty after reset.
+                const picked = Array.from(e.target.files || [])
                 e.target.value = ''
-                if (files && files.length > 0) onUpload(files)
+                if (picked.length > 0) onUpload(picked)
               }}
             />
           </label>
@@ -249,13 +250,13 @@ export default function ProjectScheduleSection({
     }
   }
 
-  async function onUpload(itemId: string, fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return
+  async function onUpload(itemId: string, picked: File[]) {
+    if (!picked.length) return
     setUploadingId(itemId)
     setError('')
-    setUploadStatus('① 轉檔中…')
+    setUploadStatus(`① 已選 ${picked.length} 個檔，轉檔中…`)
     try {
-      const files = await prepareScheduleUploads(fileList, (msg) => {
+      const files = await prepareScheduleUploads(picked, (msg) => {
         setUploadStatus(`① ${msg}`)
       })
       if (files.length === 0) throw new Error('【轉檔失敗】沒有可上傳的內容')
