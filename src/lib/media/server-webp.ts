@@ -1,47 +1,80 @@
-import sharp from 'sharp'
-
 const MAX_EDGE = 1600
 const WEBP_QUALITY = 72
 
 export type ConvertedWebp = {
   buffer: Buffer
-  mimeType: 'image/webp'
+  mimeType: 'image/webp' | 'image/jpeg' | 'image/png'
   size: number
   width: number
   height: number
 }
 
-/** Re-encode image buffer to compact WebP (server-side safety net). */
-export async function bufferToWebp(input: Buffer): Promise<ConvertedWebp> {
-  const image = sharp(input, { failOn: 'none' }).rotate()
-  const meta = await image.metadata()
-  const width = meta.width || MAX_EDGE
-  const height = meta.height || MAX_EDGE
-  const needsResize = width > MAX_EDGE || height > MAX_EDGE
-
-  let pipeline = image
-  if (needsResize) {
-    pipeline = pipeline.resize({
-      width: MAX_EDGE,
-      height: MAX_EDGE,
-      fit: 'inside',
-      withoutEnlargement: true,
-    })
-  }
-
-  const buffer = await pipeline.webp({ quality: WEBP_QUALITY, effort: 4 }).toBuffer()
-  const outMeta = await sharp(buffer).metadata()
-  return {
-    buffer,
-    mimeType: 'image/webp',
-    size: buffer.length,
-    width: outMeta.width || width,
-    height: outMeta.height || height,
-  }
+function dataUrlFrom(buffer: Buffer, mime: string) {
+  return `data:${mime};base64,${buffer.toString('base64')}`
 }
 
 export function webpDataUrl(buffer: Buffer) {
-  return `data:image/webp;base64,${buffer.toString('base64')}`
+  return dataUrlFrom(buffer, 'image/webp')
+}
+
+export function imageDataUrl(buffer: Buffer, mime: ConvertedWebp['mimeType']) {
+  return dataUrlFrom(buffer, mime)
+}
+
+/**
+ * Prefer sharp → WebP. If sharp is missing/broken on the host (common on some
+ * Railway/Nix builds), fall back to storing the original JPEG/PNG/WebP bytes.
+ */
+export async function bufferToWebp(input: Buffer): Promise<ConvertedWebp> {
+  try {
+    const sharpMod = await import('sharp')
+    const sharp = sharpMod.default
+    const meta = await sharp(input, { failOn: 'none' }).metadata()
+    const width = meta.width || MAX_EDGE
+    const height = meta.height || MAX_EDGE
+    const needsResize = width > MAX_EDGE || height > MAX_EDGE
+
+    let pipeline = sharp(input, { failOn: 'none' }).rotate()
+    if (needsResize) {
+      pipeline = pipeline.resize({
+        width: MAX_EDGE,
+        height: MAX_EDGE,
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
+    }
+
+    const buffer = await pipeline.webp({ quality: WEBP_QUALITY, effort: 4 }).toBuffer()
+    const outMeta = await sharp(buffer).metadata()
+    return {
+      buffer,
+      mimeType: 'image/webp',
+      size: buffer.length,
+      width: outMeta.width || width,
+      height: outMeta.height || height,
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    // Fall back: accept already-raster uploads without re-encoding
+    const head = input.subarray(0, 12)
+    const isJpeg = head[0] === 0xff && head[1] === 0xd8
+    const isPng =
+      head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47
+    const isWebp =
+      head.toString('ascii', 0, 4) === 'RIFF' && head.toString('ascii', 8, 12) === 'WEBP'
+
+    if (isJpeg || isPng || isWebp) {
+      return {
+        buffer: input,
+        mimeType: isJpeg ? 'image/jpeg' : isPng ? 'image/png' : 'image/webp',
+        size: input.length,
+        width: 0,
+        height: 0,
+      }
+    }
+
+    throw new Error(`圖片處理失敗（sharp／格式）：${msg}`)
+  }
 }
 
 export function assertUploadableMime(mime: string) {

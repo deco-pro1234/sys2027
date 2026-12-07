@@ -266,7 +266,7 @@ export async function uploadScheduleItemAttachments(
   })
   if (!item) throw new Error('工作項目不存在')
 
-  const { bufferToWebp, webpDataUrl } = await import('@/lib/media/server-webp')
+  const { bufferToWebp, imageDataUrl } = await import('@/lib/media/server-webp')
   const files = collectUploadBlobs(formData)
   const sourceNames = formData.getAll('sourceNames').map((v) => String(v || ''))
   if (files.length === 0) {
@@ -290,23 +290,32 @@ export async function uploadScheduleItemAttachments(
         converted = await bufferToWebp(raw)
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
-        throw new Error(`無法轉成 WebP（${sourceNames[i] || file.name}）：${msg}`)
+        throw new Error(`無法處理圖片（${sourceNames[i] || file.name}）：${msg}`)
       }
       if (converted.size > MAX_ATTACHMENT_BYTES) {
         throw new Error(`壓縮後仍過大：${file.name}`)
       }
       const sourceName = sourceNames[i] || file.name
       const baseName = (sourceName.replace(/\.[^.]+$/, '') || 'drawing').slice(0, 80)
+      const ext =
+        converted.mimeType === 'image/png'
+          ? 'png'
+          : converted.mimeType === 'image/jpeg'
+            ? 'jpg'
+            : 'webp'
       await prisma.attachment.create({
         data: {
           projectId,
           scheduleItemId: itemId,
-          fileUrl: webpDataUrl(converted.buffer),
-          fileName: `${baseName}.webp`,
-          mimeType: 'image/webp',
+          fileUrl: imageDataUrl(converted.buffer, converted.mimeType),
+          fileName: `${baseName}.${ext}`,
+          mimeType: converted.mimeType,
           size: converted.size,
           sourceName: sourceName.slice(0, 200),
-          note: `webp ${converted.width}×${converted.height}`,
+          note:
+            converted.width && converted.height
+              ? `${converted.mimeType} ${converted.width}×${converted.height}`
+              : converted.mimeType,
         },
       })
       saved += 1
