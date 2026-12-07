@@ -44,6 +44,22 @@ Do **not** open a second WhatsApp Web client in this app.
 | `npm run db:seed` | Seed admin + sample quote |
 | `npm run db:generate` | `prisma generate` |
 
-## Repo status (initial push)
+## Shipping phases (UI each time)
 
-Scaffold includes domain schema, auth, module shells (quotes / projects / finance / WhatsApp settings), inbound HMAC webhook, and receivable reminder cron stub. Full CRUD and quote→order conversion land in the next iterations.
+See [`docs/SHIPPING_ROADMAP.md`](docs/SHIPPING_ROADMAP.md).
+
+| Phase | Status |
+|-------|--------|
+| 0 Skeleton | Done |
+| 1 Quote → Order → Project (+ UI) | Done on `main` |
+| 2 Project timeline + change orders | Next |
+| 3 Receivables + ledger | Later |
+| 4 WhatsApp collection live | Later |
+
+### Phase 1 acceptance
+
+1. Login → **新增報價** with lines  
+2. Open quote → **確認接受** (set deposit %)  
+3. Land on project detail with deposit/final receivables + audit log  
+4. Quote list shows `ACCEPTED`; projects list shows new code  
+

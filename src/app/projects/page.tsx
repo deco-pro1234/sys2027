@@ -1,14 +1,21 @@
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
 
 export default async function ProjectsPage() {
+  const session = await getSession().catch(() => null)
+  if (!session) redirect('/login')
+
   let projects: Array<{
     id: string
     code: string
     title: string
     status: string
     updatedAt: Date
+    customer: { name: string } | null
   }> = []
   let dbError = ''
 
@@ -16,7 +23,14 @@ export default async function ProjectsPage() {
     projects = await prisma.project.findMany({
       orderBy: { updatedAt: 'desc' },
       take: 50,
-      select: { id: true, code: true, title: true, status: true, updatedAt: true },
+      select: {
+        id: true,
+        code: true,
+        title: true,
+        status: true,
+        updatedAt: true,
+        customer: { select: { name: true } },
+      },
     })
   } catch (error) {
     dbError = error instanceof Error ? error.message : 'database_unavailable'
@@ -26,9 +40,7 @@ export default async function ProjectsPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">項目</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          由正式訂單開立；支援動態、審計日誌、後加單與收款（詳情頁下一迭代）。
-        </p>
+        <p className="mt-1 text-sm text-zinc-500">由報價確認後自動開立。Phase 2 將加入動態與後加單 UI。</p>
       </div>
 
       {dbError ? (
@@ -37,19 +49,31 @@ export default async function ProjectsPage() {
         </div>
       ) : projects.length === 0 ? (
         <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
-          暫無項目。
+          暫無項目。先到{' '}
+          <Link href="/quotes" className="font-semibold text-zinc-900 underline">
+            報價
+          </Link>{' '}
+          確認接受一張單。
         </div>
       ) : (
         <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
           {projects.map((p) => (
-            <li key={p.id} className="flex items-center justify-between px-4 py-3 text-sm">
-              <div>
-                <div className="font-medium text-zinc-900">
-                  {p.code} · {p.title}
+            <li key={p.id}>
+              <Link
+                href={`/projects/${p.id}`}
+                className="flex items-center justify-between px-4 py-3 text-sm hover:bg-zinc-50"
+              >
+                <div>
+                  <div className="font-medium text-zinc-900">
+                    {p.code} · {p.title}
+                  </div>
+                  <div className="text-xs text-zinc-500">
+                    {p.status}
+                    {p.customer ? ` · ${p.customer.name}` : ''}
+                  </div>
                 </div>
-                <div className="text-xs text-zinc-500">{p.status}</div>
-              </div>
-              <div className="text-xs text-zinc-400">{p.updatedAt.toISOString().slice(0, 10)}</div>
+                <div className="text-xs text-zinc-400">{p.updatedAt.toISOString().slice(0, 10)}</div>
+              </Link>
             </li>
           ))}
         </ul>
