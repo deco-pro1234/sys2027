@@ -27,16 +27,24 @@ export function applyRemainder(
   }
 
   const lastLabel = String(items[items.length - 1]?.label || '完工／尾數').trim() || '完工／尾數'
-  const head = items.slice(0, -1).map((item) => ({
-    label: String(item.label || '').trim() || '期數',
-    percent: roundMoney(Math.max(0, Number(item.percent) || 0)),
-    amount: roundMoney(Math.max(0, Number(item.amount) || 0)),
-  }))
+  const head = items.slice(0, -1).map((item) => {
+    const amount = roundMoney(Math.max(0, Number(item.amount) || 0))
+    // Preserve up to 4dp on % so amount-driven rows (e.g. 1000 / 24000) do not collapse.
+    const rawPercent = Math.max(0, Number(item.percent) || 0)
+    const percent = Math.round((rawPercent + Number.EPSILON) * 10000) / 10000
+    return {
+      label: String(item.label || '').trim() || '期數',
+      percent,
+      amount,
+    }
+  })
 
   const usedAmount = roundMoney(head.reduce((sum, item) => sum + item.amount, 0))
   const remAmount = roundMoney(safeTotal - usedAmount)
   const remPercent =
-    safeTotal > 0 ? roundMoney((remAmount / safeTotal) * 100) : roundMoney(100 - head.reduce((s, i) => s + i.percent, 0))
+    safeTotal > 0
+      ? Math.round(((remAmount / safeTotal) * 100 + Number.EPSILON) * 10000) / 10000
+      : Math.round((100 - head.reduce((s, i) => s + i.percent, 0) + Number.EPSILON) * 10000) / 10000
 
   return [
     ...head,
@@ -53,7 +61,7 @@ export function resyncAmountsFromPercents(items: InstallmentRow[], quoteTotal: n
   if (!items.length) return applyRemainder([], quoteTotal)
   const last = items[items.length - 1]
   const head = items.slice(0, -1).map((item) => {
-    const percent = roundMoney(Math.max(0, Number(item.percent) || 0))
+    const percent = Math.round((Math.max(0, Number(item.percent) || 0) + Number.EPSILON) * 10000) / 10000
     return {
       label: item.label,
       percent,
@@ -88,9 +96,7 @@ export function setInstallmentAmount(
   // Keep more precision while typing small amounts vs large totals (avoid 10→0.04%→9.6 loop).
   const percent =
     safeTotal > 0 ? Math.round(((a / safeTotal) * 100 + Number.EPSILON) * 10000) / 10000 : 0
-  const next = items.map((item, i) =>
-    i === index ? { ...item, amount: a, percent: roundMoney(percent) } : item
-  )
+  const next = items.map((item, i) => (i === index ? { ...item, amount: a, percent } : item))
   return applyRemainder(next, quoteTotal)
 }
 
@@ -122,25 +128,21 @@ export function normalizeInstallments(
   items: InstallmentInput[],
   quoteTotal: number
 ): Array<{ label: string; percent: number; amount: number; sortOrder: number }> {
-  // On save: if amount was provided for a head row, prefer amount→%; else %→amount.
+  // On save: prefer amount→% when amount is set (typed money wins); else %→amount.
   const prepared = items.map((item, index, arr) => {
     const isFinal = index === arr.length - 1
     if (isFinal) return { label: item.label, percent: Number(item.percent) || 0, amount: Number(item.amount) || 0 }
-    const hasAmount = item.amount != null && Number(item.amount) > 0
+    const hasAmount = item.amount != null && Number.isFinite(Number(item.amount)) && Number(item.amount) > 0
     const hasPercent = Number(item.percent) > 0
-    if (hasAmount && !hasPercent) {
+    if (hasAmount) {
       const amount = roundMoney(Number(item.amount))
-      const percent = quoteTotal > 0 ? roundMoney((amount / quoteTotal) * 100) : 0
+      const percent =
+        quoteTotal > 0 ? Math.round(((amount / quoteTotal) * 100 + Number.EPSILON) * 10000) / 10000 : 0
       return { label: item.label, percent, amount }
     }
     if (hasPercent) {
       const percent = roundMoney(Number(item.percent))
       const amount = roundMoney((quoteTotal * percent) / 100)
-      return { label: item.label, percent, amount }
-    }
-    if (hasAmount) {
-      const amount = roundMoney(Number(item.amount))
-      const percent = quoteTotal > 0 ? roundMoney((amount / quoteTotal) * 100) : 0
       return { label: item.label, percent, amount }
     }
     return { label: item.label, percent: 0, amount: 0 }
