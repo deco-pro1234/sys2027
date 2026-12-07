@@ -128,6 +128,86 @@ function formatBytes(n: number | null) {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`
 }
 
+function AttachmentPanel({
+  attachments,
+  canEdit,
+  uploading,
+  pending,
+  onUpload,
+  onDelete,
+}: {
+  attachments: ScheduleAttachmentView[]
+  canEdit: boolean
+  uploading: boolean
+  pending: boolean
+  onUpload: (files: FileList | null) => void
+  onDelete: (attachmentId: string) => void
+}) {
+  return (
+    <div className="mt-3 border-t border-zinc-200/80 pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-xs font-semibold text-zinc-500">
+          施工圖附件（WebP）· {attachments.length}
+        </div>
+        {canEdit ? (
+          <label className="cursor-pointer rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200">
+            {uploading ? '轉換上傳中…' : '上傳 PDF／圖'}
+            <input
+              type="file"
+              accept="application/pdf,image/png,image/jpeg,image/jpg,image/webp,.pdf,.png,.jpg,.jpeg,.webp"
+              multiple
+              className="hidden"
+              disabled={uploading || pending}
+              onChange={(e) => {
+                const files = e.target.files
+                e.target.value = ''
+                onUpload(files)
+              }}
+            />
+          </label>
+        ) : null}
+      </div>
+      {attachments.length > 0 ? (
+        <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {attachments.map((att) => (
+            <li key={att.id} className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={att.fileUrl}
+                alt={att.fileName || 'attachment'}
+                className="aspect-[4/3] w-full object-cover"
+              />
+              <div className="flex items-start justify-between gap-1 px-2 py-1.5">
+                <div className="min-w-0">
+                  <div className="truncate text-[10px] text-zinc-600">
+                    {att.sourceName || att.fileName}
+                  </div>
+                  <div className="text-[10px] text-zinc-400">{formatBytes(att.size)}</div>
+                </div>
+                {canEdit ? (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    className="shrink-0 text-[10px] font-semibold text-red-600"
+                    onClick={() => {
+                      if (!window.confirm('刪除此附件？')) return
+                      onDelete(att.id)
+                    }}
+                  >
+                    刪
+                  </button>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-xs text-zinc-400">尚未上傳施工圖。</p>
+      )}
+    </div>
+  )
+}
+
 export default function ProjectScheduleSection({
   projectId,
   items,
@@ -142,12 +222,12 @@ export default function ProjectScheduleSection({
   const [uploadingId, setUploadingId] = useState<string | null>(null)
   const [error, setError] = useState('')
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, opts?: { keepEditing?: boolean }) {
     setPending(true)
     setError('')
     try {
       await action()
-      setEditingId(null)
+      if (!opts?.keepEditing) setEditingId(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : '操作失敗')
     } finally {
@@ -203,42 +283,57 @@ export default function ProjectScheduleSection({
                 }`}
               >
                 {isEditing && canEdit ? (
-                  <form
-                    className="space-y-3"
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      const fd = new FormData(e.currentTarget)
-                      void run(() => updateProjectScheduleItem(projectId, item.id, fd))
-                    }}
-                  >
-                    <ScheduleFields
-                      defaults={{
-                        kind: item.kind,
-                        title: item.title,
-                        location: item.location || '',
-                        notes: item.notes || '',
-                        startsAt: toHkDatetimeLocal(startsAt),
-                        endsAt: endsAt ? toHkDatetimeLocal(endsAt) : '',
+                  <div className="space-y-3">
+                    <form
+                      className="space-y-3"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        const fd = new FormData(e.currentTarget)
+                        void run(() => updateProjectScheduleItem(projectId, item.id, fd))
                       }}
+                    >
+                      <ScheduleFields
+                        defaults={{
+                          kind: item.kind,
+                          title: item.title,
+                          location: item.location || '',
+                          notes: item.notes || '',
+                          startsAt: toHkDatetimeLocal(startsAt),
+                          endsAt: endsAt ? toHkDatetimeLocal(endsAt) : '',
+                        }}
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="submit"
+                          disabled={pending}
+                          className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                        >
+                          儲存
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => setEditingId(null)}
+                          className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-zinc-700 ring-1 ring-zinc-200"
+                        >
+                          取消
+                        </button>
+                      </div>
+                    </form>
+                    <AttachmentPanel
+                      attachments={item.attachments}
+                      canEdit={canEdit}
+                      uploading={uploading}
+                      pending={pending}
+                      onUpload={(files) => void onUpload(item.id, files)}
+                      onDelete={(attachmentId) =>
+                        void run(
+                          () => deleteScheduleItemAttachment(projectId, item.id, attachmentId),
+                          { keepEditing: true }
+                        )
+                      }
                     />
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="submit"
-                        disabled={pending}
-                        className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                      >
-                        儲存
-                      </button>
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() => setEditingId(null)}
-                        className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-zinc-700 ring-1 ring-zinc-200"
-                      >
-                        取消
-                      </button>
-                    </div>
-                  </form>
+                  </div>
                 ) : (
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -303,74 +398,18 @@ export default function ProjectScheduleSection({
                       ) : null}
                     </div>
 
-                    <div className="mt-3 border-t border-zinc-200/80 pt-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="text-xs font-semibold text-zinc-500">
-                          施工圖附件（WebP）· {item.attachments.length}
-                        </div>
-                        {canEdit ? (
-                          <label className="cursor-pointer rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200">
-                            {uploading ? '轉換上傳中…' : '上傳 PDF／圖'}
-                            <input
-                              type="file"
-                              accept="application/pdf,image/png,image/jpeg,image/jpg,image/webp,.pdf,.png,.jpg,.jpeg,.webp"
-                              multiple
-                              className="hidden"
-                              disabled={uploading || pending}
-                              onChange={(e) => {
-                                const files = e.target.files
-                                e.target.value = ''
-                                void onUpload(item.id, files)
-                              }}
-                            />
-                          </label>
-                        ) : null}
-                      </div>
-                      {item.attachments.length > 0 ? (
-                        <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                          {item.attachments.map((att) => (
-                            <li
-                              key={att.id}
-                              className="overflow-hidden rounded-lg border border-zinc-200 bg-white"
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={att.fileUrl}
-                                alt={att.fileName || 'attachment'}
-                                className="aspect-[4/3] w-full object-cover"
-                              />
-                              <div className="flex items-start justify-between gap-1 px-2 py-1.5">
-                                <div className="min-w-0">
-                                  <div className="truncate text-[10px] text-zinc-600">
-                                    {att.sourceName || att.fileName}
-                                  </div>
-                                  <div className="text-[10px] text-zinc-400">
-                                    {formatBytes(att.size)}
-                                  </div>
-                                </div>
-                                {canEdit ? (
-                                  <button
-                                    type="button"
-                                    disabled={pending}
-                                    className="shrink-0 text-[10px] font-semibold text-red-600"
-                                    onClick={() => {
-                                      if (!window.confirm('刪除此附件？')) return
-                                      void run(() =>
-                                        deleteScheduleItemAttachment(projectId, item.id, att.id)
-                                      )
-                                    }}
-                                  >
-                                    刪
-                                  </button>
-                                ) : null}
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="mt-2 text-xs text-zinc-400">尚未上傳施工圖。</p>
-                      )}
-                    </div>
+                    <AttachmentPanel
+                      attachments={item.attachments}
+                      canEdit={canEdit}
+                      uploading={uploading}
+                      pending={pending}
+                      onUpload={(files) => void onUpload(item.id, files)}
+                      onDelete={(attachmentId) =>
+                        void run(() =>
+                          deleteScheduleItemAttachment(projectId, item.id, attachmentId)
+                        )
+                      }
+                    />
                   </>
                 )}
               </li>
