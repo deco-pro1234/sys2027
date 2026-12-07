@@ -1,6 +1,10 @@
 'use client'
 
-export default function PrintButton({ label = '列印／另存 PDF' }: { label?: string }) {
+export default function PrintButton({
+  label = '列印／儲存為 PDF Print / Save PDF',
+}: {
+  label?: string
+}) {
   return (
     <button
       type="button"

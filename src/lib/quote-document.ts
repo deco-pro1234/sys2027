@@ -43,7 +43,6 @@ export type QuoteDocumentData = {
     watermarkDataUrl: string | null
     footerText: string | null
   } | null
-  /** 本公司本階段負責人 */
   owner: {
     name: string
     email: string
@@ -51,6 +50,8 @@ export type QuoteDocumentData = {
     roleLabel?: string | null
   } | null
 }
+
+export type LabeledField = { label: string; value: string }
 
 export function quoteTotal(lines: QuoteDocumentData['lines']) {
   return roundMoney(lines.reduce((sum, line) => sum + line.amount, 0))
@@ -67,32 +68,51 @@ export function formatDocDate(value: Date | string | null | undefined) {
   })
 }
 
-export function customerBlock(customer: QuoteDocumentData['customer']) {
-  if (!customer) return '（未指定客戶）'
-  const parts = [
-    customer.companyName,
-    [customer.name, customer.title].filter(Boolean).join(' · '),
-    customer.phone,
-    customer.email,
-    customer.address,
-    customer.taxId ? `商業登記／稅號：${customer.taxId}` : null,
-  ].filter(Boolean)
-  return parts.join('\n')
+export function customerFields(customer: QuoteDocumentData['customer']): LabeledField[] {
+  if (!customer) return [{ label: '客戶 Customer', value: '（未指定／Not specified）' }]
+  const fields: LabeledField[] = []
+  if (customer.companyName) {
+    fields.push({ label: '公司名稱 Company', value: customer.companyName })
+  }
+  fields.push({
+    label: '聯絡人 Contact',
+    value: [customer.name, customer.title].filter(Boolean).join(' · ') || '—',
+  })
+  if (customer.phone) fields.push({ label: '電話 Phone', value: customer.phone })
+  if (customer.email) fields.push({ label: '電郵 Email', value: customer.email })
+  if (customer.address) fields.push({ label: '地址 Address', value: customer.address })
+  if (customer.taxId) {
+    fields.push({ label: '商業登記／稅號 BR / Tax ID', value: customer.taxId })
+  }
+  return fields
 }
 
-export function ownerBlock(
+export function ownerFields(
   owner: QuoteDocumentData['owner'],
   company: QuoteDocumentData['company']
-) {
-  const parts = [
-    owner
-      ? [owner.name, owner.roleLabel].filter(Boolean).join(' · ')
-      : null,
-    owner?.phoneDigits ? `電話 ${owner.phoneDigits}` : company?.phone ? `公司電話 ${company.phone}` : null,
-    owner?.email || company?.email || null,
-  ].filter(Boolean)
-  if (parts.length === 0) return '（未指定本公司負責人）'
-  return parts.join('\n')
+): LabeledField[] {
+  if (!owner) {
+    return [{ label: '負責人 Person-in-charge', value: '（未指定／Not specified）' }]
+  }
+  const fields: LabeledField[] = [
+    { label: '姓名 Name', value: owner.name },
+  ]
+  if (owner.roleLabel) fields.push({ label: '角色 Role', value: owner.roleLabel })
+  const phone = owner.phoneDigits || company?.phone
+  if (phone) fields.push({ label: '電話 Phone', value: phone })
+  const email = owner.email || company?.email
+  if (email) fields.push({ label: '電郵 Email', value: email })
+  return fields
+}
+
+/** Split terms into printable chunks (by blank line or numbered items). */
+export function splitTermsParagraphs(terms: string): string[] {
+  const normalized = terms.replace(/\r\n/g, '\n').trim()
+  if (!normalized) return []
+  const byBlank = normalized.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+  if (byBlank.length > 1) return byBlank
+  // Fall back: each non-empty line is a block (keeps page breaks cleaner).
+  return normalized.split('\n').map((l) => l.trim()).filter(Boolean)
 }
 
 export { formatHkd }

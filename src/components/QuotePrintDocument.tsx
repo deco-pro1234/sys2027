@@ -1,9 +1,10 @@
 import {
-  customerBlock,
+  customerFields,
   formatDocDate,
   formatHkd,
-  ownerBlock,
+  ownerFields,
   quoteTotal,
+  splitTermsParagraphs,
   type QuoteDocumentData,
 } from '@/lib/quote-document'
 
@@ -14,12 +15,13 @@ const PRINT_CSS = `
   position: relative;
   margin: 0 auto;
   max-width: 210mm;
-  padding: 14mm 14mm 16mm;
+  padding: 12mm 12mm 14mm;
   background: #ffffff;
   color: #18181b;
   font-family: "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   font-size: 12px;
   line-height: 1.45;
+  overflow: visible;
 }
 #quote-print-root *,
 #quote-print-root *::before,
@@ -29,19 +31,31 @@ const PRINT_CSS = `
 #quote-print-root .qp-watermark {
   position: absolute;
   left: 50%;
-  top: 38%;
-  width: 220px;
+  top: 42%;
+  width: 200px;
   transform: translateX(-50%);
-  opacity: 0.07;
+  opacity: 0.06;
   pointer-events: none;
+  z-index: 0;
+}
+#quote-print-root .qp-head,
+#quote-print-root .qp-meta,
+#quote-print-root .qp-parties,
+#quote-print-root .qp-table-wrap,
+#quote-print-root .qp-block,
+#quote-print-root .qp-footer {
+  position: relative;
+  z-index: 1;
 }
 #quote-print-root .qp-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 14px;
+  padding-bottom: 12px;
   border-bottom: 1px solid #e4e4e7;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 #quote-print-root .qp-brand {
   display: flex;
@@ -57,19 +71,19 @@ const PRINT_CSS = `
   object-fit: contain;
 }
 #quote-print-root .qp-company-name {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: #09090b;
 }
 #quote-print-root .qp-tagline {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 11px;
   color: #71717a;
 }
 #quote-print-root .qp-company-meta {
   margin-top: 6px;
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1.5;
   color: #52525b;
 }
@@ -79,52 +93,69 @@ const PRINT_CSS = `
 }
 #quote-print-root .qp-doc-title strong {
   display: block;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
 }
 #quote-print-root .qp-doc-title span {
   display: block;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 11px;
   color: #71717a;
 }
 #quote-print-root .qp-meta {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
-  margin-top: 16px;
+  margin-top: 14px;
   font-size: 12px;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 #quote-print-root .qp-label {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.03em;
   color: #71717a;
 }
 #quote-print-root .qp-value {
-  margin-top: 3px;
+  margin-top: 2px;
   font-weight: 600;
   color: #18181b;
+  word-break: break-word;
 }
 #quote-print-root .qp-parties {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 18px;
-  margin-top: 18px;
+  gap: 16px;
+  margin-top: 16px;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
-#quote-print-root .qp-pre {
-  margin: 6px 0 0;
-  white-space: pre-wrap;
-  font-family: inherit;
+#quote-print-root .qp-field {
+  margin-top: 8px;
+}
+#quote-print-root .qp-field:first-of-type {
+  margin-top: 6px;
+}
+#quote-print-root .qp-field-label {
+  font-size: 9px;
+  font-weight: 700;
+  color: #a1a1aa;
+}
+#quote-print-root .qp-field-value {
+  margin-top: 1px;
   font-size: 12px;
-  line-height: 1.55;
+  line-height: 1.45;
   color: #27272a;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 #quote-print-root .qp-table-wrap {
-  margin-top: 18px;
+  margin-top: 16px;
   border: 1px solid #e4e4e7;
-  overflow: hidden;
+  overflow: visible;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 #quote-print-root table {
   width: 100%;
@@ -134,64 +165,80 @@ const PRINT_CSS = `
 #quote-print-root .qp-lines thead th {
   background: #18181b;
   color: #ffffff;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 8px 10px;
+  letter-spacing: 0.02em;
+  padding: 8px 8px;
 }
 #quote-print-root .qp-lines tbody td {
-  padding: 8px 10px;
+  padding: 8px;
   border-top: 1px solid #f4f4f5;
   font-size: 12px;
   vertical-align: top;
+  word-break: break-word;
+}
+#quote-print-root .qp-lines tbody tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 #quote-print-root .qp-total {
   border-top: 1px solid #e4e4e7;
   background: #fafafa;
-  padding: 10px;
+  padding: 9px 10px;
   text-align: right;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
 }
-#quote-print-root .qp-section {
-  margin-top: 16px;
+#quote-print-root .qp-block {
+  margin-top: 14px;
+}
+#quote-print-root .qp-keep {
   break-inside: avoid;
   page-break-inside: avoid;
 }
 #quote-print-root .qp-pay table th,
 #quote-print-root .qp-pay table td {
-  padding: 7px 0;
+  padding: 6px 0;
   border-bottom: 1px solid #f4f4f5;
   font-size: 12px;
 }
 #quote-print-root .qp-pay table th {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 600;
   color: #71717a;
   border-bottom: 1px solid #e4e4e7;
 }
+#quote-print-root .qp-pay tbody tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
 #quote-print-root .qp-terms-title {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.03em;
   color: #71717a;
 }
-#quote-print-root .qp-terms-body {
-  margin: 6px 0 0;
-  white-space: pre-wrap;
+#quote-print-root .qp-term-item {
+  margin-top: 7px;
   font-size: 10px;
   line-height: 1.5;
   color: #52525b;
+  white-space: pre-wrap;
+  word-break: break-word;
+  orphans: 3;
+  widows: 3;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 #quote-print-root .qp-footer {
-  margin-top: 28px;
+  margin-top: 22px;
   padding-top: 10px;
   border-top: 1px solid #e4e4e7;
   text-align: center;
   font-size: 10px;
   color: #71717a;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 @media print {
   #quote-print-root {
@@ -199,16 +246,32 @@ const PRINT_CSS = `
     padding: 0;
     box-shadow: none;
   }
+  #quote-print-root .qp-watermark {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }
 `
+
+function FieldList({ fields }: { fields: Array<{ label: string; value: string }> }) {
+  return (
+    <>
+      {fields.map((field) => (
+        <div key={field.label} className="qp-field">
+          <div className="qp-field-label">{field.label}</div>
+          <div className="qp-field-value">{field.value}</div>
+        </div>
+      ))}
+    </>
+  )
+}
 
 export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }) {
   const total = quoteTotal(data.lines)
   const company = data.company
   const companyName =
-    company?.companyName?.trim() ||
-    company?.footerText?.trim() ||
-    ''
+    company?.companyName?.trim() || company?.footerText?.trim() || ''
+  const termItems = data.quote.terms ? splitTermsParagraphs(data.quote.terms) : []
 
   return (
     <>
@@ -226,7 +289,7 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
               <img className="qp-logo" src={company.logoDataUrl} alt={companyName || 'logo'} />
             ) : null}
             <div>
-              <div className="qp-company-name">{companyName || '報價單'}</div>
+              <div className="qp-company-name">{companyName || '報價單 Quotation'}</div>
               {company?.tagline ? <div className="qp-tagline">{company.tagline}</div> : null}
               <div className="qp-company-meta">
                 {company?.address ? <div>{company.address}</div> : null}
@@ -243,38 +306,38 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
 
         <div className="qp-meta">
           <div>
-            <div className="qp-label">編號</div>
+            <div className="qp-label">編號 No.</div>
             <div className="qp-value">{data.quote.number}</div>
             <div className="qp-label" style={{ marginTop: 10 }}>
-              日期
+              日期 Date
             </div>
             <div className="qp-value">{formatDocDate(data.quote.createdAt)}</div>
           </div>
           <div>
-            <div className="qp-label">標題</div>
+            <div className="qp-label">項目名稱 Project</div>
             <div className="qp-value">{data.quote.title}</div>
           </div>
         </div>
 
         <div className="qp-parties">
           <div>
-            <div className="qp-label">客戶資料</div>
-            <pre className="qp-pre">{customerBlock(data.customer)}</pre>
+            <div className="qp-label">客戶資料 Customer</div>
+            <FieldList fields={customerFields(data.customer)} />
           </div>
           <div>
-            <div className="qp-label">本公司負責人</div>
-            <pre className="qp-pre">{ownerBlock(data.owner, data.company)}</pre>
+            <div className="qp-label">負責人 Person-in-charge</div>
+            <FieldList fields={ownerFields(data.owner, data.company)} />
           </div>
         </div>
 
-        <div className="qp-table-wrap qp-section">
+        <div className="qp-table-wrap">
           <table className="qp-lines">
             <thead>
               <tr>
-                <th>說明</th>
-                <th>數量</th>
-                <th>單價</th>
-                <th style={{ textAlign: 'right' }}>小計</th>
+                <th>項目／事項 Item / Description</th>
+                <th>數量 Qty</th>
+                <th>單價 Unit Price</th>
+                <th style={{ textAlign: 'right' }}>小計 Amount</th>
               </tr>
             </thead>
             <tbody>
@@ -288,27 +351,27 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
               ))}
             </tbody>
           </table>
-          <div className="qp-total">合計 {formatHkd(total)}</div>
+          <div className="qp-total">合計 Total {formatHkd(total)}</div>
         </div>
 
         {data.quote.notes ? (
-          <div className="qp-section">
-            <div className="qp-label">備註</div>
-            <p className="qp-pre" style={{ marginTop: 6 }}>
+          <div className="qp-block qp-keep">
+            <div className="qp-label">備註 Remarks</div>
+            <div className="qp-field-value" style={{ marginTop: 6 }}>
               {data.quote.notes}
-            </p>
+            </div>
           </div>
         ) : null}
 
         {data.installments.length > 0 ? (
-          <div className="qp-section qp-pay">
-            <div className="qp-label">付款期數</div>
+          <div className="qp-block qp-keep qp-pay">
+            <div className="qp-label">付款期數 Payment Schedule</div>
             <table style={{ marginTop: 6 }}>
               <thead>
                 <tr>
-                  <th>期數</th>
-                  <th>比例</th>
-                  <th style={{ textAlign: 'right' }}>金額</th>
+                  <th>期數 Stage</th>
+                  <th>比例 %</th>
+                  <th style={{ textAlign: 'right' }}>金額 Amount</th>
                 </tr>
               </thead>
               <tbody>
@@ -324,19 +387,23 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
           </div>
         ) : null}
 
-        {data.quote.terms ? (
-          <div className="qp-section">
+        {termItems.length > 0 ? (
+          <div className="qp-block">
             <div className="qp-terms-title">條款及細則 Terms &amp; Conditions</div>
-            <p className="qp-terms-body">{data.quote.terms}</p>
+            {termItems.map((item, i) => (
+              <div key={i} className="qp-term-item">
+                {item}
+              </div>
+            ))}
           </div>
         ) : null}
 
         {data.quote.paymentMethod || company?.bankInfo ? (
-          <div className="qp-section">
-            <div className="qp-label">付款方法</div>
-            <p className="qp-pre" style={{ marginTop: 6 }}>
+          <div className="qp-block qp-keep">
+            <div className="qp-label">付款方法 Payment Method</div>
+            <div className="qp-field-value" style={{ marginTop: 6 }}>
               {data.quote.paymentMethod || company?.bankInfo}
-            </p>
+            </div>
           </div>
         ) : null}
 

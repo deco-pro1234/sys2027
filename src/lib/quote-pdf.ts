@@ -1,18 +1,15 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import {
-  customerBlock,
+  customerFields,
   formatDocDate,
   formatHkd,
-  ownerBlock,
+  ownerFields,
   quoteTotal,
   type QuoteDocumentData,
 } from './quote-document'
 
-/**
- * Server-side PDF fallback (Latin-safe structure).
- * Primary Chinese PDF path is client-side html2canvas of the print view.
- */
+/** Server-side PDF fallback (Latin-safe). Primary path is browser print → Save as PDF. */
 export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array> {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const pageW = doc.internal.pageSize.getWidth()
@@ -55,26 +52,31 @@ export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array
   doc.text(`No: ${data.quote.number}`, margin, y)
   doc.text(`Date: ${formatDocDate(data.quote.createdAt)}`, pageW / 2, y)
   y += 6
-  doc.text(`Title: ${data.quote.title}`, margin, y)
+  doc.text(`Project: ${data.quote.title}`, margin, y)
   y += 8
+
+  const cust = customerFields(data.customer)
+    .map((f) => `${f.label}: ${f.value}`)
+    .join('\n')
+  const own = ownerFields(data.owner, data.company)
+    .map((f) => `${f.label}: ${f.value}`)
+    .join('\n')
 
   doc.text('Customer', margin, y)
   y += 5
-  doc.setFontSize(9)
-  const cust = customerBlock(data.customer)
+  doc.setFontSize(8)
   const custLines = doc.splitTextToSize(cust, pageW / 2 - margin - 2) as string[]
   doc.text(custLines, margin, y)
   doc.setFontSize(10)
-  doc.text('Our contact', pageW / 2, y - 5)
-  doc.setFontSize(9)
-  const own = ownerBlock(data.owner, data.company)
+  doc.text('Person-in-charge', pageW / 2, y - 5)
+  doc.setFontSize(8)
   const ownLines = doc.splitTextToSize(own, pageW / 2 - margin - 2) as string[]
   doc.text(ownLines, pageW / 2, y)
-  y += Math.max(custLines.length, ownLines.length) * 4.5 + 4
+  y += Math.max(custLines.length, ownLines.length) * 4 + 4
 
   autoTable(doc, {
     startY: y,
-    head: [['Description', 'Qty', 'Unit', 'Amount']],
+    head: [['Item / Description', 'Qty', 'Unit', 'Amount']],
     body: data.lines.map((line) => [
       line.description,
       String(line.quantity),
@@ -98,7 +100,7 @@ export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array
       y = margin
     }
     doc.setFontSize(10)
-    doc.text('Notes', margin, y)
+    doc.text('Remarks', margin, y)
     y += 5
     doc.setFontSize(9)
     const noteLines = doc.splitTextToSize(data.quote.notes, pageW - margin * 2) as string[]
@@ -109,7 +111,7 @@ export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array
   if (data.installments.length) {
     autoTable(doc, {
       startY: y,
-      head: [['Installment', '%', 'Amount']],
+      head: [['Stage', '%', 'Amount']],
       body: data.installments.map((item) => [item.label, `${item.percent}%`, formatHkd(item.amount)]),
       styles: { fontSize: 9, cellPadding: 2 },
       headStyles: { fillColor: [63, 63, 70], textColor: 255 },
@@ -140,12 +142,11 @@ export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array
       y = margin
     }
     doc.setFontSize(9)
-    doc.text('Payment', margin, y)
+    doc.text('Payment Method', margin, y)
     y += 5
     doc.setFontSize(8)
     const payLines = doc.splitTextToSize(payText, pageW - margin * 2) as string[]
     doc.text(payLines, margin, y)
-    y += payLines.length * 4 + 4
   }
 
   if (company?.footerText || company?.companyName) {
