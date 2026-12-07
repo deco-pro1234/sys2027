@@ -6,11 +6,14 @@ import {
   type ChangeOrderDocumentData,
 } from '@/lib/change-order-document'
 
-/** Distinct from quote print — variation-order sheet, hex-only for html2canvas. */
+/** Distinct from quote print — variation-order sheet, hex-only for html2canvas.
+ * Always lock to A4 width so mobile portrait never collapses the header flex. */
 const PRINT_CSS = `
 #change-order-print-root {
   box-sizing: border-box;
   margin: 0 auto;
+  width: 210mm;
+  min-width: 210mm;
   max-width: 210mm;
   padding: 0;
   background: #ffffff;
@@ -44,12 +47,14 @@ const PRINT_CSS = `
   align-items: flex-start;
   padding-bottom: 12px;
   border-bottom: 2px solid #18181b;
+  flex-wrap: nowrap;
 }
 #change-order-print-root .co-brand {
   display: flex;
   gap: 10px;
   align-items: flex-start;
   min-width: 0;
+  flex: 1 1 auto;
 }
 #change-order-print-root .co-logo {
   display: block;
@@ -71,7 +76,9 @@ const PRINT_CSS = `
 }
 #change-order-print-root .co-doc-mark {
   text-align: right;
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  width: 150px;
+  max-width: 38%;
 }
 #change-order-print-root .co-doc-mark .co-kicker {
   display: inline-block;
@@ -283,6 +290,8 @@ const PRINT_CSS = `
 }
 @media print {
   #change-order-print-root {
+    width: 100%;
+    min-width: 0;
     max-width: none;
     border: none;
   }

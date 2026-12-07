@@ -56,10 +56,11 @@ export default async function QuotePrintPage({
         </div>
       </div>
       <p className="no-print text-[11px] text-zinc-500">
-        「下載 PDF」不會附帶系統網址。若用瀏覽器列印／另存 PDF，請在對話框取消勾選「頁首與頁尾／Headers and
-        footers」，否則會印出網址。
+        預覽以 A4 闊度顯示，手機可左右滑動；「下載 PDF」會強制 A4 排版。若用瀏覽器列印，請取消勾選「頁首與頁尾」。
       </p>
-      <QuotePrintDocument data={data} />
+      <div className="overflow-x-auto pb-2 [-webkit-overflow-scrolling:touch]">
+        <QuotePrintDocument data={data} />
+      </div>
     </div>
   )
 }

@@ -60,9 +60,12 @@ export default async function ChangeOrderPrintPage({
         </div>
       </div>
       <p className="no-print text-[11px] text-zinc-500">
-        此為工程變更確認書格式（與報價單不同）。待確認狀態亦可下載給客戶簽署。「下載 PDF」不會附帶系統網址。
+        此為工程變更確認書格式（與報價單不同）。預覽以 A4 闊度顯示，手機可左右滑動；下載 PDF
+        會強制 A4 排版，直屏亦可正確產生。
       </p>
-      <ChangeOrderPrintDocument data={data} />
+      <div className="no-print-scroll overflow-x-auto pb-2 [-webkit-overflow-scrolling:touch]">
+        <ChangeOrderPrintDocument data={data} />
+      </div>
     </div>
   )
 }
