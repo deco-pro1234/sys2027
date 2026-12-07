@@ -9,6 +9,7 @@ import {
   applyRemainder,
   installmentPercentTotal,
   removeInstallment,
+  resyncAmountsFromPercents,
   setInstallmentAmount,
   setInstallmentLabel,
   setInstallmentPercent,
@@ -146,7 +147,8 @@ export default function QuoteForm({
   )
 
   useEffect(() => {
-    setInstallments((prev) => applyRemainder(prev, total))
+    // Quote total changed: keep head percentages, refresh amounts + remainder.
+    setInstallments((prev) => resyncAmountsFromPercents(prev, total))
   }, [total])
 
   const percentSum = useMemo(() => installmentPercentTotal(installments), [installments])
