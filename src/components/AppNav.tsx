@@ -1,12 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { useTransition } from 'react'
 import type { SessionUser } from '@/lib/auth'
 import { ROLE_LABELS, navLinksFor } from '@/lib/roles'
 
 export default function AppNav({ user }: { user: SessionUser | null }) {
   const pathname = usePathname()
+  const router = useRouter()
+  const [loggingOut, startLogout] = useTransition()
   const links = navLinksFor(user)
   // Mobile bottom bar: keep core ops links the user can see (max 5).
   const preferredPrimary = ['/', '/quotes', '/contacts', '/projects', '/finance']
@@ -15,6 +18,17 @@ export default function AppNav({ user }: { user: SessionUser | null }) {
     .filter((l): l is (typeof links)[number] => Boolean(l))
     .slice(0, 5)
   const secondary = links.filter((l) => !primary.includes(l))
+
+  function logout() {
+    startLogout(async () => {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' })
+      } finally {
+        router.replace('/login')
+        router.refresh()
+      }
+    })
+  }
 
   return (
     <>
@@ -44,13 +58,23 @@ export default function AppNav({ user }: { user: SessionUser | null }) {
               )
             })}
           </nav>
-          <div className="min-w-0 text-right text-xs text-zinc-500 sm:text-sm">
+          <div className="flex min-w-0 items-center gap-2 text-right text-xs text-zinc-500 sm:text-sm">
             {user ? (
-              <div className="truncate">
-                <span className="font-medium text-zinc-800">{user.name}</span>
-                <span className="mx-1 text-zinc-300">·</span>
-                <span>{ROLE_LABELS[user.role] || user.role}</span>
-              </div>
+              <>
+                <div className="min-w-0 truncate">
+                  <span className="font-medium text-zinc-800">{user.name}</span>
+                  <span className="mx-1 text-zinc-300">·</span>
+                  <span>{ROLE_LABELS[user.role] || user.role}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={logout}
+                  disabled={loggingOut}
+                  className="shrink-0 rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 sm:text-sm"
+                >
+                  {loggingOut ? '…' : '登出'}
+                </button>
+              </>
             ) : (
               <Link href="/login" className="font-medium text-zinc-900">
                 登入
