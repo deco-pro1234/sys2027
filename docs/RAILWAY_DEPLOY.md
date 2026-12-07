@@ -1,0 +1,115 @@
+# sys2027 部署到 Railway（逐步）
+
+適用：全新 Railway project + GitHub `deco-pro1234/sys2027`。
+
+---
+
+## 1. 在 Railway 開專案
+
+1. 開 [https://railway.app](https://railway.app) → **New Project**
+2. 選 **Deploy from GitHub repo**
+3. 授權並選擇 **`deco-pro1234/sys2027`**
+4. 分支用 **`main`**（之後 push `main` 會自動 redeploy）
+
+---
+
+## 2. 加 PostgreSQL
+
+1. 在同一個 Project 按 **+ New** → **Database** → **PostgreSQL**
+2. 等 DB 變成 Running
+3. 回到 **Web 服務**（sys2027）→ **Variables**
+4. 按 **Add Variable** → **Add Reference**（或 Connect）
+5. 把 Postgres 的 **`DATABASE_URL`** 掛到 Web 服務  
+   （變數名必須叫 `DATABASE_URL`，Prisma 才讀得到）
+
+---
+
+## 3. 填環境變數（Web 服務 → Variables）
+
+最少要有：
+
+| 變數 | 說明 | 範例 |
+|------|------|------|
+| `DATABASE_URL` | 上一步 reference | （自動） |
+| `AUTH_SECRET` | 登入 JWT 密鑰，≥16 字元 | 隨機長字串 |
+| `SEED_ADMIN_PASSWORD` | 首次 seed 管理員密碼 | 自訂強密碼 |
+| `CRON_SECRET` | 之後打催收 cron 用 | 隨機字串 |
+| `WA_GATEWAY_BASE_URL` | WhatsApp Gateway | `https://wa-bot-2424242.up.railway.app` |
+| `WA_PROJECT_ID` | Gateway 專案 id | `sys2027` |
+| `WA_PROJECT_TOKEN` | 暫可留空，Phase 4 再填 | |
+| `WA_INBOUND_WEBHOOK_SECRET` | 暫可留空 | |
+
+可選：
+
+| 變數 | 說明 |
+|------|------|
+| `PORT` | Railway 通常會自動注入，不用手填 |
+| `NODE_ENV` | `production`（一般自動） |
+
+> 不要把真實密鑰 commit 進 Git。
+
+---
+
+## 4. Build / Start 指令
+
+本 repo 已設好（見 `railway.toml` + `package.json`）：
+
+- **Build：** `npm ci && npm run build`（內含 `prisma generate`）
+- **Start：** `npm run start:prod` = `prisma migrate deploy` → `next start`
+
+若 Railway UI 要手動填：
+
+- Build Command: `npm run build`
+- Start Command: `npm run start:prod`
+
+---
+
+## 5. 產生公開網址
+
+1. Web 服務 → **Settings** → **Networking**
+2. **Generate Domain**（會得到 `xxx.up.railway.app`）
+3. 等 Deploy 成功（Deployments 綠燈）
+
+---
+
+## 6. 首次建立管理員（seed）
+
+DB migrate 會在每次 start 自動跑。Seed **不會**每次自動跑（避免蓋資料）。
+
+第一次部署成功後，用 Railway 的 **Shell**（或一次性 job）執行：
+
+```bash
+npm run db:seed
+```
+
+然後用：
+
+- 電郵：`admin@example.com`
+- 密碼：你設的 `SEED_ADMIN_PASSWORD`（未設則 `changeme123`）
+
+登入網站驗收 Phase 1：新增報價 → 確認接受 → 睇項目。
+
+---
+
+## 7. 常見問題
+
+| 現象 | 處理 |
+|------|------|
+| Build 失敗、找不到 Prisma Client | 確認 build 有跑 `prisma generate`（`npm run build` 已包含） |
+| Start 失敗 `P1001` / DB | 檢查 `DATABASE_URL` 是否挂到 **Web 服務**，不是只挂在 Postgres |
+| Start 失敗 migrate | Deployments → View Logs；確認 `prisma/migrations` 有在 repo |
+| 頁面 500、AUTH_SECRET | Variables 補上 ≥16 字元的 `AUTH_SECRET` 後 Redeploy |
+| 改了 env 沒生效 | Variables 儲存後按 **Redeploy** |
+
+---
+
+## 8. 建議驗收順序（上線後）
+
+1. 打開公網網址 → `/login`
+2. seed 管理員登入
+3. `/quotes/new` 建報價 → 接受 → 應跳到 `/projects/...`
+4. 沒問題再告訴我，繼續 Phase 2
+
+WhatsApp inbound URL（Phase 4 才需要跟 Gateway 註冊）：
+
+`https://<你的網域>/api/whatsapp/inbound`

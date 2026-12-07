@@ -11,7 +11,7 @@ Greenfield 專案：**報價 → 正式訂單 → 項目（動態／審計日誌
 - jose session auth
 - WhatsApp via external Cloud Gateway (HTTPS only)
 
-## Setup
+## Setup（本機）
 
 ```bash
 cp .env.example .env
@@ -22,6 +22,12 @@ npx prisma migrate dev --name init
 npm run db:seed
 npm run dev
 ```
+
+## Deploy（Railway）
+
+逐步說明：[`docs/RAILWAY_DEPLOY.md`](docs/RAILWAY_DEPLOY.md)
+
+摘要：連 GitHub `main` → 加 PostgreSQL → 掛 `DATABASE_URL` → 設 `AUTH_SECRET` 等 → Generate Domain → Shell 跑一次 `npm run db:seed`。
 
 Default seed admin: `admin@example.com` / `changeme123` (or `SEED_ADMIN_PASSWORD`).
 
