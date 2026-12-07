@@ -1,0 +1,43 @@
+'use client'
+
+import { useState } from 'react'
+import { downloadQuotePdfFromElement } from '@/lib/quote-pdf-dom'
+
+type Props = {
+  quoteNumber: string
+  rootId?: string
+}
+
+/** Download PDF from #quote-print-root — no browser URL footer. */
+export default function QuoteDomPdfButton({ quoteNumber, rootId = 'quote-print-root' }: Props) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function onDownload() {
+    setBusy(true)
+    setError('')
+    try {
+      const el = document.getElementById(rootId)
+      if (!el) throw new Error('找不到報價內容')
+      await downloadQuotePdfFromElement(el as HTMLElement, `${quoteNumber}.pdf`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '下載 PDF 失敗')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        onClick={() => void onDownload()}
+        disabled={busy}
+        className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+      >
+        {busy ? '產生 PDF…' : '下載 PDF'}
+      </button>
+      {error ? <p className="text-xs text-red-600">{error}</p> : null}
+    </div>
+  )
+}
