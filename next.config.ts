@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  // Schedule attachment uploads (multi-page WebP) need a larger action body.
+  // Next 16 still reads this under experimental (see next/dist/server/config.js).
   experimental: {
     serverActions: {
       bodySizeLimit: '12mb',
