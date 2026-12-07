@@ -27,6 +27,20 @@ export type QuoteFormInstallment = {
   amount?: number
 }
 
+/** Avoid sticky leading 0 in controlled numeric fields (e.g. 024000). */
+function displayNumber(value: number, emptyWhenZero = true) {
+  if (!Number.isFinite(value)) return ''
+  if (emptyWhenZero && value === 0) return ''
+  return String(value)
+}
+
+function parseNumberInput(raw: string) {
+  const cleaned = raw.replace(/[^\d.]/g, '')
+  if (!cleaned || cleaned === '.') return 0
+  const n = Number(cleaned)
+  return Number.isFinite(n) ? n : 0
+}
+
 type CustomerOption = {
   id: string
   name: string
@@ -313,24 +327,22 @@ export default function QuoteForm({
               />
               <div className="grid grid-cols-3 gap-2">
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={line.quantity}
-                  onChange={(e) => updateLine(index, { quantity: Number(e.target.value) })}
+                  type="text"
+                  inputMode="decimal"
+                  value={displayNumber(line.quantity, false)}
+                  onChange={(e) => updateLine(index, { quantity: parseNumberInput(e.target.value) })}
+                  onFocus={(e) => e.currentTarget.select()}
                   className={inputClass}
                   placeholder="數量"
-                  inputMode="decimal"
                 />
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={line.unitPrice}
-                  onChange={(e) => updateLine(index, { unitPrice: Number(e.target.value) })}
+                  type="text"
+                  inputMode="decimal"
+                  value={displayNumber(line.unitPrice)}
+                  onChange={(e) => updateLine(index, { unitPrice: parseNumberInput(e.target.value) })}
+                  onFocus={(e) => e.currentTarget.select()}
                   className={inputClass}
                   placeholder="單價"
-                  inputMode="decimal"
                 />
                 <button
                   type="button"
@@ -419,19 +431,17 @@ export default function QuoteForm({
                 <div className="grid grid-cols-2 gap-2">
                   <div className="relative">
                     <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      value={Number.isFinite(item.percent) ? item.percent : 0}
+                      type="text"
+                      inputMode="decimal"
+                      value={displayNumber(item.percent)}
                       onChange={(e) =>
                         setInstallments((prev) =>
-                          setInstallmentPercent(prev, index, Number(e.target.value), total)
+                          setInstallmentPercent(prev, index, parseNumberInput(e.target.value), total)
                         )
                       }
+                      onFocus={(e) => e.currentTarget.select()}
                       className={inputClass}
                       placeholder="%"
-                      inputMode="decimal"
                       readOnly={isFinal}
                       disabled={isFinal}
                     />
@@ -441,18 +451,17 @@ export default function QuoteForm({
                   </div>
                   <div className="relative">
                     <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={Number.isFinite(item.amount) ? item.amount : 0}
+                      type="text"
+                      inputMode="decimal"
+                      value={displayNumber(item.amount)}
                       onChange={(e) =>
                         setInstallments((prev) =>
-                          setInstallmentAmount(prev, index, Number(e.target.value), total)
+                          setInstallmentAmount(prev, index, parseNumberInput(e.target.value), total)
                         )
                       }
+                      onFocus={(e) => e.currentTarget.select()}
                       className={inputClass}
                       placeholder="金額"
-                      inputMode="decimal"
                       readOnly={isFinal}
                       disabled={isFinal}
                     />
