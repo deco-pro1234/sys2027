@@ -3,12 +3,8 @@ import { UserRole } from '@prisma/client'
 import { getSession } from '@/lib/auth'
 import { ROLE_LABELS, can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
-import {
-  createUser,
-  deleteUser,
-  resetUserPassword,
-  updateUserProfile,
-} from '@/app/actions/users'
+import { createUser, resetUserPassword, updateUserProfile } from '@/app/actions/users'
+import DeleteUserButton from '@/components/DeleteUserButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -207,19 +203,7 @@ export default async function UsersSettingsPage() {
                 </button>
               </form>
 
-              {!isSelf ? (
-                <form
-                  action={async () => {
-                    'use server'
-                    await deleteUser(user.id)
-                  }}
-                  className="mt-3"
-                >
-                  <button type="submit" className="text-sm font-semibold text-red-600">
-                    刪除此用戶
-                  </button>
-                </form>
-              ) : null}
+              {!isSelf ? <DeleteUserButton userId={user.id} userName={user.name} /> : null}
             </li>
           )
         })}

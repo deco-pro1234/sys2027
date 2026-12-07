@@ -180,21 +180,32 @@ export async function deleteUser(userId: string) {
     if (adminCount <= 1) throw new Error('不可刪除唯一的管理員')
   }
 
-  const [quoteCount, updateCount, changeOrderCount] = await Promise.all([
-    prisma.quote.count({ where: { createdById: userId } }),
-    prisma.projectUpdate.count({ where: { authorId: userId } }),
-    prisma.changeOrder.count({ where: { createdById: userId } }),
-  ])
-  if (quoteCount + updateCount + changeOrderCount > 0) {
-    throw new Error('此用戶已有報價／日誌／後加單紀錄，無法刪除（可改角色停用）')
-  }
-
+  // Reassign required FKs to the acting admin, clear optional owner links, then delete.
   await prisma.$transaction(async (tx) => {
     await tx.whatsAppTarget.deleteMany({ where: { userId } })
     await tx.projectMember.deleteMany({ where: { userId } })
+
+    await tx.quote.updateMany({ where: { ownerId: userId }, data: { ownerId: null } })
+    await tx.order.updateMany({ where: { ownerId: userId }, data: { ownerId: null } })
+    await tx.project.updateMany({ where: { ownerId: userId }, data: { ownerId: null } })
+
+    await tx.quote.updateMany({
+      where: { createdById: userId },
+      data: { createdById: session.userId },
+    })
+    await tx.projectUpdate.updateMany({
+      where: { authorId: userId },
+      data: { authorId: session.userId },
+    })
+    await tx.changeOrder.updateMany({
+      where: { createdById: userId },
+      data: { createdById: session.userId },
+    })
+
     await tx.auditEvent.updateMany({ where: { actorId: userId }, data: { actorId: null } })
     await tx.ledgerEntry.updateMany({ where: { createdById: userId }, data: { createdById: null } })
     await tx.payment.updateMany({ where: { recordedById: userId }, data: { recordedById: null } })
+
     await tx.user.delete({ where: { id: userId } })
   })
 
@@ -202,7 +213,7 @@ export async function deleteUser(userId: string) {
     entityType: 'User',
     entityId: userId,
     action: 'DELETE',
-    summary: `刪除用戶 ${user.email}`,
+    summary: `刪除用戶 ${user.email}（其報價／日誌紀錄已轉交目前管理員）`,
     actorId: session.userId,
   })
 
