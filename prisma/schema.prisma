@@ -495,9 +495,30 @@ model ReminderDispatchLog {
 }
 
 model InboundWhatsAppEvent {
-  id        String   @id @default(uuid())
-  eventId   String   @unique
-  payload   Json
-  processed Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id           String    @id @default(uuid())
+  eventId      String    @unique
+  payload      Json
+  processed    Boolean   @default(false)
+  processedAt  DateTime?
+  processError String?
+  createdAt    DateTime  @default(now())
+}
+
+/**
+ * WhatsApp multi-turn pending write (preview → 確認).
+ * One active pending action per sender address.
+ */
+model WhatsAppPendingAction {
+  id          String   @id @default(uuid())
+  address     String
+  userId      String
+  intent      String
+  payload     Json
+  previewText String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@unique([address])
+  @@index([userId])
+  @@index([expiresAt])
 }

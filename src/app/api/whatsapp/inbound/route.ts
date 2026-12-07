@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { verifyInboundHmac } from '@/lib/whatsapp/hmac'
+import {
+  processInboundEvent,
+  type InboundPayload,
+} from '@/lib/whatsapp/process-inbound'
 
 /**
  * WhatsApp Gateway inbound webhook.
- * Verifies HMAC, dedupes by eventId, stores payload. Business commands come later.
+ * Verifies HMAC, dedupes by eventId, then runs multi-intent command pipeline
+ * (whitelist → system user/role → AI/heuristic → capability → confirm → skill).
  */
 export async function POST(request: Request) {
   const secret = process.env.WA_INBOUND_WEBHOOK_SECRET
@@ -26,9 +31,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: verified.error }, { status: 401 })
   }
 
-  let payload: { eventId?: string }
+  let payload: InboundPayload
   try {
-    payload = JSON.parse(rawBodyUtf8)
+    payload = JSON.parse(rawBodyUtf8) as InboundPayload
   } catch {
     return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
   }
@@ -43,14 +48,35 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, deduped: true })
   }
 
-  await prisma.inboundWhatsAppEvent.create({
+  const row = await prisma.inboundWhatsAppEvent.create({
     data: {
       eventId,
       payload,
-      processed: false,
     },
   })
 
-  // v1: acknowledge only. Command handling lands in a later iteration.
-  return NextResponse.json({ ok: true })
+  try {
+    const result = await processInboundEvent(payload)
+    await prisma.inboundWhatsAppEvent.update({
+      where: { id: row.id },
+      data: {
+        processed: true,
+        processedAt: new Date(),
+        processError: result.handled ? null : result.reason,
+      },
+    })
+    return NextResponse.json({ ok: true, ...result })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'process_failed'
+    await prisma.inboundWhatsAppEvent.update({
+      where: { id: row.id },
+      data: {
+        processed: false,
+        processedAt: new Date(),
+        processError: message,
+      },
+    })
+    // Still 200 so gateway does not treat business errors as delivery failure storms.
+    return NextResponse.json({ ok: true, handled: false, error: message })
+  }
 }
