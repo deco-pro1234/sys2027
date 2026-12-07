@@ -14,6 +14,8 @@ const PRINT_CSS = `
   box-sizing: border-box;
   position: relative;
   margin: 0 auto;
+  width: 210mm;
+  min-width: 210mm;
   max-width: 210mm;
   padding: 12mm 12mm 14mm;
   background: #ffffff;
@@ -258,6 +260,8 @@ const PRINT_CSS = `
 }
 @media print {
   #quote-print-root {
+    width: 100%;
+    min-width: 0;
     max-width: none;
     padding: 0;
     box-shadow: none;
