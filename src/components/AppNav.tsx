@@ -10,7 +10,10 @@ export default function AppNav({ user }: { user: SessionUser | null }) {
   const pathname = usePathname()
   const router = useRouter()
   const [loggingOut, startLogout] = useTransition()
+  const isPrintView = pathname.includes('/print')
   const links = navLinksFor(user)
+
+  if (isPrintView) return null
   // Mobile bottom bar: keep core ops links the user can see (max 5).
   const preferredPrimary = ['/', '/quotes', '/contacts', '/projects', '/finance']
   const primary = preferredPrimary
@@ -32,7 +35,7 @@ export default function AppNav({ user }: { user: SessionUser | null }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
+      <header className="app-chrome sticky top-0 z-40 border-b border-zinc-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-3 py-2.5 sm:px-4">
           <Link href="/" className="shrink-0 text-sm font-semibold tracking-tight text-zinc-900">
             sys2027
@@ -105,7 +108,7 @@ export default function AppNav({ user }: { user: SessionUser | null }) {
       </header>
 
       {user ? (
-        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <nav className="app-chrome fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
           <div
             className="mx-auto grid max-w-3xl"
             style={{ gridTemplateColumns: `repeat(${Math.max(primary.length, 1)}, minmax(0, 1fr))` }}

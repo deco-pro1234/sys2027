@@ -21,19 +21,26 @@ button {
 }
 
 @media print {
-  header,
-  nav,
+  /* Only hide app chrome — never the quote document brand/logo */
+  .app-chrome,
   .no-print {
     display: none !important;
   }
 
   body {
-    background: white;
+    background: white !important;
+    color: #18181b !important;
   }
 
-  main {
+  .app-main {
     max-width: none !important;
-    padding: 0 !important;
+    width: 100% !important;
+    padding: 8mm !important;
     margin: 0 !important;
+  }
+
+  a {
+    text-decoration: none !important;
+    color: inherit !important;
   }
 }

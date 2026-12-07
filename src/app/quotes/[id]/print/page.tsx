@@ -24,16 +24,23 @@ export default async function QuotePrintPage({
   const data = await loadQuoteDocument(id)
   if (!data) notFound()
 
+  if (embed) {
+    // Minimal shell for html2canvas — avoid app chrome/Tailwind layout padding.
+    return (
+      <div style={{ margin: 0, padding: 0, background: '#ffffff' }}>
+        <QuotePrintDocument data={data} />
+      </div>
+    )
+  }
+
   return (
-    <div className={embed ? 'bg-white p-0' : 'space-y-4'}>
-      {!embed ? (
-        <div className="no-print flex flex-wrap items-center justify-between gap-2">
-          <Link href={`/quotes/${id}`} className="text-sm font-medium text-zinc-600">
-            ← 返回報價
-          </Link>
-          <PrintButton />
-        </div>
-      ) : null}
+    <div className="space-y-4">
+      <div className="no-print flex flex-wrap items-center justify-between gap-2">
+        <Link href={`/quotes/${id}`} className="text-sm font-medium text-zinc-600">
+          ← 返回報價
+        </Link>
+        <PrintButton />
+      </div>
       <QuotePrintDocument data={data} />
     </div>
   )

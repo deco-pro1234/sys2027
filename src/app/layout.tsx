@@ -27,7 +27,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
     <html lang="zh-HK" className="h-full">
       <body className="min-h-full flex flex-col antialiased">
         <AppNav user={user} />
-        <main className="mx-auto w-full max-w-3xl flex-1 px-3 pb-24 pt-4 sm:px-4 sm:pt-6 md:max-w-5xl md:pb-8">
+        <main className="app-main mx-auto w-full max-w-3xl flex-1 px-3 pb-24 pt-4 sm:px-4 sm:pt-6 md:max-w-5xl md:pb-8">
           {children}
         </main>
       </body>
