@@ -203,7 +203,7 @@ export default function ScheduleHubClient({
                       )}
                     </div>
                     <Link
-                      href={`/schedule/items/${item.id}/print?autodownload=1`}
+                      href={`/schedule/items/${item.id}/print`}
                       className="rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white"
                     >
                       生成 PDF
@@ -299,7 +299,7 @@ export default function ScheduleHubClient({
                       ) : null}
                     </div>
                     <Link
-                      href={`/schedule/items/${item.id}/print?autodownload=1`}
+                      href={`/schedule/items/${item.id}/print`}
                       className="rounded-lg bg-zinc-900 px-2 py-1 text-xs font-semibold text-white"
                     >
                       生成 PDF
