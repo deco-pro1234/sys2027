@@ -42,14 +42,20 @@ const BASE = `
   padding-bottom: 4px;
 }
 .si-print-root .att {
-  margin-bottom: 12px;
+  margin: 10px 0 14px;
+  padding-top: 4px;
   page-break-inside: avoid;
+  break-inside: avoid;
 }
 .si-print-root .att img {
   display: block;
-  width: 100%;
+  width: auto;
   max-width: 100%;
+  /* Keep one drawing on one PDF page (html2canvas slicer + data-pdf-keep) */
+  max-height: 155mm;
   height: auto;
+  margin: 0 auto;
+  object-fit: contain;
   border: 1px solid #e4e4e7;
   border-radius: 4px;
 }
@@ -130,7 +136,7 @@ export default function ScheduleItemPrintDocument({ item }: { item: ScheduleItem
             <div className="sub">未有附件</div>
           ) : (
             item.attachments.map((att, idx) => (
-              <div key={att.id} className="att">
+              <div key={att.id} className="att" data-pdf-keep="1">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={att.fileUrl} alt={att.fileName || `附件 ${idx + 1}`} />
                 <div className="cap">
