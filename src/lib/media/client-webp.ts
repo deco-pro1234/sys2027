@@ -1,27 +1,60 @@
 'use client'
 
-export type ClientWebpPage = {
-  blob: Blob
-  fileName: string
+export type PreparedUpload = {
   sourceName: string
-  page: number
+  fileName: string
+  mimeType: string
+  dataBase64: string
 }
 
 const MAX_EDGE = 1400
 const JPEG_QUALITY = 0.78
-const MAX_PAGES = 20
+const MAX_PAGES = 12
+const CONVERT_TIMEOUT_MS = 45000
 
-function canvasToJpegBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob || blob.size === 0) reject(new Error('無法產生 JPEG（瀏覽器 Canvas 匯出失敗）'))
-        else resolve(blob)
+    const t = window.setTimeout(() => reject(new Error(`${label}逾時（${Math.round(ms / 1000)}s）`)), ms)
+    promise.then(
+      (v) => {
+        window.clearTimeout(t)
+        resolve(v)
       },
-      'image/jpeg',
-      JPEG_QUALITY
+      (err) => {
+        window.clearTimeout(t)
+        reject(err)
+      }
     )
   })
+}
+
+function readAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = String(reader.result || '')
+      if (!result.startsWith('data:')) reject(new Error('讀取檔案失敗'))
+      else resolve(result)
+    }
+    reader.onerror = () => reject(new Error('讀取檔案失敗'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+function dataUrlToPrepared(
+  dataUrl: string,
+  sourceName: string,
+  fileName: string,
+  fallbackMime: string
+): PreparedUpload {
+  const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/)
+  if (!m) throw new Error('檔案編碼失敗')
+  return {
+    sourceName,
+    fileName,
+    mimeType: m[1] || fallbackMime,
+    dataBase64: m[2],
+  }
 }
 
 function fitSize(width: number, height: number) {
@@ -32,8 +65,27 @@ function fitSize(width: number, height: number) {
   }
 }
 
-/** Resize + JPEG so uploads stay small and sharp is optional on the server. */
-async function imageFileToJpeg(file: File): Promise<ClientWebpPage> {
+function canvasToJpegBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob || blob.size === 0) reject(new Error('Canvas 無法輸出 JPEG'))
+        else resolve(blob)
+      },
+      'image/jpeg',
+      JPEG_QUALITY
+    )
+  })
+}
+
+async function imageToPrepared(file: File): Promise<PreparedUpload> {
+  const base = file.name.replace(/\.[^.]+$/, '') || 'drawing'
+  // Small enough: skip canvas, just encode — avoids createImageBitmap hangs on some phones
+  if (file.size > 0 && file.size <= 1.5 * 1024 * 1024) {
+    const dataUrl = await readAsDataUrl(file)
+    return dataUrlToPrepared(dataUrl, file.name, file.name, file.type || 'image/jpeg')
+  }
+
   try {
     const bitmap = await createImageBitmap(file)
     const size = fitSize(bitmap.width, bitmap.height)
@@ -47,43 +99,48 @@ async function imageFileToJpeg(file: File): Promise<ClientWebpPage> {
     ctx.drawImage(bitmap, 0, 0, size.width, size.height)
     bitmap.close()
     const blob = await canvasToJpegBlob(canvas)
-    const base = file.name.replace(/\.[^.]+$/, '') || 'drawing'
-    return {
-      blob,
-      fileName: `${base}.jpg`,
-      sourceName: file.name,
-      page: 1,
-    }
+    const dataUrl = await readAsDataUrl(blob)
+    return dataUrlToPrepared(dataUrl, file.name, `${base}.jpg`, 'image/jpeg')
   } catch (err) {
-    // Last resort: send original bytes
-    const msg = err instanceof Error ? err.message : String(err)
-    if (file.size > 8 * 1024 * 1024) {
-      throw new Error(`圖片處理失敗且原檔過大：${msg}`)
+    if (file.size > 6 * 1024 * 1024) {
+      const msg = err instanceof Error ? err.message : String(err)
+      throw new Error(`圖片轉檔失敗且原檔過大：${msg}`)
     }
-    return {
-      blob: file,
-      fileName: file.name || 'drawing.jpg',
-      sourceName: file.name,
-      page: 1,
-    }
+    const dataUrl = await readAsDataUrl(file)
+    return dataUrlToPrepared(dataUrl, file.name, file.name, file.type || 'image/jpeg')
   }
 }
 
-async function pdfFileToPages(file: File): Promise<ClientWebpPage[]> {
-  // Explicit browser build — avoids Node entry / engines checks issues
+async function assertPdfWorkerAvailable() {
+  const res = await fetch('/vendor/pdf.worker.min.mjs', { method: 'HEAD', cache: 'no-store' })
+  if (!res.ok) {
+    throw new Error(`PDF worker 無法載入（HTTP ${res.status}）。請確認已部署 public/vendor/pdf.worker.min.mjs`)
+  }
+}
+
+async function pdfToPrepared(file: File, onProgress?: (msg: string) => void): Promise<PreparedUpload[]> {
+  onProgress?.('載入 PDF 引擎…')
+  await assertPdfWorkerAvailable()
   const pdfjs = await import('pdfjs-dist/build/pdf.mjs')
   pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.mjs'
 
+  onProgress?.('解析 PDF…')
   const data = new Uint8Array(await file.arrayBuffer())
-  const doc = await pdfjs.getDocument({ data }).promise
+  const doc = await pdfjs.getDocument({
+    data,
+    useSystemFonts: true,
+    isEvalSupported: false,
+  }).promise
+
   const pageCount = Math.min(doc.numPages, MAX_PAGES)
-  const pages: ClientWebpPage[] = []
   const base = file.name.replace(/\.[^.]+$/, '') || 'drawing'
+  const out: PreparedUpload[] = []
 
   for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
+    onProgress?.(`轉檔 PDF 第 ${pageNum}/${pageCount} 頁…`)
     const page = await doc.getPage(pageNum)
     const viewport1 = page.getViewport({ scale: 1 })
-    const scale = Math.min(1.8, MAX_EDGE / Math.max(viewport1.width, viewport1.height))
+    const scale = Math.min(1.6, MAX_EDGE / Math.max(viewport1.width, viewport1.height))
     const viewport = page.getViewport({ scale })
     const canvas = document.createElement('canvas')
     canvas.width = Math.ceil(viewport.width)
@@ -94,90 +151,70 @@ async function pdfFileToPages(file: File): Promise<ClientWebpPage[]> {
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     await page.render({ canvasContext: ctx, viewport, canvas }).promise
     const blob = await canvasToJpegBlob(canvas)
-    pages.push({
-      blob,
-      fileName: pageCount > 1 ? `${base}-p${pageNum}.jpg` : `${base}.jpg`,
-      sourceName: pageCount > 1 ? `${file.name} p.${pageNum}` : file.name,
-      page: pageNum,
-    })
+    const dataUrl = await readAsDataUrl(blob)
+    out.push(
+      dataUrlToPrepared(
+        dataUrl,
+        pageCount > 1 ? `${file.name} p.${pageNum}` : file.name,
+        pageCount > 1 ? `${base}-p${pageNum}.jpg` : `${base}.jpg`,
+        'image/jpeg'
+      )
+    )
   }
 
-  return pages
-}
-
-async function blobToBase64(blob: Blob) {
-  const buf = await blob.arrayBuffer()
-  const bytes = new Uint8Array(buf)
-  let binary = ''
-  const chunk = 0x8000
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
-  }
-  return btoa(binary)
-}
-
-export type PreparedUpload = {
-  sourceName: string
-  fileName: string
-  mimeType: string
-  dataBase64: string
-}
-
-/** Convert files client-side, then base64 for JSON upload (avoids multipart quirks). */
-export async function prepareScheduleUploads(files: FileList | File[]): Promise<PreparedUpload[]> {
-  const list = Array.from(files)
-  if (list.length === 0) return []
-  const pages: ClientWebpPage[] = []
-
-  for (const file of list) {
-    const mime = (file.type || '').toLowerCase()
-    const name = file.name.toLowerCase()
-    const isPdf = mime === 'application/pdf' || name.endsWith('.pdf')
-    const isImage = mime.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(name)
-
-    if (isPdf) {
-      try {
-        pages.push(...(await pdfFileToPages(file)))
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err)
-        throw new Error(`PDF 轉換失敗（${file.name}）：${msg}`)
-      }
-      continue
-    }
-    if (isImage) {
-      pages.push(await imageFileToJpeg(file))
-      continue
-    }
-    throw new Error(`不支援的檔案：${file.name}（請用 PDF／PNG／JPG）`)
-  }
-
-  if (pages.length > MAX_PAGES) {
-    throw new Error(`一次最多轉換／上傳 ${MAX_PAGES} 頁／圖`)
-  }
-
-  const out: PreparedUpload[] = []
-  for (const page of pages) {
-    const dataBase64 = await blobToBase64(page.blob)
-    out.push({
-      sourceName: page.sourceName,
-      fileName: page.fileName,
-      mimeType: page.blob.type || 'image/jpeg',
-      dataBase64,
-    })
-  }
   return out
 }
 
-/** @deprecated use prepareScheduleUploads */
-export async function convertUploadFilesToWebp(files: FileList | File[]) {
-  return prepareScheduleUploads(files).then((rows) =>
-    rows.map((row, i) => ({
-      blob: new Blob([Uint8Array.from(atob(row.dataBase64), (c) => c.charCodeAt(0))], {
-        type: row.mimeType,
-      }),
-      fileName: row.fileName,
-      sourceName: row.sourceName,
-      page: i + 1,
-    }))
-  )
+export type PrepareProgress = (message: string) => void
+
+/** Client convert with progress + timeout. Throws labeled convert-stage errors. */
+export async function prepareScheduleUploads(
+  files: FileList | File[],
+  onProgress?: PrepareProgress
+): Promise<PreparedUpload[]> {
+  const list = Array.from(files)
+  if (list.length === 0) return []
+
+  const run = async () => {
+    const out: PreparedUpload[] = []
+    for (let i = 0; i < list.length; i++) {
+      const file = list[i]
+      const mime = (file.type || '').toLowerCase()
+      const name = file.name.toLowerCase()
+      const isPdf = mime === 'application/pdf' || name.endsWith('.pdf')
+      const isImage = mime.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(name)
+
+      onProgress?.(`轉檔中（${i + 1}/${list.length}）：${file.name}`)
+
+      if (isPdf) {
+        try {
+          out.push(
+            ...(await pdfToPrepared(file, (m) => onProgress?.(`${m}（${file.name}）`)))
+          )
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err)
+          throw new Error(`【轉檔失敗】PDF：${msg}`)
+        }
+        continue
+      }
+      if (isImage) {
+        try {
+          out.push(await imageToPrepared(file))
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err)
+          throw new Error(`【轉檔失敗】圖片：${msg}`)
+        }
+        continue
+      }
+      throw new Error(`【轉檔失敗】不支援的檔案：${file.name}（請用 PDF／PNG／JPG）`)
+    }
+
+    if (out.length > MAX_PAGES) {
+      throw new Error(`【轉檔失敗】一次最多 ${MAX_PAGES} 頁／圖`)
+    }
+    onProgress?.(`轉檔完成，共 ${out.length} 張，準備上傳…`)
+    return out
+  }
+
+  return withTimeout(run(), CONVERT_TIMEOUT_MS, '【轉檔失敗】')
 }

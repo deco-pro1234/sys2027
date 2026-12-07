@@ -132,6 +132,7 @@ function AttachmentPanel({
   attachments,
   canEdit,
   uploading,
+  uploadStatus,
   pending,
   onUpload,
   onDelete,
@@ -139,6 +140,7 @@ function AttachmentPanel({
   attachments: ScheduleAttachmentView[]
   canEdit: boolean
   uploading: boolean
+  uploadStatus: string
   pending: boolean
   onUpload: (files: FileList | null) => void
   onDelete: (attachmentId: string) => void
@@ -147,11 +149,11 @@ function AttachmentPanel({
     <div className="mt-3 border-t border-zinc-200/80 pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs font-semibold text-zinc-500">
-          施工圖附件（WebP）· {attachments.length}
+          施工圖附件 · {attachments.length}
         </div>
         {canEdit ? (
           <label className="cursor-pointer rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200">
-            {uploading ? '轉換上傳中…' : '上傳 PDF／圖'}
+            {uploading ? '處理中…' : '上傳 PDF／圖'}
             <input
               type="file"
               accept="application/pdf,image/png,image/jpeg,image/jpg,image/webp,.pdf,.png,.jpg,.jpeg,.webp"
@@ -167,6 +169,11 @@ function AttachmentPanel({
           </label>
         ) : null}
       </div>
+      {uploadStatus ? (
+        <p className="mt-2 rounded-lg bg-amber-50 px-2 py-1.5 text-xs font-medium text-amber-900">
+          {uploadStatus}
+        </p>
+      ) : null}
       {attachments.length > 0 ? (
         <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {attachments.map((att) => (
@@ -221,6 +228,7 @@ export default function ProjectScheduleSection({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [uploadingId, setUploadingId] = useState<string | null>(null)
+  const [uploadStatus, setUploadStatus] = useState('')
   const [error, setError] = useState('')
 
   async function run(action: () => Promise<void>, opts?: { keepEditing?: boolean }) {
@@ -240,15 +248,36 @@ export default function ProjectScheduleSection({
     if (!fileList || fileList.length === 0) return
     setUploadingId(itemId)
     setError('')
+    setUploadStatus('① 轉檔中…')
     try {
-      const files = await prepareScheduleUploads(fileList)
-      if (files.length === 0) throw new Error('沒有可上傳的內容')
-      const res = await fetch('/api/schedule/attachments', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId, itemId, files }),
+      const files = await prepareScheduleUploads(fileList, (msg) => {
+        setUploadStatus(`① ${msg}`)
       })
+      if (files.length === 0) throw new Error('【轉檔失敗】沒有可上傳的內容')
+
+      setUploadStatus(`② 上傳中（${files.length} 張）…`)
+      const controller = new AbortController()
+      const timer = window.setTimeout(() => controller.abort(), 60000)
+      let res: Response
+      try {
+        res = await fetch('/api/schedule/attachments', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ projectId, itemId, files }),
+          signal: controller.signal,
+        })
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          throw new Error('【上傳失敗】逾時（60s）— 多半係伺服器／網絡問題')
+        }
+        throw new Error(
+          `【上傳失敗】網絡錯誤：${err instanceof Error ? err.message : String(err)}`
+        )
+      } finally {
+        window.clearTimeout(timer)
+      }
+
       const rawText = await res.text()
       let json: { error?: string; ok?: boolean } | null = null
       try {
@@ -257,9 +286,13 @@ export default function ProjectScheduleSection({
         json = null
       }
       if (!res.ok || json?.ok === false) {
-        throw new Error(json?.error || `上傳失敗（${res.status}） ${rawText.slice(0, 160)}`)
+        throw new Error(
+          `【上傳失敗】${json?.error || `HTTP ${res.status}`} ${rawText.slice(0, 120)}`
+        )
       }
+      setUploadStatus('③ 完成，重新整理…')
       router.refresh()
+      setUploadStatus('')
     } catch (err) {
       const nested =
         err && typeof err === 'object' && 'cause' in err && (err as { cause?: unknown }).cause
@@ -268,8 +301,9 @@ export default function ProjectScheduleSection({
           ? nested.message
           : err instanceof Error
             ? err.message
-            : '上傳失敗'
-      setError(msg || '上傳失敗')
+            : '失敗'
+      setError(msg || '失敗')
+      setUploadStatus('')
     } finally {
       setUploadingId(null)
     }
@@ -280,8 +314,7 @@ export default function ProjectScheduleSection({
       <div>
         <h2 className="text-sm font-semibold text-zinc-900">工作排程</h2>
         <p className="mt-1 text-xs text-zinc-500">
-          Set／拆／演出等時段。可上傳施工圖（PDF／PNG／JPG 會轉成 WebP 慳空間），並可產生單項工作
-          PDF。
+          Set／拆／演出等時段。上傳施工圖時會顯示「①轉檔 → ②上傳」進度；失敗會標明卡喺邊一步。
         </p>
       </div>
 
@@ -295,6 +328,7 @@ export default function ProjectScheduleSection({
             const done = Boolean(item.completedAt)
             const isEditing = editingId === item.id
             const uploading = uploadingId === item.id
+            const statusForItem = uploading ? uploadStatus : ''
 
             return (
               <li
@@ -345,6 +379,7 @@ export default function ProjectScheduleSection({
                       attachments={item.attachments}
                       canEdit={canEdit}
                       uploading={uploading}
+                      uploadStatus={statusForItem}
                       pending={pending}
                       onUpload={(files) => void onUpload(item.id, files)}
                       onDelete={(attachmentId) =>
@@ -423,6 +458,7 @@ export default function ProjectScheduleSection({
                       attachments={item.attachments}
                       canEdit={canEdit}
                       uploading={uploading}
+                      uploadStatus={statusForItem}
                       pending={pending}
                       onUpload={(files) => void onUpload(item.id, files)}
                       onDelete={(attachmentId) =>
