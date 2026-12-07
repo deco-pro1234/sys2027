@@ -86,6 +86,7 @@ export default async function EditQuotePage({
           installments: quote.installments.map((item) => ({
             label: item.label,
             percent: item.percent,
+            amount: item.amount,
           })),
         }}
       />

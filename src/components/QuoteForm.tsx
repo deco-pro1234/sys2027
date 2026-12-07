@@ -1,9 +1,19 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
 import { formatHkd, roundMoney } from '@/lib/money'
-import { DEFAULT_INSTALLMENTS, installmentPercentTotal } from '@/lib/installments'
+import {
+  DEFAULT_INSTALLMENTS,
+  addInstallmentBeforeFinal,
+  applyRemainder,
+  installmentPercentTotal,
+  removeInstallment,
+  setInstallmentAmount,
+  setInstallmentLabel,
+  setInstallmentPercent,
+  type InstallmentRow,
+} from '@/lib/installments'
 
 export type QuoteFormLine = {
   description: string
@@ -14,6 +24,7 @@ export type QuoteFormLine = {
 export type QuoteFormInstallment = {
   label: string
   percent: number
+  amount?: number
 }
 
 type CustomerOption = {
@@ -94,10 +105,17 @@ export default function QuoteForm({
   const [lines, setLines] = useState<QuoteFormLine[]>(
     initial?.lines?.length ? initial.lines : [{ description: '', quantity: 1, unitPrice: 0 }]
   )
-  const [installments, setInstallments] = useState<QuoteFormInstallment[]>(
-    initial?.installments?.length
-      ? initial.installments
-      : DEFAULT_INSTALLMENTS.map((item) => ({ label: item.label, percent: item.percent }))
+  const [installments, setInstallments] = useState<InstallmentRow[]>(() =>
+    applyRemainder(
+      initial?.installments?.length
+        ? initial.installments.map((item) => ({
+            label: item.label,
+            percent: item.percent,
+            amount: item.amount ?? 0,
+          }))
+        : DEFAULT_INSTALLMENTS,
+      0
+    )
   )
   const [error, setError] = useState('')
   const [pending, startTransition] = useTransition()
@@ -113,15 +131,16 @@ export default function QuoteForm({
     [lines]
   )
 
+  useEffect(() => {
+    setInstallments((prev) => applyRemainder(prev, total))
+  }, [total])
+
   const percentSum = useMemo(() => installmentPercentTotal(installments), [installments])
-  const percentOk = Math.abs(percentSum - 100) <= 0.01
+  const percentOk = Math.abs(percentSum - 100) <= 0.05
+  const remainderOk = installments.length > 0 && (installments[installments.length - 1]?.amount ?? 0) >= -0.01
 
   function updateLine(index: number, patch: Partial<QuoteFormLine>) {
     setLines((prev) => prev.map((line, i) => (i === index ? { ...line, ...patch } : line)))
-  }
-
-  function updateInstallment(index: number, patch: Partial<QuoteFormInstallment>) {
-    setInstallments((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)))
   }
 
   function onCustomerPick(id: string) {
@@ -146,13 +165,17 @@ export default function QuoteForm({
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
-    if (!percentOk) {
-      setError(`付款期數百分比合計須為 100%（目前 ${percentSum}%）`)
+    if (!percentOk || !remainderOk) {
+      setError(
+        !remainderOk
+          ? '前幾期合計已超過報價總額，請調低百分比或金額'
+          : `付款期數百分比合計須為 100%（目前 ${percentSum}%）`
+      )
       return
     }
     const formData = new FormData(e.currentTarget)
     formData.set('linesJson', JSON.stringify(lines))
-    formData.set('installmentsJson', JSON.stringify(installments))
+    formData.set('installmentsJson', JSON.stringify(applyRemainder(installments, total)))
     startTransition(async () => {
       try {
         await action(formData)
@@ -344,62 +367,116 @@ export default function QuoteForm({
       <div>
         <div className="mb-2 flex items-center justify-between gap-2">
           <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            付款期數
+            付款期數 Payment Schedule
           </label>
           <button
             type="button"
-            onClick={() => setInstallments((prev) => [...prev, { label: '', percent: 0 }])}
+            onClick={() => setInstallments((prev) => addInstallmentBeforeFinal(prev, total))}
             className="rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-700"
           >
             加一期
           </button>
         </div>
+        <p className="mb-3 text-xs text-zinc-500">
+          可填百分比或金額，另一欄會自動計算；最後一期（尾期）自動顯示餘額，通常只需改名稱。
+        </p>
         <div className="space-y-3">
           {installments.map((item, index) => {
-            const amount = roundMoney((total * (Number(item.percent) || 0)) / 100)
+            const isFinal = index === installments.length - 1
             return (
-              <div key={index} className="space-y-2 rounded-xl border border-zinc-100 bg-zinc-50 p-3">
-                <input
-                  value={item.label}
-                  onChange={(e) => updateInstallment(index, { label: e.target.value })}
-                  className={inputClass}
-                  placeholder="期數名稱（如：訂金／開工前／拆卸完成）"
-                />
-                <div className="grid grid-cols-[1fr_auto] items-center gap-2">
+              <div
+                key={index}
+                className={`space-y-2 rounded-xl border p-3 ${
+                  isFinal ? 'border-emerald-200 bg-emerald-50/60' : 'border-zinc-100 bg-zinc-50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <input
+                    value={item.label}
+                    onChange={(e) =>
+                      setInstallments((prev) => setInstallmentLabel(prev, index, e.target.value))
+                    }
+                    className={inputClass}
+                    placeholder={isFinal ? '尾期名稱（如：完工／尾數）' : '期數名稱（如：訂金）'}
+                  />
+                  {!isFinal ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInstallments((prev) => removeInstallment(prev, index, total))
+                      }
+                      className="shrink-0 px-2 text-sm font-semibold text-red-600"
+                      disabled={installments.length <= 1}
+                    >
+                      刪
+                    </button>
+                  ) : (
+                    <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-800">
+                      尾期／餘額
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
                   <div className="relative">
                     <input
                       type="number"
                       min="0"
                       max="100"
                       step="0.01"
-                      value={item.percent}
-                      onChange={(e) => updateInstallment(index, { percent: Number(e.target.value) })}
+                      value={Number.isFinite(item.percent) ? item.percent : 0}
+                      onChange={(e) =>
+                        setInstallments((prev) =>
+                          setInstallmentPercent(prev, index, Number(e.target.value), total)
+                        )
+                      }
                       className={inputClass}
                       placeholder="%"
                       inputMode="decimal"
+                      readOnly={isFinal}
+                      disabled={isFinal}
                     />
                     <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-zinc-400">
                       %
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setInstallments((prev) => prev.filter((_, i) => i !== index))}
-                    className="px-2 text-sm font-semibold text-red-600"
-                    disabled={installments.length <= 1}
-                  >
-                    刪
-                  </button>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={Number.isFinite(item.amount) ? item.amount : 0}
+                      onChange={(e) =>
+                        setInstallments((prev) =>
+                          setInstallmentAmount(prev, index, Number(e.target.value), total)
+                        )
+                      }
+                      className={inputClass}
+                      placeholder="金額"
+                      inputMode="decimal"
+                      readOnly={isFinal}
+                      disabled={isFinal}
+                    />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-400">
+                      HKD
+                    </span>
+                  </div>
                 </div>
-                <div className="text-right text-xs text-zinc-500">金額約 {formatHkd(amount)}</div>
+                {isFinal ? (
+                  <p className="text-xs text-emerald-800">
+                    自動餘額 {formatHkd(item.amount)}（{item.percent}%）
+                  </p>
+                ) : null}
               </div>
             )
           })}
         </div>
         <div
-          className={`mt-3 text-sm font-semibold ${percentOk ? 'text-emerald-700' : 'text-amber-700'}`}
+          className={`mt-3 text-sm font-semibold ${
+            percentOk && remainderOk ? 'text-emerald-700' : 'text-amber-700'
+          }`}
         >
-          份額合計 {percentSum}% {percentOk ? '✓ 完整' : '（須為 100%）'}
+          份額合計 {percentSum}%{' '}
+          {percentOk && remainderOk ? '✓ 完整' : '（尾期須為非負，合計 100%）'}
         </div>
       </div>
 
@@ -459,7 +536,7 @@ export default function QuoteForm({
 
       <button
         type="submit"
-        disabled={pending || !percentOk}
+        disabled={pending || !percentOk || !remainderOk}
         className="w-full rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
       >
         {pending ? '儲存中…' : submitLabel}
