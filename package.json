@@ -9,12 +9,13 @@
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
-    "start:prod": "prisma migrate deploy && next start",
+    "start:prod": "prisma migrate deploy && node scripts/ensure-admin.mjs && next start",
     "lint": "eslint",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "db:ensure-admin": "node scripts/ensure-admin.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
