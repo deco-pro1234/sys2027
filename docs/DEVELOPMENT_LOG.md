@@ -1,0 +1,117 @@
+# deco sys 開發日誌
+
+方便下次開工快速接上。每則：**日期｜做了什麼｜關鍵路徑｜注意**。  
+總計劃見 [`DEVELOPMENT_REPORT.md`](./DEVELOPMENT_REPORT.md)。
+
+時區：Asia/Hong_Kong。
+
+---
+
+## 怎樣繼續開發（給下一位／下一次 Agent）
+
+1. 讀 [`DEVELOPMENT_REPORT.md`](./DEVELOPMENT_REPORT.md) §4–§6 確認目前 Phase  
+2. `git checkout main && git pull`；功能分支：`cursor/<name>-3027`  
+3. 改完：`npx tsc --noEmit` → commit → push → PR → **可直接 merge 並告知用戶**（用戶已授權）  
+4. Schema 變更必須加 `prisma/migrations/…`；Railway `start:prod` 會 `migrate deploy`  
+5. WhatsApp／AI 相關：無 token 時規則後備仍要可用；寫入要確認流  
+
+---
+
+## 2026-12-08
+
+### 品牌
+
+- 站名 **deco sys**；Logo `public/brand/deco-sys-logo.jpg`、`src/app/icon.jpg`
+- 頂欄 `BrandMark`、登入／首頁、metadata icons  
+- PR #7
+
+### 後加單 PDF 手機直屏
+
+- 文件固定 A4 闊；預覽可橫滑  
+- `downloadQuotePdfFromElement` 截圖前強制 794px  
+- PR #8
+
+### 後加單文件內容
+
+- 結構：名頭／資料／雙方／標題說明／狀態／明細／淨變動／**變更條款**／**備註**／簽署  
+- `DEFAULT_CHANGE_ORDER_TERMS`；公司 `defaultChangeOrderTerms`；本單可改  
+- PR #6
+
+### 後加單 PDF（變更確認書）
+
+- 待確認亦可下載；版式異於報價  
+- 路徑：`/projects/[id]/change-orders/[coId]/print`  
+- PR #5
+
+### 後加／減單功能
+
+- ADD／OMIT／CHANGE；確認後調應收（加→新建 OTHER；減→扣未付）  
+- `src/app/actions/change-orders.ts`、`ProjectChangeOrderSection`  
+- PR #4
+
+### 項目工作排程
+
+- `ScheduleItem`＋kind／location；HKT datetime  
+- `ProjectScheduleSection`  
+- PR #3｜migration `20261208050000_project_schedule_location_kind`
+
+### 報價 PDF 不印網址
+
+- DOM→PDF，避免瀏覽器 Headers/footers 印出 Railway URL  
+- PR #2
+
+### WhatsApp AI 指令骨架
+
+- 白名單→User／`can()`；analyze（LLM 可選＋heuristic）；pending 確認  
+- 技能：`create_contact`；`record_payment`／`add_project_update` stub  
+- `src/lib/whatsapp/*`、inbound 處理  
+- PR #1｜migration `20261208040000_whatsapp_ai_commands`  
+- **未做：** Gateway E2E、入帳／日誌真技能、固定指令選單
+
+### 付款期數金額輸入
+
+- 打 `1000` 被 % 反算成 `9.6`：`applyRemainder` 不再用 % 覆寫 head 金額  
+- `resyncAmountsFromPercents` 只在 total 變時用  
+- 直推 `main`：`c7d8f6d`、`22d63f2`
+
+### Phase 2 打磨（同日／稍早合入 main）
+
+- 期數 %↔金額、尾期餘額、備註灰盒、PIC 不顯示 Role、PDF lab()/oklch 修復  
+- 用戶刪除＋WA 白名單、階段負責人、登出、角色矩陣  
+
+---
+
+## 2026-12-07 及更早（摘要）
+
+| 里程碑 | 說明 |
+|--------|------|
+| Phase 2 大包 | 手機 UI、聯絡人、公司、模版、期數、角色、PDF 基礎（`babbb61`） |
+| Phase 1 | 報價→訂單→項目（`cdaaffc`） |
+| Railway | Nixpacks Node 20、ensure-admin、部署文件 |
+| Phase 0 | Schema、登入、WA stub |
+
+詳見 `git log origin/main`。
+
+---
+
+## 已知缺口／決策備忘
+
+| 項目 | 備忘 |
+|------|------|
+| 財務頁 | 僅總收支加總；收款 UI = Phase 4 |
+| 後加單確認後改條款 | 故意禁止；只 PENDING 可「改內容」 |
+| WA 與 Web 權限 | 同一 `can()`；勿另開 WA 權限表 |
+| AI | 可關；heuristic 要能 parse「公司名／聯絡人／電話」分行格式 |
+| PDF | 客戶端截圖；中文靠畫面，非 jsPDF 內嵌字型主路徑 |
+| deco_sys repo | **不是**本系統延續；本系統是 greenfield `sys2027` |
+
+---
+
+## 下次開工建議 checklist
+
+- [ ] Phase 4：`recordPayment`／Ledger form＋項目財務卡  
+- [ ] 把 WA `record_payment` stub 接到同一 action  
+- [ ] 真機測 WA inbound（需 `WA_PROJECT_TOKEN`、`WA_INBOUND_WEBHOOK_SECRET`）  
+- [ ] 可選：WA「說明／固定格式」指令選單（唔靠 AI）  
+
+（完成一項就在本檔頂部加一則新日誌。）

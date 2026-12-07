@@ -1,8 +1,16 @@
-# sys2027 — 工程作業系統
+# deco sys（sys2027）— 工程作業系統
 
-Greenfield 專案：**報價 → 正式訂單 → 項目（動態／審計日誌／後加單）→ 財務 → WhatsApp Gateway 催收**。
+Greenfield 專案：**報價 → 正式訂單 → 項目（動態／排程／後加單）→ 財務 → WhatsApp Gateway 催收**。
 
-不是舊 deco_sys 項目管理的延續。產品規劃見 [`docs/ops-system-greenfield-dev-report.md`](docs/ops-system-greenfield-dev-report.md)。
+不是舊 deco_sys 項目管理的延續。
+
+| 文件 | 用途 |
+|------|------|
+| [`docs/DEVELOPMENT_REPORT.md`](docs/DEVELOPMENT_REPORT.md) | **開發報告**：計劃、分期現況、架構、下一步 |
+| [`docs/DEVELOPMENT_LOG.md`](docs/DEVELOPMENT_LOG.md) | **開發日誌**：逐日／逐 PR，方便接續 |
+| [`docs/SHIPPING_ROADMAP.md`](docs/SHIPPING_ROADMAP.md) | 精簡路線圖 |
+| [`docs/ops-system-greenfield-dev-report.md`](docs/ops-system-greenfield-dev-report.md) | 早期產品規格 |
+| [`docs/RAILWAY_DEPLOY.md`](docs/RAILWAY_DEPLOY.md) | Railway 部署 |
 
 ## Stack
 
@@ -63,22 +71,13 @@ Do **not** open a second WhatsApp Web client in this app.
 
 ## Shipping phases (UI each time)
 
-See [`docs/SHIPPING_ROADMAP.md`](docs/SHIPPING_ROADMAP.md).
+詳情與驗收：[`docs/DEVELOPMENT_REPORT.md`](docs/DEVELOPMENT_REPORT.md)｜精簡表：[`docs/SHIPPING_ROADMAP.md`](docs/SHIPPING_ROADMAP.md)
 
 | Phase | Status |
 |-------|--------|
 | 0 Skeleton | Done |
 | 1 Quote → Order → Project | Done |
-| 2 Mobile + PDF + installments + contacts + company + templates + 4 roles | Done on `main` |
-| 3 Schedule + change-order UI | Done on `main` |
-| 4 Receivables + ledger deep UI | Later |
-| 5 WhatsApp collection + AI commands | In progress（指令骨架＋新建聯絡人） |
-
-### Phase 2 acceptance
-
-1. 手機瀏覽器底部導航可用  
-2. **公司設定**上傳 LOGO／水印；**聯絡人**填公司資料  
-3. **報價模版**設條款／付款方法；新建報價可套用  
-4. 付款期數可增減、自訂名稱，合計須 100%  
-5. 報價詳情 **下載 PDF**／預覽列印  
-6. 接受報價後應收依期數建立；UPDATER 僅能寫項目日誌  
+| 2 Mobile + PDF + installments + contacts + company + templates + 4 roles + branding | Done |
+| 3 Schedule + change-order（含 PDF／條款） | Done |
+| 4 Receivables + ledger deep UI | **Next** |
+| 5 WhatsApp collection + AI commands | Partial（骨架＋新建聯絡人） |
