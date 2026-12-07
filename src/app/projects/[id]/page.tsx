@@ -51,6 +51,7 @@ export default async function ProjectDetailPage({
   if (!project) notFound()
 
   const staff = await listStaffOptions()
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
   const audit = await prisma.auditEvent.findMany({
     where: { projectId: project.id },
     orderBy: { createdAt: 'desc' },
@@ -204,6 +205,7 @@ export default async function ProjectDetailPage({
       <ProjectChangeOrderSection
         projectId={project.id}
         canManage={canManageChangeOrders}
+        defaultTerms={company?.defaultChangeOrderTerms}
         items={project.changeOrders.map((co) => ({
           id: co.id,
           number: co.number,
@@ -211,6 +213,8 @@ export default async function ProjectDetailPage({
           status: co.status,
           title: co.title,
           description: co.description,
+          terms: co.terms,
+          remarks: co.remarks,
           amountDelta: co.amountDelta,
           confirmedAt: co.confirmedAt ? co.confirmedAt.toISOString() : null,
           createdAt: co.createdAt.toISOString(),

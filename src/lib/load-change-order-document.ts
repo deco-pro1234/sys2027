@@ -35,6 +35,8 @@ export async function loadChangeOrderDocument(
       status: changeOrder.status,
       title: changeOrder.title,
       description: changeOrder.description,
+      terms: changeOrder.terms,
+      remarks: changeOrder.remarks,
       amountDelta: changeOrder.amountDelta,
       createdAt: changeOrder.createdAt,
       confirmedAt: changeOrder.confirmedAt,

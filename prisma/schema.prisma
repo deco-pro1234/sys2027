@@ -144,6 +144,8 @@ model CompanyProfile {
   website         String?
   bankInfo        String? // 付款方法／銀行資料預設
   defaultTerms    String? // 預設條款細則
+  /** 後加／減單文件預設條款（建立時帶入，每張單可改） */
+  defaultChangeOrderTerms String?
   logoDataUrl     String? // data:image/...;base64
   watermarkDataUrl String?
   footerText      String?
@@ -309,6 +311,10 @@ model ChangeOrder {
   status      ChangeOrderStatus @default(PENDING)
   title       String
   description String?
+  /** 本單變更條款（可來自公司預設，可改） */
+  terms       String?
+  /** 本單備註（顯示於 PDF，可改） */
+  remarks     String?
   amountDelta Float             @default(0)
   createdById String
   confirmedAt DateTime?

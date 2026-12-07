@@ -33,6 +33,7 @@ export async function saveCompanyProfile(formData: FormData) {
     website: String(formData.get('website') || '').trim() || null,
     bankInfo: String(formData.get('bankInfo') || '').trim() || null,
     defaultTerms: String(formData.get('defaultTerms') || '').trim() || null,
+    defaultChangeOrderTerms: String(formData.get('defaultChangeOrderTerms') || '').trim() || null,
     footerText: String(formData.get('footerText') || '').trim() || null,
   }
 
