@@ -6,7 +6,7 @@ import { requireSession } from '@/lib/auth'
 import { requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
 import { roundMoney } from '@/lib/money'
-import { parseLedgerCategory } from '@/lib/ledger-categories'
+import { parseLedgerCategoryForType } from '@/lib/ledger-categories'
 import type { LedgerType, ReceivableStatus } from '@prisma/client'
 
 /** Parse YYYY-MM-DD as Hong Kong calendar day start. */
@@ -145,7 +145,8 @@ export async function createLedgerEntry(formData: FormData) {
   if (!(amount > 0)) throw new Error('金額須大於 0')
 
   const date = requireHkDateInput(String(formData.get('date') || ''))
-  const category = parseLedgerCategory(formData.get('category'))
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const category = parseLedgerCategoryForType(formData.get('category'), type, company)
   const note = String(formData.get('note') || '').trim() || null
   const linkProject = String(formData.get('linkProject') || '').trim() === '1'
   const projectIdRaw = String(formData.get('projectId') || '').trim()

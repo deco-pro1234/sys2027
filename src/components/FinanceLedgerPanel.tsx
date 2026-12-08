@@ -18,6 +18,8 @@ export type FinanceLedgerRow = {
 export default function FinanceLedgerPanel({
   canManage,
   projects,
+  incomeCategories,
+  expenseCategories,
   entries,
   projectIncome,
   projectExpense,
@@ -26,6 +28,8 @@ export default function FinanceLedgerPanel({
 }: {
   canManage: boolean
   projects: LedgerProjectOption[]
+  incomeCategories: string[]
+  expenseCategories: string[]
   entries: FinanceLedgerRow[]
   projectIncome: number
   projectExpense: number
@@ -72,7 +76,11 @@ export default function FinanceLedgerPanel({
         {canManage ? (
           <div className="mt-3">
             <CollapsibleCreatePanel buttonLabel="＋ 新增收支">
-              <LedgerEntryForm projects={projects} />
+              <LedgerEntryForm
+                projects={projects}
+                incomeCategories={incomeCategories}
+                expenseCategories={expenseCategories}
+              />
             </CollapsibleCreatePanel>
           </div>
         ) : null}

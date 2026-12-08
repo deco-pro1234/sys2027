@@ -20,6 +20,7 @@ import ProjectLogSection from '@/components/ProjectLogSection'
 import ProjectBillingProgress, { sumQuoteLines } from '@/components/ProjectBillingProgress'
 import ProjectStatusPanel from '@/components/ProjectStatusPanel'
 import { formatHkDate } from '@/lib/working-days'
+import { resolveLedgerCategories } from '@/lib/ledger-categories'
 
 export const dynamic = 'force-dynamic'
 
@@ -76,6 +77,8 @@ export default async function ProjectDetailPage({
 
   const staff = await listStaffOptions()
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const incomeCategories = resolveLedgerCategories('INCOME', company)
+  const expenseCategories = resolveLedgerCategories('EXPENSE', company)
   const audit = await prisma.auditEvent.findMany({
     where: { projectId: project.id },
     orderBy: { createdAt: 'desc' },
@@ -395,6 +398,8 @@ export default async function ProjectDetailPage({
             projectCode={project.code}
             projectTitle={project.title}
             canManage={canManageFinance}
+            incomeCategories={incomeCategories}
+            expenseCategories={expenseCategories}
             entries={project.ledgerEntries.map((e) => ({
               id: e.id,
               type: e.type,

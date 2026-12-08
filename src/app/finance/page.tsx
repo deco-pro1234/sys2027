@@ -5,6 +5,7 @@ import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd, roundMoney } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
+import { resolveLedgerCategories } from '@/lib/ledger-categories'
 import FinanceReceivablesMonth from '@/components/FinanceReceivablesMonth'
 import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
 import {
@@ -55,8 +56,14 @@ export default async function FinancePage({
     project: { id: string; code: string; title: string } | null
   }[] = []
   let projectOptions: { id: string; code: string; title: string }[] = []
+  let incomeCategories: string[] = []
+  let expenseCategories: string[] = []
 
   try {
+    const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+    incomeCategories = resolveLedgerCategories('INCOME', company)
+    expenseCategories = resolveLedgerCategories('EXPENSE', company)
+
     const entries = await prisma.ledgerEntry.findMany({
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       take: 80,
@@ -144,6 +151,8 @@ export default async function FinancePage({
           <FinanceLedgerPanel
             canManage={canManage}
             projects={projectOptions}
+            incomeCategories={incomeCategories}
+            expenseCategories={expenseCategories}
             entries={ledgerRows}
             projectIncome={projectIncome}
             projectExpense={projectExpense}
