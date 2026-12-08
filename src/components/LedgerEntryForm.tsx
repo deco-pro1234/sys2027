@@ -149,7 +149,7 @@ export default function LedgerEntryForm({
               checked={linkProject}
               onChange={(e) => setLinkProject(e.target.checked)}
             />
-            <span>關聯項目（不勾選＝公司恆常）</span>
+            <span>關聯項目（勾選後納入該項目結算；不勾＝公司恆常）</span>
           </label>
           {linkProject ? (
             <label className="block">
@@ -187,8 +187,8 @@ export default function LedgerEntryForm({
 
       <p className="text-xs text-zinc-500">
         {lockProject
-          ? '此處錄本項目成本／雜項。「其他收入」不是客戶期數收款——客戶付款請用下方「登記收款」。'
-          : '掛項目＝計入該項目盈虧；不掛＝公司恆常。客戶期數收款請到項目「應收 → 登記收款」，勿在此當收入重錄。'}{' '}
+          ? '已關聯本項目，入帳即納入本項目結算，無需再勾選。客戶期數收款請用「登記收款」，勿用「其他收入」重錄。'
+          : '勾選關聯項目＝納入該項目結算；不勾＝公司恆常。客戶期數收款請到項目「登記收款」。'}{' '}
         附件同工作施工圖（PDF／圖→WebP），可自訂名稱。
       </p>
 
