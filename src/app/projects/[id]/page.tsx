@@ -54,7 +54,11 @@ export default async function ProjectDetailPage({
         },
       },
       receivables: { orderBy: { createdAt: 'asc' } },
-      ledgerEntries: { orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 50 },
+      ledgerEntries: {
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        take: 50,
+        include: { attachments: { orderBy: { createdAt: 'asc' } } },
+      },
       changeOrders: {
         orderBy: { createdAt: 'desc' },
         include: {
@@ -407,6 +411,13 @@ export default async function ProjectDetailPage({
               amount: e.amount,
               category: e.category,
               note: e.note,
+              attachments: e.attachments.map((a) => ({
+                id: a.id,
+                fileUrl: a.fileUrl,
+                fileName: a.fileName,
+                sourceName: a.sourceName,
+                size: a.size,
+              })),
             }))}
           />
         </div>

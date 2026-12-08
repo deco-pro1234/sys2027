@@ -2,6 +2,10 @@
 
 import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
 import LedgerEntryForm, { type LedgerProjectOption } from '@/components/LedgerEntryForm'
+import {
+  LedgerAttachmentPanel,
+  type LedgerAttachmentView,
+} from '@/components/LedgerAttachmentFields'
 import { formatHkd } from '@/lib/money'
 
 export type ProjectLedgerRow = {
@@ -11,6 +15,7 @@ export type ProjectLedgerRow = {
   amount: number
   category: string | null
   note: string | null
+  attachments: LedgerAttachmentView[]
 }
 
 export default function ProjectLedgerSection({
@@ -40,7 +45,7 @@ export default function ProjectLedgerSection({
         <div>
           <h2 className="text-sm font-semibold text-zinc-900">項目收支（Ledger）</h2>
           <p className="mt-1 text-xs text-zinc-500">
-            掛本項目的收入／支出；每筆須選分類。客戶期數收款請用下方應收入帳。
+            掛本項目的收入／支出；每筆須選分類；可上傳收據並自訂附件名稱。
           </p>
         </div>
       </div>
@@ -64,17 +69,24 @@ export default function ProjectLedgerSection({
       ) : (
         <ul className="mt-3 divide-y divide-zinc-100 text-sm">
           {entries.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
-              <div>
-                <div className="font-medium text-zinc-900">
-                  {e.type === 'INCOME' ? '收入' : '支出'} · {e.category || '—'}
+            <li key={e.id} className="py-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="font-medium text-zinc-900">
+                    {e.type === 'INCOME' ? '收入' : '支出'} · {e.category || '—'}
+                  </div>
+                  <div className="mt-0.5 text-xs text-zinc-500">
+                    {e.dateLabel}
+                    {e.note ? ` · ${e.note}` : ''}
+                  </div>
                 </div>
-                <div className="mt-0.5 text-xs text-zinc-500">
-                  {e.dateLabel}
-                  {e.note ? ` · ${e.note}` : ''}
-                </div>
+                <div className="font-semibold text-zinc-900">{formatHkd(e.amount)}</div>
               </div>
-              <div className="font-semibold text-zinc-900">{formatHkd(e.amount)}</div>
+              <LedgerAttachmentPanel
+                ledgerEntryId={e.id}
+                attachments={e.attachments}
+                canManage={canManage}
+              />
             </li>
           ))}
         </ul>

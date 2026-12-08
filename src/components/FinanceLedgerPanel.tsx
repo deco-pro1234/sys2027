@@ -3,6 +3,10 @@
 import Link from 'next/link'
 import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
 import LedgerEntryForm, { type LedgerProjectOption } from '@/components/LedgerEntryForm'
+import {
+  LedgerAttachmentPanel,
+  type LedgerAttachmentView,
+} from '@/components/LedgerAttachmentFields'
 import { formatHkd } from '@/lib/money'
 
 export type FinanceLedgerRow = {
@@ -13,6 +17,7 @@ export type FinanceLedgerRow = {
   category: string | null
   note: string | null
   project: { id: string; code: string; title: string } | null
+  attachments: LedgerAttachmentView[]
 }
 
 export default function FinanceLedgerPanel({
@@ -68,7 +73,7 @@ export default function FinanceLedgerPanel({
           <div>
             <h2 className="text-sm font-semibold text-zinc-900">收支入帳</h2>
             <p className="mt-1 text-xs text-zinc-500">
-              每筆必選分類；可選關聯項目。客戶期數收款請到項目「應收」登記。
+              每筆必選分類；可選關聯項目；可上傳收據附件並自訂名稱。
             </p>
           </div>
         </div>
@@ -90,27 +95,34 @@ export default function FinanceLedgerPanel({
         ) : (
           <ul className="mt-3 divide-y divide-zinc-100 text-sm">
             {entries.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
-                <div>
-                  <div className="font-medium text-zinc-900">
-                    {e.type === 'INCOME' ? '收入' : '支出'} · {e.category || '—'}
+              <li key={e.id} className="py-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="font-medium text-zinc-900">
+                      {e.type === 'INCOME' ? '收入' : '支出'} · {e.category || '—'}
+                    </div>
+                    <div className="mt-0.5 text-xs text-zinc-500">
+                      {e.dateLabel}
+                      {e.project ? (
+                        <>
+                          {' · '}
+                          <Link href={`/projects/${e.project.id}`} className="underline">
+                            {e.project.code}
+                          </Link>
+                        </>
+                      ) : (
+                        ' · 公司恆常'
+                      )}
+                      {e.note ? ` · ${e.note}` : ''}
+                    </div>
                   </div>
-                  <div className="mt-0.5 text-xs text-zinc-500">
-                    {e.dateLabel}
-                    {e.project ? (
-                      <>
-                        {' · '}
-                        <Link href={`/projects/${e.project.id}`} className="underline">
-                          {e.project.code}
-                        </Link>
-                      </>
-                    ) : (
-                      ' · 公司恆常'
-                    )}
-                    {e.note ? ` · ${e.note}` : ''}
-                  </div>
+                  <div className="font-semibold text-zinc-900">{formatHkd(e.amount)}</div>
                 </div>
-                <div className="font-semibold text-zinc-900">{formatHkd(e.amount)}</div>
+                <LedgerAttachmentPanel
+                  ledgerEntryId={e.id}
+                  attachments={e.attachments}
+                  canManage={canManage}
+                />
               </li>
             ))}
           </ul>

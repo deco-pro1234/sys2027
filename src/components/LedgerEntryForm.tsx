@@ -1,7 +1,12 @@
 'use client'
 
 import { useMemo, useState, type FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
 import { createLedgerEntry } from '@/app/actions/finance'
+import {
+  LedgerPendingAttachments,
+  uploadLedgerAttachments,
+} from '@/components/LedgerAttachmentFields'
 
 export type LedgerProjectOption = { id: string; code: string; title: string }
 
@@ -26,11 +31,16 @@ export default function LedgerEntryForm({
   lockProject?: boolean
   onCreated?: () => void
 }) {
+  const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
   const [type, setType] = useState<'INCOME' | 'EXPENSE'>('EXPENSE')
   const [category, setCategory] = useState('')
   const [linkProject, setLinkProject] = useState(Boolean(defaultProjectId) || lockProject)
+  const [attachments, setAttachments] = useState<
+    Array<{ key: string; file: File; displayName: string }>
+  >([])
 
   const categories = useMemo(
     () => (type === 'INCOME' ? incomeCategories : expenseCategories),
@@ -46,19 +56,28 @@ export default function LedgerEntryForm({
     e.preventDefault()
     setPending(true)
     setError('')
+    setStatus('')
     try {
       const fd = new FormData(e.currentTarget)
       fd.set('type', type)
       fd.set('category', category)
       fd.set('linkProject', linkProject || lockProject ? '1' : '0')
-      await createLedgerEntry(fd)
+      setStatus('儲存入帳…')
+      const entryId = await createLedgerEntry(fd)
+      if (attachments.length > 0) {
+        await uploadLedgerAttachments(entryId, attachments, setStatus)
+      }
       e.currentTarget.reset()
       setType('EXPENSE')
       setCategory('')
       setLinkProject(Boolean(defaultProjectId) || lockProject)
+      setAttachments([])
+      setStatus('')
+      router.refresh()
       onCreated?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : '儲存失敗')
+      setStatus('')
     } finally {
       setPending(false)
     }
@@ -160,10 +179,17 @@ export default function LedgerEntryForm({
         <input name="note" className="w-full rounded-xl border border-zinc-200 px-3 py-2.5" />
       </label>
 
+      <LedgerPendingAttachments
+        pending={attachments}
+        onChange={setAttachments}
+        disabled={pending}
+      />
+
       <p className="text-xs text-zinc-500">
-        客戶期數收款請在「應收」登記，勿在此重複記入收入。分類可於「本公司資料」設定增刪。
+        客戶期數收款請在「應收」登記。附件流程同工作施工圖（PDF／圖轉 WebP），可自訂附件名稱。
       </p>
 
+      {status ? <p className="text-xs text-amber-800">{status}</p> : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
       <button
@@ -171,7 +197,7 @@ export default function LedgerEntryForm({
         disabled={pending}
         className="rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
       >
-        {pending ? '儲存中…' : '儲存入帳'}
+        {pending ? '處理中…' : '儲存入帳'}
       </button>
     </form>
   )

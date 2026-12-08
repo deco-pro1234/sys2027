@@ -19,6 +19,12 @@
 
 ## 2026-12-08
 
+### Ledger 收支附件（可自訂名稱）
+
+- `Attachment.ledgerEntryId`；上傳流程同工作施工圖（PDF／圖→WebP）
+- 入帳表單／列表可加附件；每張可輸入顯示名稱（存 `sourceName`）
+- API：`/api/finance/ledger-attachments`；migration `20261208110000_ledger_entry_attachments`
+
 ### Ledger 收入／支出分類分開＋可設定
 
 - 入帳依類型顯示不同分類清單（收入≠支出）
