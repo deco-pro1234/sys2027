@@ -57,18 +57,18 @@ export default async function UsersSettingsPage() {
             <strong>管理員</strong>：全部權限
           </li>
           <li>
-            <strong>財務</strong>：除公司／用戶設定及 WhatsApp，其餘全部開放
+            <strong>財務員</strong>：除公司／用戶設定及 WhatsApp，其餘全部開放
           </li>
           <li>
-            <strong>出報價</strong>：除公司／用戶設定、收款、財務、WhatsApp，其餘全部開放
+            <strong>業務員</strong>：除公司／用戶設定、收款、財務、WhatsApp，其餘全部開放
           </li>
           <li>
-            <strong>使用者</strong>
+            <strong>成員</strong>
             ：項目工作板塊檢視／更新；不可見報價、金額、後加單；新增工作行可由下方開關控制
           </li>
           <li>
             <strong>收支入帳</strong>
-            ：與角色無關，預設全開；可於每位用戶勾選「可輸入帳目」。應收「登記收款」仍只限管理員／財務
+            ：與角色無關，預設全開；可於每位用戶勾選「可輸入帳目」。應收「登記收款」仍只限管理員／財務員
           </li>
         </ul>
       </div>
@@ -76,7 +76,7 @@ export default async function UsersSettingsPage() {
       <form action={saveRoleFlags} className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4">
         <h2 className="text-sm font-semibold text-zinc-900">角色功能開關</h2>
         <p className="text-xs text-zinc-500">
-          針對「使用者」角色。管理員／財務／出報價新增工作不受此開關限制。
+          針對「成員」角色。管理員／財務員／業務員新增工作不受此開關限制。
         </p>
         <label className="flex items-start gap-2 text-sm text-zinc-700">
           <input
@@ -86,7 +86,7 @@ export default async function UsersSettingsPage() {
             className="mt-1"
           />
           <span>
-            允許<strong>使用者</strong>新增工作排程行（關閉後仍可檢視／編輯／完成既有工作）
+            允許<strong>成員</strong>新增工作排程行（關閉後仍可檢視／編輯／完成既有工作）
           </span>
         </label>
         <button

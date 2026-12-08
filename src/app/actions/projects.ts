@@ -142,7 +142,7 @@ export async function updateProjectOwner(projectId: string, formData: FormData) 
 export async function updateProjectStatus(projectId: string, formData: FormData) {
   const session = await requireSession()
   if (!can(session, 'viewFinance') && !can(session, 'manageUsers')) {
-    throw new Error('權限不足（需財務／管理員變更項目狀態）')
+    throw new Error('權限不足（需財務員／管理員變更項目狀態）')
   }
 
   const status = parseProjectStatus(formData.get('status'))

@@ -41,7 +41,7 @@ export const queryReceivablesSkill: WhatsAppSkill = {
       return {
         ok: false,
         kind: 'forbidden',
-        replyText: '你的帳號無權查詢應收款（需要財務／管理員）。',
+        replyText: '你的帳號無權查詢應收款（需要財務員／管理員）。',
       }
     }
 

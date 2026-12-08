@@ -234,7 +234,7 @@ export default function ProjectScheduleSection({
   projectId: string
   items: ScheduleItemView[]
   canEdit: boolean
-  /** 新增工作行；使用者角色可被公司設定關閉 */
+  /** 新增工作行；成員角色可被公司設定關閉 */
   canCreate?: boolean
 }) {
   const router = useRouter()

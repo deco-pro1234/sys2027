@@ -270,7 +270,7 @@ export default async function FinancePage({
         <p className="mt-1 text-sm text-zinc-500">
           {canViewFinance
             ? '收入／支出雙方總結；應收、應付分欄處理；報表可按期間產生 PDF。'
-            : '可入帳與查自己的帳目；公司總覽與應收僅財務／管理員可見。'}
+            : '可入帳與查自己的帳目；公司總覽與應收僅財務員／管理員可見。'}
         </p>
       </div>
 

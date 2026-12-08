@@ -26,9 +26,9 @@ const SKILL_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
 
 const ROLE_BLURB: Record<UserRole, string> = {
   ADMIN: '管理員：三板塊（提醒／拉取／上傳）內已開放指令皆可用。',
-  FINANCE: '財務：提醒＋拉取財務／清單；上傳可登記收款與新建聯絡人。',
-  QUOTER: '出報價：拉取報價／項目清單與付款通知；上傳可新建聯絡人、項目日誌。',
-  UPDATER: '項目日誌：可拉取項目清單、上傳項目日誌。財務指令請用網頁或財務角色。',
+  FINANCE: '財務員：提醒＋拉取財務／清單；上傳可登記收款與新建聯絡人。',
+  QUOTER: '業務員：拉取報價／項目清單與付款通知；上傳可新建聯絡人、項目日誌。',
+  UPDATER: '成員：可拉取項目清單、上傳項目日誌。財務指令請用網頁或財務員角色。',
 }
 
 function maskPhone(digits: string) {

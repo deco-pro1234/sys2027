@@ -56,7 +56,7 @@ export const recordPaymentSkill: WhatsAppSkill = {
       return {
         ok: false,
         kind: 'forbidden',
-        replyText: '你的帳號無權登記收款（需要財務／管理員）。',
+        replyText: '你的帳號無權登記收款（需要財務員／管理員）。',
       }
     }
 

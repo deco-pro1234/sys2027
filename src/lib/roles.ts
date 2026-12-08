@@ -3,43 +3,43 @@ import type { SessionUser } from './auth'
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: '管理員',
-  FINANCE: '財務',
-  QUOTER: '出報價',
-  UPDATER: '使用者',
+  FINANCE: '財務員',
+  QUOTER: '業務員',
+  UPDATER: '成員',
 }
 
 /**
  * 權限矩陣（產品定義）：
  * - 管理員：全部
- * - 財務：除公司／用戶設定及 WhatsApp，其餘全部開放
- * - 出報價：報價／聯絡人；可看「自己負責項目」的應收／未收（不可看盈虧／公司財務）
- * - 使用者：項目工作板塊檢視／更新；不可見報價／金額／後加單；
+ * - 財務員：除公司／用戶設定及 WhatsApp，其餘全部開放
+ * - 業務員：報價／聯絡人；可看「自己負責項目」的應收／未收（不可看盈虧／公司財務）
+ * - 成員：項目工作板塊檢視／更新；不可見報價／金額／後加單；
  *   可否「新增工作行」由公司設定 updaterCanCreateScheduleItems 開關（預設開）
  * - Ledger「收支入帳」：與角色無關，預設全開；管理員於用戶頁逐人勾選 canCreateLedgerEntries
- * - 應收「登記收款」仍只限 manageFinance（管理員／財務）
- * - 項目盈虧／財務報告只限 viewFinance（管理員／財務）
+ * - 應收「登記收款」仍只限 manageFinance（管理員／財務員）
+ * - 項目盈虧／財務報告只限 viewFinance（管理員／財務員）
  */
 const CAPABILITIES = {
   manageUsers: ['ADMIN'],
   manageCompany: ['ADMIN'],
   manageWhatsApp: ['ADMIN'],
 
-  /** 公司／項目盈虧、Ledger 全覽、客戶應收彙總（出報價不可見） */
+  /** 公司／項目盈虧、Ledger 全覽、客戶應收彙總（業務員不可見） */
   viewFinance: ['ADMIN', 'FINANCE'],
   manageFinance: ['ADMIN', 'FINANCE'],
   /**
    * 項目應收／未收（不含盈虧）。
-   * 出報價另受 canViewProjectReceivables（須為該項目負責人）限制。
+   * 業務員另受 canViewProjectReceivables（須為該項目負責人）限制。
    */
   viewReceivables: ['ADMIN', 'FINANCE', 'QUOTER'],
 
-  /** 報價／聯絡人／接受報價（財務＋出報價均可） */
+  /** 報價／聯絡人／接受報價（財務員＋業務員均可） */
   manageContacts: ['ADMIN', 'FINANCE', 'QUOTER'],
   manageQuotes: ['ADMIN', 'FINANCE', 'QUOTER'],
   acceptQuotes: ['ADMIN', 'FINANCE', 'QUOTER'],
   viewQuotes: ['ADMIN', 'FINANCE', 'QUOTER'],
 
-  /** 項目：使用者可看項目並更新工作／日誌；其餘角色也可 */
+  /** 項目：成員可看項目並更新工作／日誌；其餘角色也可 */
   viewProjects: ['ADMIN', 'FINANCE', 'QUOTER', 'UPDATER'],
   updateProjectLog: ['ADMIN', 'FINANCE', 'QUOTER', 'UPDATER'],
 } as const
@@ -59,7 +59,7 @@ export function requireCapability(user: SessionUser, capability: Capability) {
 
 /**
  * 可否檢視某項目的應收／未收。
- * 管理員／財務：全部項目；出報價：僅 Project.ownerId === 自己。
+ * 管理員／財務員：全部項目；業務員：僅 Project.ownerId === 自己。
  */
 export function canViewProjectReceivables(
   user: SessionUser | null | undefined,
@@ -73,7 +73,7 @@ export function canViewProjectReceivables(
 /**
  * 可否新增工作排程行。
  * ADMIN／FINANCE／QUOTER：有 updateProjectLog 即可。
- * 使用者(UPDATER)：另受公司設定 updaterCanCreateScheduleItems 控制。
+ * 成員(UPDATER)：另受公司設定 updaterCanCreateScheduleItems 控制。
  */
 export function canCreateScheduleItem(
   user: SessionUser | null | undefined,
