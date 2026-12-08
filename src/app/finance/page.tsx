@@ -44,6 +44,8 @@ export default async function FinancePage({
   let projectExpense = 0
   let companyIncome = 0
   let companyExpense = 0
+  let arBilled = 0
+  let arCollected = 0
   let dbError = ''
   let dueInMonthProjects: FinanceProjectReceivableBudget[] = []
   let overdueProjects: FinanceProjectReceivableBudget[] = []
@@ -74,6 +76,53 @@ export default async function FinancePage({
     incomeCategories = resolveLedgerCategories('INCOME', company)
     expenseCategories = resolveLedgerCategories('EXPENSE', company)
 
+    if (canViewFinance) {
+      const [incomeAgg, expenseAgg, projectIncomeAgg, projectExpenseAgg, companyIncomeAgg, companyExpenseAgg, arRows] =
+        await Promise.all([
+          prisma.ledgerEntry.aggregate({
+            where: { type: 'INCOME' },
+            _sum: { amount: true },
+          }),
+          prisma.ledgerEntry.aggregate({
+            where: { type: 'EXPENSE' },
+            _sum: { amount: true },
+          }),
+          prisma.ledgerEntry.aggregate({
+            where: { type: 'INCOME', projectId: { not: null } },
+            _sum: { amount: true },
+          }),
+          prisma.ledgerEntry.aggregate({
+            where: { type: 'EXPENSE', projectId: { not: null } },
+            _sum: { amount: true },
+          }),
+          prisma.ledgerEntry.aggregate({
+            where: { type: 'INCOME', projectId: null },
+            _sum: { amount: true },
+          }),
+          prisma.ledgerEntry.aggregate({
+            where: { type: 'EXPENSE', projectId: null },
+            _sum: { amount: true },
+          }),
+          prisma.receivable.findMany({
+            where: { status: { not: 'WAIVED' } },
+            select: { amount: true, paidAmount: true },
+          }),
+        ])
+
+      income = roundMoney(incomeAgg._sum.amount || 0)
+      expense = roundMoney(expenseAgg._sum.amount || 0)
+      projectIncome = roundMoney(projectIncomeAgg._sum.amount || 0)
+      projectExpense = roundMoney(projectExpenseAgg._sum.amount || 0)
+      companyIncome = roundMoney(companyIncomeAgg._sum.amount || 0)
+      companyExpense = roundMoney(companyExpenseAgg._sum.amount || 0)
+      for (const r of arRows) {
+        arBilled += r.amount
+        arCollected += r.paidAmount
+      }
+      arBilled = roundMoney(arBilled)
+      arCollected = roundMoney(arCollected)
+    }
+
     const entries = await prisma.ledgerEntry.findMany({
       where: canViewFinance ? undefined : { createdById: session.userId },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
@@ -83,23 +132,26 @@ export default async function FinancePage({
         attachments: { orderBy: { createdAt: 'asc' } },
       },
     })
-    for (const e of entries) {
-      if (e.type === 'INCOME') {
-        income += e.amount
-        if (e.projectId) projectIncome += e.amount
-        else companyIncome += e.amount
-      } else {
-        expense += e.amount
-        if (e.projectId) projectExpense += e.amount
-        else companyExpense += e.amount
+
+    if (!canViewFinance) {
+      for (const e of entries) {
+        if (e.type === 'INCOME') {
+          income += e.amount
+          if (e.projectId) projectIncome += e.amount
+          else companyIncome += e.amount
+        } else {
+          expense += e.amount
+          if (e.projectId) projectExpense += e.amount
+          else companyExpense += e.amount
+        }
       }
+      income = roundMoney(income)
+      expense = roundMoney(expense)
+      projectIncome = roundMoney(projectIncome)
+      projectExpense = roundMoney(projectExpense)
+      companyIncome = roundMoney(companyIncome)
+      companyExpense = roundMoney(companyExpense)
     }
-    income = roundMoney(income)
-    expense = roundMoney(expense)
-    projectIncome = roundMoney(projectIncome)
-    projectExpense = roundMoney(projectExpense)
-    companyIncome = roundMoney(companyIncome)
-    companyExpense = roundMoney(companyExpense)
 
     ledgerRows = entries.map((e) => ({
       id: e.id,
@@ -136,13 +188,15 @@ export default async function FinancePage({
     dbError = error instanceof Error ? error.message : 'database_unavailable'
   }
 
+  const arOutstanding = roundMoney(Math.max(0, arBilled - arCollected))
+
   return (
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">財務</h1>
         <p className="mt-1 text-sm text-zinc-500">
           {canViewFinance
-            ? 'Ledger 收支、按項目應收、客戶／公司名稱應收查詢與整筆分拆收款。'
+            ? '現金帳以 Ledger 為準（含登記收款同步入帳）；應收另列尚欠。可查客戶應收與公司期間報表。'
             : '只可入帳與查詢自己建立的帳目；公司／項目盈虧僅財務／管理員可見。'}
         </p>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-zinc-800">
@@ -152,9 +206,14 @@ export default async function FinancePage({
             </Link>
           ) : null}
           {canViewFinance ? (
-            <Link href="/finance/accounts" className="underline">
-              客戶應收查詢（聯絡人／公司名稱）
-            </Link>
+            <>
+              <Link href="/finance/report" className="underline">
+                公司財務報表
+              </Link>
+              <Link href="/finance/accounts" className="underline">
+                客戶應收查詢（聯絡人／公司名稱）
+              </Link>
+            </>
           ) : null}
         </div>
       </div>
@@ -166,28 +225,58 @@ export default async function FinancePage({
       ) : (
         <>
           {canViewFinance ? (
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Ledger 總收入
+            <>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    應收合計
+                  </div>
+                  <div className="mt-1 text-lg font-semibold text-zinc-900">
+                    {formatHkd(arBilled)}
+                  </div>
                 </div>
-                <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(income)}</div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    已收合計
+                  </div>
+                  <div className="mt-1 text-lg font-semibold text-zinc-900">
+                    {formatHkd(arCollected)}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    未收合計
+                  </div>
+                  <div className="mt-1 text-lg font-semibold text-zinc-900">
+                    {formatHkd(arOutstanding)}
+                  </div>
+                </div>
               </div>
-              <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Ledger 總支出
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Ledger 總收入
+                  </div>
+                  <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(income)}</div>
+                  <p className="mt-1 text-[11px] text-zinc-500">含應收收款及其他收入入帳</p>
                 </div>
-                <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(expense)}</div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Ledger 總支出
+                  </div>
+                  <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(expense)}</div>
+                </div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Ledger 結餘
+                  </div>
+                  <div className="mt-2 text-xl font-semibold text-zinc-900">
+                    {formatHkd(income - expense)}
+                  </div>
+                </div>
               </div>
-              <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Ledger 結餘
-                </div>
-                <div className="mt-2 text-xl font-semibold text-zinc-900">
-                  {formatHkd(income - expense)}
-                </div>
-              </div>
-            </div>
+            </>
           ) : (
             <div className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
               下方列表只顯示你建立的最近帳目。完整篩選與列印請到{' '}
@@ -224,7 +313,7 @@ export default async function FinancePage({
                 nextMonth={monthInputValue(next.year, next.month)}
               />
               <p className="text-xs text-zinc-500">
-                按項目看餘款；指定某一期仍用項目「登記收款」。Ledger「應收收款」會由最早期數自動扣減。詳見{' '}
+                按項目看餘款。登記收款或 Ledger「應收收款」都會入現金帳並沖期數。詳見{' '}
                 <Link href="/projects" className="underline">
                   項目
                 </Link>

@@ -74,7 +74,7 @@ export default function ProjectReceivablesSection({
         <div>
           <h2 className="text-sm font-semibold text-zinc-900">應收帳（依報價期數）</h2>
           <p className="mt-1 text-xs text-zinc-500">
-            登記收款會更新已付金額；與 Ledger 收支分開，避免雙重計算。
+            登記收款會更新期數已付，並同步寫入 Ledger「應收收款」，財務看板會一併反映。
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

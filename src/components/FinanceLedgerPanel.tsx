@@ -78,7 +78,7 @@ export default function FinanceLedgerPanel({
           <div>
             <h2 className="text-sm font-semibold text-zinc-900">收支入帳</h2>
             <p className="mt-1 text-xs text-zinc-500">
-              勾選關聯項目＝納入該項目結算；亦可到項目內直接入帳（效果相同）。客戶期數請用「登記收款」。
+              所有實收／實支以 Ledger 為準。項目「登記收款」或此處「應收收款」都會入帳並沖應收；勿同一筆客款重複輸入。
             </p>
           </div>
         </div>

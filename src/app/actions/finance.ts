@@ -14,6 +14,7 @@ import {
   applyCollectionAcrossProjects,
   applyCollectionToReceivablesFifo,
 } from '@/lib/receivable-allocation'
+import { createPaymentWithLedger } from '@/lib/payment-ledger'
 import {
   displayCompanyName,
   normalizeCompanyName,
@@ -105,7 +106,7 @@ export async function updateReceivableDueDate(
   revalidateFinancePaths(projectId)
 }
 
-/** Record a Payment against a Receivable — does NOT create Ledger INCOME. */
+/** Record a Payment against a Receivable and mirror cash into Ledger INCOME. */
 export async function recordPayment(projectId: string, receivableId: string, formData: FormData) {
   const session = await requireSession()
   requireCapability(session, 'manageFinance')
@@ -132,15 +133,15 @@ export async function recordPayment(projectId: string, receivableId: string, for
   const nextStatus = receivableStatusAfterPaid(existing.amount, nextPaid)
 
   const payment = await prisma.$transaction(async (tx) => {
-    const created = await tx.payment.create({
-      data: {
-        receivableId,
-        amount,
-        paidAt,
-        method,
-        note,
-        recordedById: session.userId,
-      },
+    const { payment: created } = await createPaymentWithLedger(tx, {
+      receivableId,
+      projectId,
+      amount,
+      paidAt,
+      method,
+      note,
+      recordedById: session.userId,
+      receivableLabel: existing.label,
     })
     await tx.receivable.update({
       where: { id: receivableId },
@@ -154,9 +155,16 @@ export async function recordPayment(projectId: string, receivableId: string, for
     entityId: payment.id,
     projectId,
     action: 'CREATE',
-    summary: `登記收款：${existing.label} +$${amount.toFixed(2)}（累計已付 $${nextPaid.toFixed(2)}）`,
+    summary: `登記收款：${existing.label} +$${amount.toFixed(2)}（累計已付 $${nextPaid.toFixed(2)}／已入 Ledger）`,
     actorId: session.userId,
-    payload: { receivableId, amount, paidAt: paidAt.toISOString(), method, note },
+    payload: {
+      receivableId,
+      amount,
+      paidAt: paidAt.toISOString(),
+      method,
+      note,
+      ledgerEntryId: payment.ledgerEntryId,
+    },
   })
 
   revalidateFinancePaths(projectId)
@@ -353,6 +361,7 @@ export async function createLedgerEntry(formData: FormData) {
         method: 'ledger',
         note: note ? `Ledger／${category}：${note}` : `Ledger／${category}`,
         recordedById: session.userId,
+        existingLedgerEntryId: entry.id,
       })
       if (leftover > 0.009) {
         throw new Error(
