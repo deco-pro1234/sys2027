@@ -19,6 +19,12 @@
 
 ## 2026-12-09
 
+### Vision ToS 403 後備（2026-12-09）
+
+- Google via OpenRouter 對 WhatsApp 截圖回「Terms Of Service」HTTP 403
+- 預設 Vision 改 `openai/gpt-4o-mini`；403／policy 時自動 fallback 鏈
+- 報價 OCR／收支 OCR 共用 `visionModelFallbackChain`
+
 ### OpenRouter Vision 模型下架對應（2026-12-09）
 
 - `google/gemini-2.5-flash` 喺 OpenRouter 已無 provider → HTTP 404
