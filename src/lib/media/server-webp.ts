@@ -21,30 +21,41 @@ export function imageDataUrl(buffer: Buffer, mime: ConvertedWebp['mimeType']) {
   return dataUrlFrom(buffer, mime)
 }
 
+export type BufferToWebpOptions = {
+  maxEdge?: number
+  quality?: number
+}
+
 /**
  * Prefer sharp → WebP. If sharp is missing/broken on the host (common on some
  * Railway/Nix builds), fall back to storing the original JPEG/PNG/WebP bytes.
  */
-export async function bufferToWebp(input: Buffer): Promise<ConvertedWebp> {
+export async function bufferToWebp(
+  input: Buffer,
+  opts?: BufferToWebpOptions
+): Promise<ConvertedWebp> {
+  const edge = opts?.maxEdge && opts.maxEdge > 0 ? opts.maxEdge : MAX_EDGE
+  const quality =
+    opts?.quality && opts.quality > 0 && opts.quality <= 100 ? opts.quality : WEBP_QUALITY
   try {
     const sharpMod = await import('sharp')
     const sharp = sharpMod.default
     const meta = await sharp(input, { failOn: 'none' }).metadata()
-    const width = meta.width || MAX_EDGE
-    const height = meta.height || MAX_EDGE
-    const needsResize = width > MAX_EDGE || height > MAX_EDGE
+    const width = meta.width || edge
+    const height = meta.height || edge
+    const needsResize = width > edge || height > edge
 
     let pipeline = sharp(input, { failOn: 'none' }).rotate()
     if (needsResize) {
       pipeline = pipeline.resize({
-        width: MAX_EDGE,
-        height: MAX_EDGE,
+        width: edge,
+        height: edge,
         fit: 'inside',
         withoutEnlargement: true,
       })
     }
 
-    const buffer = await pipeline.webp({ quality: WEBP_QUALITY, effort: 4 }).toBuffer()
+    const buffer = await pipeline.webp({ quality, effort: 4 }).toBuffer()
     const outMeta = await sharp(buffer).metadata()
     return {
       buffer,
