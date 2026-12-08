@@ -27,9 +27,9 @@
 
 ### Vision ToS 403 後備（2026-12-09）
 
-- Google via OpenRouter 對 WhatsApp 截圖回「Terms Of Service」HTTP 403
-- 預設 Vision 改 `openai/gpt-4o-mini`；403／policy 時自動 fallback 鏈
-- 報價 OCR／收支 OCR 共用 `visionModelFallbackChain`
+- OpenRouter 403 ToS 多數係**帳戶對供應商限制**（換 GPT 都一樣），唔係截圖內容
+- 預設 Vision：`qwen/qwen3-vl-32b-instruct`；fallback 優先 Qwen 開源 VL
+- 錯誤文案＋OpenRouter `HTTP-Referer`／`X-Title`
 
 ### OpenRouter Vision 模型下架對應（2026-12-09）
 

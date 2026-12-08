@@ -85,13 +85,8 @@ export async function POST(request: Request) {
           hadText: Boolean(pastedText),
         },
       })
-      return bad(
-        result.detail
-          ? `${result.error}（${result.detail.slice(0, 160)}）`
-          : result.error,
-        502,
-        { detail: result.detail }
-      )
+      // Prefer the human explanation (error) over raw provider detail for the UI.
+      return bad(result.error, 502, { detail: result.detail })
     }
 
     recordOpsInteraction({

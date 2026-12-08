@@ -75,14 +75,14 @@ export const AI_TEXT_MODEL_OPTIONS: AiModelOption[] = [
 /** Vision: ledger OCR + quote scope OCR. */
 export const AI_VISION_MODEL_OPTIONS: AiModelOption[] = [
   {
-    id: 'qwen/qwen3-vl-30b-a3b-instruct',
-    label: 'Qwen3 VL 30B-A3B',
-    note: 'OpenRouter 推薦 Vision（報價／收支 OCR 預設）',
-  },
-  {
     id: 'qwen/qwen3-vl-32b-instruct',
     label: 'Qwen3 VL 32B Instruct',
-    note: '其他閘道用；OpenRouter 會自動對應 30B-A3B',
+    note: '預設；OpenRouter 對應 30B-A3B（帳戶擋 OpenAI／Google 時仍可用）',
+  },
+  {
+    id: 'qwen/qwen3-vl-30b-a3b-instruct',
+    label: 'Qwen3 VL 30B-A3B',
+    note: 'OpenRouter catalog 現成 id',
   },
   {
     id: 'qwen/qwen3-vl-8b-instruct',
@@ -97,22 +97,17 @@ export const AI_VISION_MODEL_OPTIONS: AiModelOption[] = [
   {
     id: 'openai/gpt-4o-mini',
     label: 'OpenAI GPT-4o mini',
-    note: '穩陣後備；ToS 較少擋商業截圖',
+    note: '後備（若帳戶被擋 OpenAI 會 403 ToS）',
   },
   {
     id: 'openai/gpt-4o',
     label: 'OpenAI GPT-4o',
-    note: '手寫／複雜圖升級',
+    note: '手寫／複雜圖；同受帳戶供應商限制',
   },
   {
     id: 'google/gemini-2.5-flash-lite',
     label: 'Google Gemini 2.5 Flash Lite',
-    note: '平價；若 ToS 403 會自動改用 GPT',
-  },
-  {
-    id: 'google/gemini-3.5-flash',
-    label: 'Google Gemini 3.5 Flash',
-    note: '較新 Vision Flash',
+    note: '平價；帳戶限制時易 403',
   },
   {
     id: 'gpt-4o-mini',
@@ -121,20 +116,53 @@ export const AI_VISION_MODEL_OPTIONS: AiModelOption[] = [
   },
 ]
 
-/** Default Vision when env／公司未覆寫（OpenRouter 現成 id）。 */
-export const DEFAULT_AI_VISION_MODEL = 'qwen/qwen3-vl-30b-a3b-instruct'
+/**
+ * Default Vision：你指定嘅 Qwen3 VL 32B（OpenRouter 會對應 30B-A3B）。
+ * OpenRouter 帳戶若被擋 OpenAI／Google，換 GPT 都一樣 403 — 應優先開源 VL。
+ */
+export const DEFAULT_AI_VISION_MODEL = 'qwen/qwen3-vl-32b-instruct'
 
-/** Used when primary Vision hits 403 / provider policy. */
+/** Last-resort when Qwen／設定模型失敗. */
 export const AI_VISION_FALLBACK_MODEL = 'openai/gpt-4o-mini'
 
 export function visionModelFallbackChain(primary: string, baseUrl?: string): string[] {
   const p = resolveAiModelId(primary, baseUrl)
-  const chain = [p, AI_VISION_FALLBACK_MODEL, 'openai/gpt-4o']
+  const openWeight = [
+    'qwen/qwen3-vl-30b-a3b-instruct',
+    'qwen/qwen3-vl-8b-instruct',
+    'qwen/qwen2.5-vl-72b-instruct',
+  ]
+  const chain = [p, ...openWeight, AI_VISION_FALLBACK_MODEL, 'openai/gpt-4o']
   return [...new Set(chain.filter(Boolean))]
 }
 
-export function isProviderPolicyError(status?: number, detail?: string) {
-  if (status === 403) return true
-  const d = String(detail || '').toLowerCase()
-  return /terms of service|prohibited|moderation|content.?policy|violat/i.test(d)
+/** Quote OCR uses same chain（Qwen 優先；GPT 只作後備）. */
+export function quoteOcrVisionChain(primary: string, baseUrl?: string): string[] {
+  return visionModelFallbackChain(primary, baseUrl)
 }
+
+export function isProviderPolicyError(status?: number, detail?: string) {
+  if (status === 403 || status === 404) return true
+  const d = String(detail || '').toLowerCase()
+  return (
+    /terms of service|prohibited|moderation|content.?policy|violat|no longer available|no provider serves|guardrail/i.test(
+      d
+    )
+  )
+}
+
+/** Account-level OpenRouter blocks often say ToS even for harmless prompts. */
+export function explainProviderPolicyError(detail?: string) {
+  const d = String(detail || '')
+  if (/terms of service|prohibited due to a violation/i.test(d)) {
+    return [
+      '呢個 403 多數唔係截圖內容問題，而係 OpenRouter 帳戶對該模型供應商（例如 OpenAI／Google）嘅存取限制。',
+      '請到 https://openrouter.ai/settings/privacy 檢查 privacy／provider 設定；或改用 Qwen VL（開源）做 Vision。',
+      '暫時可用：長按 WhatsApp「複製」→ 貼上文字 →「用文字拆解」。',
+    ].join(' ')
+  }
+  return 'AI 供應商拒絕請求。可改貼文字拆解，或檢查 OpenRouter 設定。'
+}
+
+export const TOS_PASTE_HINT =
+  '請改：長按 WhatsApp 訊息「複製」→ 貼上文字框 →「用文字拆解」。'
