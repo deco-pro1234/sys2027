@@ -218,7 +218,7 @@ export default function QuoteForm({
             onChange={(e) => setTitle(e.target.value)}
             className={inputClass}
             required
-            placeholder="例如：旺角舖位裝修工程"
+            placeholder="地點+內容簡述（如 中環海濱-舞台搭建）"
           />
         </div>
 

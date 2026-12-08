@@ -4,6 +4,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { formatHkd } from '@/lib/money'
 import type { FinanceProjectReceivableBudget } from '@/lib/finance-receivables'
+import {
+  projectCardHeadline,
+  projectCardPartyLine,
+  projectCardRefLine,
+} from '@/lib/project-card'
 
 export default function FinanceReceivablesMonth({
   monthValue,
@@ -88,14 +93,22 @@ export default function FinanceReceivablesMonth({
           <ul className="mt-2 divide-y divide-zinc-100 text-sm">
             {dueInMonthProjects.map((p) => (
               <li key={p.projectId} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
-                <div>
+                <div className="min-w-0">
                   <Link
                     href={`/projects/${p.projectId}?tab=receivables`}
                     className="font-medium text-zinc-900 underline"
                   >
-                    {p.code} · {p.title}
+                    {projectCardHeadline(p.title, p.displayDate)}
                   </Link>
+                  {projectCardPartyLine(p.companyName, p.customerName) ? (
+                    <div className="mt-0.5 text-xs text-zinc-500">
+                      {projectCardPartyLine(p.companyName, p.customerName)}
+                    </div>
+                  ) : null}
                   <div className="mt-0.5 text-xs text-zinc-500">
+                    {projectCardRefLine(p.code, p.ownerName)}
+                  </div>
+                  <div className="mt-0.5 text-xs text-zinc-400">
                     本月到期尚欠 {formatHkd(p.dueInMonthRemaining)}
                     {' · '}項目應收 {formatHkd(p.billed)}／已收 {formatHkd(p.collected)}
                     {p.earliestOpenDueLabel !== '—'
@@ -140,14 +153,22 @@ export default function FinanceReceivablesMonth({
           <ul className="mt-2 divide-y divide-amber-50 text-sm">
             {overdueProjects.slice(0, 40).map((p) => (
               <li key={p.projectId} className="flex flex-wrap items-start justify-between gap-2 py-2">
-                <div>
+                <div className="min-w-0">
                   <Link
                     href={`/projects/${p.projectId}?tab=receivables`}
                     className="font-medium text-zinc-900 underline"
                   >
-                    {p.code} · {p.title}
+                    {projectCardHeadline(p.title, p.displayDate)}
                   </Link>
-                  <div className="text-xs text-zinc-500">
+                  {projectCardPartyLine(p.companyName, p.customerName) ? (
+                    <div className="mt-0.5 text-xs text-zinc-500">
+                      {projectCardPartyLine(p.companyName, p.customerName)}
+                    </div>
+                  ) : null}
+                  <div className="mt-0.5 text-xs text-zinc-500">
+                    {projectCardRefLine(p.code, p.ownerName)}
+                  </div>
+                  <div className="text-xs text-zinc-400">
                     已收 {formatHkd(p.collected)}／應收 {formatHkd(p.billed)}
                     {p.earliestOpenDueLabel !== '—'
                       ? ` · 最早未清 ${p.earliestOpenDueLabel}`
