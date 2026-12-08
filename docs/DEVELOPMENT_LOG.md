@@ -29,10 +29,19 @@
 | **A** | 個人：未完成事項日報（未確認報價／後加、逾期未完成工作、達完成條件未標完成項目）→ 管理員／財務員全站；業務員只睇自己負責 | ✅ |
 | **B** | 個人：應收＋應付＋逾期**合併日報**（7 日內即將到期＋逾期）→ 管理員／財務員 | ✅ 本輪 |
 | **B** | 個人：每日財務變動報告（上一個 HK 日 Ledger 收支＋應收收款）→ 管理員／財務員 | ✅ 本輪 |
-| **C** | 群組事件驅動：排程變更、日誌更新（寫入後即推，唔只靠日報） | 其後 |
-| **C** | 個人：用戶限權／用戶變動 → 僅管理員 | 其後 |
+| **C** | 群組事件驅動：排程變更、日誌更新（寫入後即推，唔只靠日報） | ✅ 本輪 |
+| **C** | 個人：用戶限權／用戶變動 → 僅管理員 | ✅ 本輪 |
+| **C** | 個人：報價／後加／封存／刪除／收支等變動 → 財務員以上（ADMIN／FINANCE） | ✅ 本輪 |
 
-入口：`POST /api/cron/reminders`（`CRON_SECRET`）。共用投遞：`src/lib/reminders/dispatch-whatsapp.ts`。
+入口：`POST /api/cron/reminders`（`CRON_SECRET`）。共用投遞：`src/lib/reminders/dispatch-whatsapp.ts`。  
+事件驅動：`src/lib/reminders/event-notify.ts`（`notifyProjectOpsGroup`／`notifyFinanceStaff`／`notifyAdmins`；寫入後 fire-and-forget，失敗唔影響業務）。
+
+### WhatsApp 提醒階段 C（事件驅動＋財務員報價變動）（2026-12-08）
+
+- **群組**：排程新增／變更／完成／刪除、項目日誌 → 項目群（無則大眾群）
+- **財務員以上 DM**：新增報價、報價狀態／確認（接受）、新增／確認／作廢後加單、項目狀態（含封存）、工作刪除、Ledger 入帳／應付款已付、登記收款／整筆收款
+- **僅管理員 DM**：用戶新增／更新／角色／刪除、成員「新增工作行」限權開關
+- 冪等：`ReminderDispatchLog` key 形如 `event:finance:…`／`event:ops:…`／`event:admin:…`
 
 ### WhatsApp 三板塊開發骨架（無 AI 優先）
 

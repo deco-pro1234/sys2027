@@ -5,7 +5,8 @@ import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/auth'
 import { requireCanCreateLedger, requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
-import { roundMoney } from '@/lib/money'
+import { formatHkd, roundMoney } from '@/lib/money'
+import { enqueueNotify, notifyFinanceStaff } from '@/lib/reminders/event-notify'
 import {
   categoryImpliesReducesReceivable,
   parseLedgerCategoryForType,
@@ -96,14 +97,34 @@ export async function updateReceivableDueDate(
 /** Record a Payment against a Receivable and mirror cash into Ledger INCOME. */
 export async function recordPayment(projectId: string, receivableId: string, formData: FormData) {
   const session = await requireSession()
+  const amount = Number(formData.get('amount'))
   await recordPaymentForActor(session, {
     projectId,
     receivableId,
-    amount: Number(formData.get('amount')),
+    amount,
     paidAt: String(formData.get('paidAt') || ''),
     method: String(formData.get('method') || '').trim() || null,
     note: String(formData.get('note') || '').trim() || null,
   })
+
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { code: true, title: true },
+  })
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `payment:${projectId}:${receivableId}:${Date.now()}`,
+      headline: `【登記收款】${project?.code || projectId}`,
+      lines: [
+        project?.title || '',
+        `金額 ${formatHkd(roundMoney(amount))}`,
+      ].filter(Boolean),
+      linkPath: `/projects/${projectId}?tab=receivables`,
+      actorName: session.name,
+      projectId,
+    })
+  )
+
   revalidateFinancePaths(projectId)
 }
 
@@ -223,6 +244,20 @@ export async function createPaymentBatch(formData: FormData) {
     },
   })
 
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `payment-batch:${batchId}`,
+      headline: `【整筆收款】${formatHkd(amount)}`,
+      lines: [
+        payerCompanyName || payerCustomerId || '客戶款',
+        `${mode === 'manual' ? '人手' : 'FIFO'} 分拆 ${projectIds.length} 項目`,
+      ],
+      linkPath: '/finance/accounts',
+      actorName: session.name,
+      projectId: projectIds[0] || null,
+    })
+  )
+
   revalidateCustomerArPaths({
     customerId: payerCustomerId,
     companyName: payerCompanyName,
@@ -255,6 +290,7 @@ export async function createLedgerEntry(formData: FormData) {
   const projectIdRaw = String(formData.get('projectId') || '').trim()
 
   let projectId: string | null = null
+  let projectCode: string | null = null
   if (linkProject) {
     if (!projectIdRaw) throw new Error('請選擇關聯項目')
     const project = await prisma.project.findUnique({
@@ -263,6 +299,7 @@ export async function createLedgerEntry(formData: FormData) {
     })
     if (!project) throw new Error('項目不存在')
     projectId = project.id
+    projectCode = project.code
   }
 
   const wantReduce =
@@ -332,6 +369,21 @@ export async function createLedgerEntry(formData: FormData) {
     actorId: session.userId,
   })
 
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `ledger:create:${entryId}`,
+      headline: `【${type === 'INCOME' ? '收入' : '支出'}入帳】${formatHkd(amount)}`,
+      lines: [
+        `${category}${projectCode ? ` · ${projectCode}` : ' · 公司恆常'}`,
+        reducesReceivable ? '已 FIFO 沖減應收' : '',
+        isPayable ? '標記應付款' : '',
+      ].filter(Boolean),
+      linkPath: projectId ? `/projects/${projectId}` : '/finance',
+      actorName: session.name,
+      projectId,
+    })
+  )
+
   revalidateFinancePaths(projectId)
   return entryId
 }
@@ -371,6 +423,17 @@ export async function markLedgerPayablePaid(ledgerEntryId: string, formData: For
     actorId: session.userId,
     payload: { paidAt: paidAt.toISOString(), payablePaidNote },
   })
+
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `ledger:payable-paid:${ledgerEntryId}`,
+      headline: `【應付款已付】${formatHkd(existing.amount)}`,
+      lines: [existing.category || '支出', payablePaidNote || ''].filter(Boolean),
+      linkPath: existing.projectId ? `/projects/${existing.projectId}` : '/finance',
+      actorName: session.name,
+      projectId: existing.projectId,
+    })
+  )
 
   revalidateFinancePaths(existing.projectId)
 }

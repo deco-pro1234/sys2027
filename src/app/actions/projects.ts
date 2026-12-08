@@ -13,6 +13,11 @@ import { addProjectUpdateForActor } from '@/lib/project-updates'
 import { normalizeGroupJid } from '@/lib/whatsapp/group-jid'
 import { upsertGroupTarget } from '@/lib/whatsapp/ops-routing'
 import { trySyncRoutingToGateway } from '@/lib/whatsapp/targets'
+import {
+  enqueueNotify,
+  notifyFinanceStaff,
+  notifyProjectOpsGroup,
+} from '@/lib/reminders/event-notify'
 
 const PROJECT_STATUSES: ProjectStatus[] = ['ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED']
 
@@ -181,6 +186,20 @@ export async function updateProjectStatus(projectId: string, formData: FormData)
     payload: { from: project.status, to: status },
   })
 
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `project:status:${projectId}:${status}`,
+      headline: `【項目狀態】${project.code} ${project.title}`,
+      lines: [
+        `${PROJECT_STATUS_LABELS[project.status]} → ${PROJECT_STATUS_LABELS[status]}`,
+        status === 'COMPLETED' || status === 'CANCELLED' ? '（封存／離開進行中列表）' : '',
+      ].filter(Boolean),
+      linkPath: `/projects/${projectId}`,
+      actorName: session.name,
+      projectId,
+    })
+  )
+
   revalidatePath(`/projects/${projectId}`)
   revalidatePath('/projects')
 }
@@ -229,6 +248,17 @@ export async function addProjectScheduleItem(projectId: string, formData: FormDa
     actorId: session.userId,
   })
 
+  enqueueNotify(() =>
+    notifyProjectOpsGroup({
+      projectId,
+      eventKey: `schedule:create:${item.id}`,
+      headline: `【排程新增】${project.code} ${project.title}`,
+      lines: [`${scheduleKindLabel(data.kind)} · ${data.title}`],
+      linkPath: `/projects/${projectId}`,
+      actorName: session.name,
+    })
+  )
+
   revalidatePath(`/projects/${projectId}`)
   revalidatePath('/schedule')
 }
@@ -268,6 +298,17 @@ export async function updateProjectScheduleItem(
     actorId: session.userId,
   })
 
+  enqueueNotify(() =>
+    notifyProjectOpsGroup({
+      projectId,
+      eventKey: `schedule:update:${itemId}:${Date.now()}`,
+      headline: `【排程變更】`,
+      lines: [`更新：${scheduleKindLabel(data.kind)} · ${data.title}`],
+      linkPath: `/projects/${projectId}`,
+      actorName: session.name,
+    })
+  )
+
   revalidatePath(`/projects/${projectId}`)
   revalidatePath('/schedule')
 }
@@ -296,6 +337,17 @@ export async function toggleProjectScheduleComplete(projectId: string, itemId: s
     actorId: session.userId,
   })
 
+  enqueueNotify(() =>
+    notifyProjectOpsGroup({
+      projectId,
+      eventKey: `schedule:${completedAt ? 'complete' : 'reopen'}:${itemId}:${Date.now()}`,
+      headline: `【排程變更】`,
+      lines: [`${completedAt ? '完成' : '重開'}：${existing.title}`],
+      linkPath: `/projects/${projectId}`,
+      actorName: session.name,
+    })
+  )
+
   revalidatePath(`/projects/${projectId}`)
   revalidatePath('/schedule')
 }
@@ -308,6 +360,10 @@ export async function deleteProjectScheduleItem(projectId: string, itemId: strin
     where: { id: itemId, projectId },
   })
   if (!existing) throw new Error('工作項目不存在')
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { code: true, title: true },
+  })
 
   await prisma.scheduleItem.delete({ where: { id: itemId } })
 
@@ -318,6 +374,26 @@ export async function deleteProjectScheduleItem(projectId: string, itemId: strin
     action: 'DELETE',
     summary: `刪除工作：${existing.title}`,
     actorId: session.userId,
+  })
+
+  enqueueNotify(async () => {
+    const label = project ? `${project.code} ${project.title}` : projectId
+    await notifyProjectOpsGroup({
+      projectId,
+      eventKey: `schedule:delete:${itemId}`,
+      headline: `【排程刪除】${label}`,
+      lines: [`已刪除工作：${existing.title}`],
+      linkPath: `/projects/${projectId}`,
+      actorName: session.name,
+    })
+    await notifyFinanceStaff({
+      eventKey: `schedule:delete:${itemId}:fin`,
+      headline: `【工作刪除】${label}`,
+      lines: [`項目工作已刪除：${existing.title}`],
+      linkPath: `/projects/${projectId}`,
+      actorName: session.name,
+      projectId,
+    })
   })
 
   revalidatePath(`/projects/${projectId}`)

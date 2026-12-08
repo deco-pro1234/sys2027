@@ -9,6 +9,8 @@ import { writeAudit } from '@/lib/audit'
 import { roundMoney } from '@/lib/money'
 import { nextChangeOrderNumber, type ChangeOrderTypeValue } from '@/lib/change-orders'
 import { resolveChangeOrderTerms } from '@/lib/change-order-defaults'
+import { enqueueNotify, notifyFinanceStaff } from '@/lib/reminders/event-notify'
+import { formatHkd } from '@/lib/money'
 
 function parseLines(formData: FormData) {
   const raw = String(formData.get('linesJson') || '[]')
@@ -166,6 +168,17 @@ export async function createChangeOrder(projectId: string, formData: FormData) {
     actorId: session.userId,
   })
 
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `co:create:${created.id}`,
+      headline: `【新增後加單】${project.code} ${number}`,
+      lines: [`${title} · ${formatHkd(amountDelta)}`],
+      linkPath: `/projects/${projectId}`,
+      actorName: session.name,
+      projectId,
+    })
+  )
+
   revalidatePath(`/projects/${projectId}`)
   return created.id
 }
@@ -201,6 +214,17 @@ export async function confirmChangeOrder(projectId: string, changeOrderId: strin
     summary: `確認後加單 ${order.number}（${order.amountDelta >= 0 ? '+' : ''}${order.amountDelta}）`,
     actorId: session.userId,
   })
+
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `co:confirm:${changeOrderId}`,
+      headline: `【後加單確認】${order.number} ${order.title}`,
+      lines: [`金額變動 ${formatHkd(order.amountDelta)} · 已確認`],
+      linkPath: `/projects/${projectId}`,
+      actorName: session.name,
+      projectId,
+    })
+  )
 
   revalidatePath(`/projects/${projectId}`)
 }
@@ -268,6 +292,17 @@ export async function voidChangeOrder(projectId: string, changeOrderId: string) 
     summary: `作廢後加單 ${order.number}`,
     actorId: session.userId,
   })
+
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `co:void:${changeOrderId}`,
+      headline: `【後加單作廢】${order.number} ${order.title}`,
+      lines: ['後加單已作廢（封存／取消）'],
+      linkPath: `/projects/${projectId}`,
+      actorName: session.name,
+      projectId,
+    })
+  )
 
   revalidatePath(`/projects/${projectId}`)
 }

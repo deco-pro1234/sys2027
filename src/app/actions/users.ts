@@ -12,6 +12,11 @@ import {
   syncUserWhatsAppTarget,
   trySyncRoutingToGateway,
 } from '@/lib/whatsapp/targets'
+import {
+  enqueueNotify,
+  notifyAdmins,
+  roleLabel,
+} from '@/lib/reminders/event-notify'
 
 const ROLES: UserRole[] = ['ADMIN', 'FINANCE', 'QUOTER', 'UPDATER']
 
@@ -60,6 +65,16 @@ export async function saveRoleFeatureFlags(formData: FormData) {
     actorId: session.userId,
     payload: { updaterCanCreateScheduleItems },
   })
+
+  enqueueNotify(() =>
+    notifyAdmins({
+      eventKey: `role-flags:schedule:${updaterCanCreateScheduleItems ? 'on' : 'off'}:${Date.now()}`,
+      headline: '【限權變動】成員新增工作行',
+      lines: [`已${updaterCanCreateScheduleItems ? '開啟' : '關閉'}`],
+      linkPath: '/settings/users',
+      actorName: session.name,
+    })
+  )
 
   revalidatePath('/settings/users')
   revalidatePath('/projects')
@@ -110,6 +125,20 @@ export async function createUser(formData: FormData) {
     actorId: session.userId,
   })
 
+  enqueueNotify(() =>
+    notifyAdmins({
+      eventKey: `user:create:${user.id}`,
+      headline: `【用戶新增】${user.name}`,
+      lines: [
+        `${user.email} · ${roleLabel(role)}`,
+        canCreateLedgerEntries ? '可入帳' : '不可入帳',
+        waWhitelist && phoneDigits ? '已加入 WhatsApp 白名單' : '',
+      ].filter(Boolean),
+      linkPath: '/settings/users',
+      actorName: session.name,
+    })
+  )
+
   await afterWaChange()
 }
 
@@ -135,6 +164,12 @@ export async function updateUserProfile(userId: string, formData: FormData) {
     formData.get('canCreateLedgerEntries') === '1' ||
     formData.get('canCreateLedgerEntries') === 'true'
 
+  const before = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { email: true, name: true, role: true, canCreateLedgerEntries: true },
+  })
+  if (!before) throw new Error('用戶不存在')
+
   const user = await prisma.user.update({
     where: { id: userId },
     data: { name, phoneDigits, role, canCreateLedgerEntries },
@@ -156,6 +191,27 @@ export async function updateUserProfile(userId: string, formData: FormData) {
     actorId: session.userId,
   })
 
+  const changeLines = [
+    before.role !== role
+      ? `角色 ${roleLabel(before.role)} → ${roleLabel(role)}`
+      : `角色 ${roleLabel(role)}`,
+    before.canCreateLedgerEntries !== canCreateLedgerEntries
+      ? `入帳權限 → ${canCreateLedgerEntries ? '開' : '關'}`
+      : '',
+    before.name !== name ? `姓名 → ${name}` : '',
+    waWhitelist && phoneDigits ? 'WhatsApp 白名單：開' : phoneDigits ? 'WhatsApp 白名單：關' : '',
+  ].filter(Boolean)
+
+  enqueueNotify(() =>
+    notifyAdmins({
+      eventKey: `user:update:${user.id}:${Date.now()}`,
+      headline: `【用戶變動】${user.name}`,
+      lines: [user.email, ...changeLines],
+      linkPath: '/settings/users',
+      actorName: session.name,
+    })
+  )
+
   await afterWaChange()
 }
 
@@ -167,6 +223,12 @@ export async function updateUserRole(userId: string, formData: FormData) {
   if (userId === session.userId && role !== 'ADMIN') {
     throw new Error('不可移除自己的管理員身分')
   }
+
+  const before = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { email: true, name: true, role: true },
+  })
+  if (!before) throw new Error('用戶不存在')
 
   const user = await prisma.user.update({
     where: { id: userId },
@@ -180,6 +242,19 @@ export async function updateUserRole(userId: string, formData: FormData) {
     summary: `用戶 ${user.email} 角色 → ${role}`,
     actorId: session.userId,
   })
+
+  enqueueNotify(() =>
+    notifyAdmins({
+      eventKey: `user:role:${user.id}:${role}`,
+      headline: `【角色變動】${user.name}`,
+      lines: [
+        user.email,
+        `${roleLabel(before.role)} → ${roleLabel(role)}`,
+      ],
+      linkPath: '/settings/users',
+      actorName: session.name,
+    })
+  )
 
   revalidatePath('/settings/users')
 }
@@ -259,6 +334,16 @@ export async function deleteUser(userId: string) {
     summary: `刪除用戶 ${user.email}（其報價／日誌紀錄已轉交目前管理員）`,
     actorId: session.userId,
   })
+
+  enqueueNotify(() =>
+    notifyAdmins({
+      eventKey: `user:delete:${userId}`,
+      headline: `【用戶刪除】${user.name}`,
+      lines: [`${user.email} · ${roleLabel(user.role)}`],
+      linkPath: '/settings/users',
+      actorName: session.name,
+    })
+  )
 
   await removeUserWhatsAppTargets(userId).catch(() => undefined)
   await afterWaChange()
