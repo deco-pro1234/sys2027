@@ -10,6 +10,9 @@ import FinanceReceivablesMonth from '@/components/FinanceReceivablesMonth'
 import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
 import FinancePayablesPanel from '@/components/FinancePayablesPanel'
 import FinanceTabNav from '@/components/FinanceTabNav'
+import FinanceCategorySettingsForm, {
+  resolveInitialCategoryLists,
+} from '@/components/FinanceCategorySettingsForm'
 import {
   listOpenPayables,
   sumOpenPayables,
@@ -39,6 +42,7 @@ export default async function FinancePage({
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
   const canViewFinance = can(session, 'viewFinance')
+  const canManageFinance = can(session, 'manageFinance')
   const canLedger = canCreateLedger(session)
   if (!canViewFinance && !canLedger) redirect('/')
 
@@ -58,6 +62,7 @@ export default async function FinancePage({
   if (canLedger || canViewFinance) allowedTabs.push('payables')
   if (canLedger) allowedTabs.push('my-entries')
   if (canViewFinance || canLedger) allowedTabs.push('reports')
+  if (canManageFinance) allowedTabs.push('categories')
 
   const activeTab = parseFinanceTab(sp.tab, allowedTabs)
 
@@ -98,11 +103,16 @@ export default async function FinancePage({
   let projectOptions: { id: string; code: string; title: string }[] = []
   let incomeCategories: string[] = []
   let expenseCategories: string[] = []
+  let categorySettings = resolveInitialCategoryLists(null, null)
 
   try {
     const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
     incomeCategories = resolveLedgerCategories('INCOME', company)
     expenseCategories = resolveLedgerCategories('EXPENSE', company)
+    categorySettings = resolveInitialCategoryLists(
+      company?.ledgerIncomeCategories,
+      company?.ledgerExpenseCategories
+    )
 
     if (canViewFinance) {
       const [
@@ -376,7 +386,7 @@ export default async function FinancePage({
               <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
                 <h2 className="text-sm font-semibold text-zinc-900">本頁分類</h2>
                 <p className="mt-2 text-xs text-zinc-500">
-                  「收入／支出」入帳；「應收款」跟客帳；「應付款」跟未付支出；「我的帳目」只看自己建立的；「財務報表」產生期間 PDF／客戶查詢。
+                  「收入／支出」入帳；「應收款」跟客帳；「應付款」跟未付支出；「我的帳目」只看自己建立的；「財務報表」產生期間 PDF；財務可於「分類設置」管理收入／支出分類。
                 </p>
               </section>
             </div>
@@ -527,6 +537,13 @@ export default async function FinancePage({
                 </li>
               </ul>
             </section>
+          ) : null}
+
+          {activeTab === 'categories' && canManageFinance ? (
+            <FinanceCategorySettingsForm
+              initialIncome={categorySettings.income}
+              initialExpense={categorySettings.expense}
+            />
           ) : null}
         </>
       )}
