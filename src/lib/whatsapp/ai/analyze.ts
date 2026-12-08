@@ -13,6 +13,7 @@ const VALID_INTENTS: WhatsAppIntent[] = [
   'open_schedule',
   'project_finance_report',
   'company_finance_report',
+  'pull_menu',
   'help',
   'unknown',
 ]
@@ -112,7 +113,7 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     /^(help|幫助|說明|使用說明|指令|menu)\s*$/i.test(t) ||
     /^(help|幫助|說明|點做|怎樣|怎麼|教我)/i.test(t) ||
     /我想新建聯絡人\s*$/i.test(t) ||
-    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期|怎樣查項目|怎樣查報價|怎樣財務報告|怎樣排程|怎樣工作項目/.test(
+    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期|怎樣查項目|怎樣查報價|怎樣財務報告|怎樣排程|怎樣工作項目|怎樣拉取|怎樣報表/.test(
       t
     )
 
@@ -163,6 +164,11 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     /工作項目|工作清單|排程\s*PDF|排程清單|本月工作|工作排程|schedule\s*(pdf|list)?/i.test(t) ||
     (/^(排程|工作|schedule)\s*$/i.test(t) && t.length < 12)
 
+  /** Bare「拉取／報表」→ menu（具體報表指令另判，例如「本月財務報表」）。 */
+  const wantsPullMenu =
+    /^(拉取|pull|拉取清單|報表|報表清單|pull\s*menu|pull\s*list)\s*$/i.test(t) ||
+    /拉取清單|報表清單/i.test(t)
+
   const wantsContact =
     /新建\s*聯絡人|新增\s*聯絡人|加\s*聯絡人|create\s*contact|新聯絡人/i.test(t) ||
     (/聯絡人/.test(t) && /(公司|電話|email|電郵|備註)/i.test(t))
@@ -176,7 +182,9 @@ function heuristicAnalyze(text: string): AnalyzeResult {
 
   if (wantsHelp && !hasContactFields) {
     let focus: WhatsAppIntent = 'help'
-    if (wantsContact) focus = 'create_contact'
+    if (wantsPullMenu || /怎樣拉取|如何拉取|點拉取|怎樣報表|如何報表/.test(t)) {
+      focus = 'pull_menu'
+    } else if (wantsContact) focus = 'create_contact'
     else if (wantsOverdue) focus = 'query_overdue'
     else if (wantsReceivablesQuery) focus = 'query_receivables'
     else if (wantsPaymentNotice) focus = 'payment_notice'
@@ -204,6 +212,16 @@ function heuristicAnalyze(text: string): AnalyzeResult {
       fields: {},
       missing: wantsContact ? ['name'] : [],
       notes: 'heuristic_help',
+    }
+  }
+
+  if (wantsPullMenu) {
+    return {
+      intent: 'pull_menu',
+      confidence: 0.95,
+      fields: {},
+      missing: [],
+      notes: 'heuristic_pull_menu',
     }
   }
 
@@ -392,7 +410,7 @@ async function llmAnalyze(text: string): Promise<AnalyzeResult | null> {
   const model = process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'gpt-4o-mini'
 
   const system = `你是工程作業系統的 WhatsApp 指令解析器。只輸出 JSON，不要 markdown。
-意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | company_finance_report | open_schedule | remind_receivables | list_projects | list_quotes | help | unknown
+意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | company_finance_report | open_schedule | pull_menu | remind_receivables | list_projects | list_quotes | help | unknown
 create_contact fields: name, companyName, title, phone, email, address, taxId, note
 record_payment fields: projectCode, amount, receivableLabel(期數可選), paidAt(YYYY-MM-DD可選), method, note
 add_project_update fields: projectCode, body
@@ -401,8 +419,9 @@ payment_notice / project_finance_report fields: projectCode
 company_finance_report fields: mode(month|year)、month 或 monthOffset、year
 open_schedule fields: month 或 monthOffset
 list_quotes fields: quoteNumber（可空；有則開該報價 PDF）
-remind_receivables / query_overdue: fields 可空
-拉取類優先回 PDF／列印頁連結。有項目編號的財務報告 → project_finance_report；綜合／公司／無編號 → company_finance_report。
+pull_menu / remind_receivables / query_overdue: fields 可空
+「拉取」「報表」「拉取清單」單獨出現 → pull_menu（列出指令）；具體如「本月財務報表」「報價單 Q-xxx」仍走對應 intent。
+拉取類優先回 PDF／列印頁連結。有項目編號的財務報告 → project_finance_report；綜合／公司 → company_finance_report。
 若用戶只想知道怎麼做、資料不足，intent 可仍為該功能但 missing 列出缺欄，或 intent=help。
 「查應收／逾期／付款通知／財務報告／排程／催收提醒」優先於「入帳／登記收款」。
 電話／email 請去掉多餘空白。粵語備註保留原文。`

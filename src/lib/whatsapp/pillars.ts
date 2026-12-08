@@ -16,7 +16,7 @@ export const WHATSAPP_PILLAR_LABELS: Record<
   },
   pull: {
     title: '② 拉取',
-    blurb: '即時回覆，優先發 PDF／列印頁連結：財務報表、報價單、付款通知、工作排程、應收等。',
+    blurb: '先回「拉取」或「報表」睇清單；再回指令名稱，優先發 PDF／列印頁連結。',
   },
   upload: {
     title: '③ 上傳',

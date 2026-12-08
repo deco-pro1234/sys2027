@@ -45,9 +45,10 @@
 
 規則：拉取即時回（以深連結為主）；提醒／上傳先摘要再「確認」。無 `OPENAI_*` 時 heuristic 必須可用。
 
-### WhatsApp 拉取：PDF 深連結（2026-12-08）
+### WhatsApp 拉取：清單＋PDF 深連結（2026-12-08）
 
-- 共用：`src/lib/whatsapp/pull-pdf.ts`
+- `pull_menu`：回「拉取」／「報表」／「拉取清單」→ 角色可用拉取指令清單（對齊上傳清單佈局）
+- 共用 PDF 回覆：`src/lib/whatsapp/pull-pdf.ts`
 - 報價：`報價單 Q-xxxx` → `/quotes/[id]/print`；清單亦附各張 PDF 連結
 - 付款通知 → `/projects/[id]/payment-notice/print`（連結置頂）
 - 工作項目／排程 → `/schedule/print/list|calendar`

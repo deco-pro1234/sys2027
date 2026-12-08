@@ -15,6 +15,7 @@ export type WhatsAppIntent =
   | 'open_schedule'
   | 'project_finance_report'
   | 'company_finance_report'
+  | 'pull_menu'
   | 'help'
   | 'unknown'
 

@@ -13,9 +13,11 @@ import { listQuotesSkill } from './list-quotes'
 import { openScheduleSkill } from './open-schedule'
 import { projectFinanceReportSkill } from './project-finance-report'
 import { companyFinanceReportSkill } from './company-finance-report'
+import { pullMenuSkill } from './pull-menu'
 import type { WhatsAppIntent, WhatsAppSkill } from './types'
 
 const skills: WhatsAppSkill[] = [
+  pullMenuSkill,
   remindReceivablesSkill,
   queryReceivablesSkill,
   queryOverdueSkill,

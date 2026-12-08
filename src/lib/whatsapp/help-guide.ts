@@ -25,13 +25,14 @@ const SKILL_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
   open_schedule: ['工作項目', '排程 PDF', '本月工作清單'],
   project_finance_report: ['財務報告 P-2026-001', '項目盈虧 P-xxx'],
   company_finance_report: ['綜合財務報表', '本月財務報表'],
+  pull_menu: ['拉取', '報表', '拉取清單'],
 }
 
 const ROLE_BLURB: Record<UserRole, string> = {
   ADMIN: '管理員：三板塊（提醒／拉取／上傳）內已開放指令皆可用。',
-  FINANCE: '財務員：提醒＋拉取財務／清單；上傳可登記收款與新建聯絡人。',
-  QUOTER: '業務員：拉取報價／項目清單與付款通知；上傳可新建聯絡人、項目日誌。',
-  UPDATER: '成員：可拉取項目清單、上傳項目日誌。財務指令請用網頁或財務員角色。',
+  FINANCE: '財務員：回「拉取／報表」睇清單；提醒＋財務 PDF；上傳可登記收款與新建聯絡人。',
+  QUOTER: '業務員：回「拉取」睇清單；報價／付款通知 PDF；上傳可新建聯絡人、項目日誌。',
+  UPDATER: '成員：回「拉取」睇清單；可拉取項目／排程。財務報表請用財務員角色。',
 }
 
 function maskPhone(digits: string) {
@@ -138,7 +139,7 @@ export function buildRoleHelpGuide(
     '—— 通用 ——',
     '· 傳「幫助」或「說明」可再看此頁',
     '· 上傳／提醒寫入：系統先給摘要，回「確認」才執行；回「取消」作廢',
-    '· 拉取類即時回覆，優先給 PDF／列印頁連結（報表／報價／付款通知／排程）',
+    '· 傳「拉取」或「報表」睇拉取清單；再回指令名取得 PDF／列印頁連結',
     '· 想看單項詳情：怎樣查應收／怎樣付款通知／怎樣查報價／怎樣排程'
   )
 
