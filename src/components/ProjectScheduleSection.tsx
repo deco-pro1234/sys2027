@@ -225,10 +225,13 @@ export default function ProjectScheduleSection({
   projectId,
   items,
   canEdit,
+  canCreate = canEdit,
 }: {
   projectId: string
   items: ScheduleItemView[]
   canEdit: boolean
+  /** 新增工作行；使用者角色可被公司設定關閉 */
+  canCreate?: boolean
 }) {
   const router = useRouter()
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -481,7 +484,7 @@ export default function ProjectScheduleSection({
         </ul>
       )}
 
-      {canEdit ? (
+      {canCreate ? (
         <form
           className="mt-4 space-y-3 border-t border-zinc-100 pt-4"
           onSubmit={(e) => {

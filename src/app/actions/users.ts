@@ -32,6 +32,39 @@ async function afterWaChange() {
   await trySyncRoutingToGateway()
 }
 
+/** 角色功能開關（目前：使用者可否新增工作行） */
+export async function saveRoleFeatureFlags(formData: FormData) {
+  const session = await requireSession()
+  requireCapability(session, 'manageUsers')
+
+  const updaterCanCreateScheduleItems =
+    formData.get('updaterCanCreateScheduleItems') === 'on' ||
+    formData.get('updaterCanCreateScheduleItems') === '1' ||
+    formData.get('updaterCanCreateScheduleItems') === 'true'
+
+  await prisma.companyProfile.upsert({
+    where: { id: 'default' },
+    create: {
+      id: 'default',
+      companyName: '',
+      updaterCanCreateScheduleItems,
+    },
+    update: { updaterCanCreateScheduleItems },
+  })
+
+  await writeAudit({
+    entityType: 'CompanyProfile',
+    entityId: 'default',
+    action: 'UPDATE',
+    summary: `角色功能：使用者新增工作行 → ${updaterCanCreateScheduleItems ? '開' : '關'}`,
+    actorId: session.userId,
+    payload: { updaterCanCreateScheduleItems },
+  })
+
+  revalidatePath('/settings/users')
+  revalidatePath('/projects')
+}
+
 export async function createUser(formData: FormData) {
   const session = await requireSession()
   requireCapability(session, 'manageUsers')

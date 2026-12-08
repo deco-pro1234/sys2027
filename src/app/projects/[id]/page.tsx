@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { can } from '@/lib/roles'
+import { can, canCreateScheduleItem } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
 import { listStaffOptions } from '@/lib/staff'
@@ -67,8 +67,12 @@ export default async function ProjectDetailPage({
   const paidTotal = project.receivables.reduce((s, r) => s + r.paidAmount, 0)
   const canUpdate = can(session, 'updateProjectLog')
   const canSeeFinance = can(session, 'viewReceivables')
+  const canSeeQuotes = can(session, 'viewQuotes')
   const canManageChangeOrders = can(session, 'manageQuotes')
   const canChangeOwner = ['ADMIN', 'FINANCE', 'QUOTER'].includes(session.role)
+  const canCreateWork = canCreateScheduleItem(session, {
+    updaterCanCreateScheduleItems: company?.updaterCanCreateScheduleItems ?? true,
+  })
   const confirmedDelta = project.changeOrders
     .filter((c) => c.status === 'CONFIRMED')
     .reduce((s, c) => s + c.amountDelta, 0)
@@ -93,7 +97,7 @@ export default async function ProjectDetailPage({
             {project.status}
             {project.owner ? ` · 負責人 ${project.owner.name}` : ''}
             {project.customer ? ` · ${project.customer.name}` : ''}
-            {project.order ? ` · 訂單 ${project.order.number}` : ''}
+            {project.order && canSeeQuotes ? ` · 訂單 ${project.order.number}` : ''}
           </p>
         </div>
         <Link href="/projects" className="rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-700">
@@ -104,14 +108,18 @@ export default async function ProjectDetailPage({
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
         <h2 className="text-sm font-semibold text-zinc-900">本公司負責人（可按進程更換）</h2>
         <dl className="mt-3 space-y-2 text-zinc-600">
-          <div>
-            <dt className="text-xs text-zinc-400">報價階段</dt>
-            <dd>{project.order?.quote?.owner?.name || '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-zinc-400">訂單階段</dt>
-            <dd>{project.order?.owner?.name || '—'}</dd>
-          </div>
+          {canSeeQuotes ? (
+            <>
+              <div>
+                <dt className="text-xs text-zinc-400">報價階段</dt>
+                <dd>{project.order?.quote?.owner?.name || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-zinc-400">訂單階段</dt>
+                <dd>{project.order?.owner?.name || '—'}</dd>
+              </div>
+            </>
+          ) : null}
           <div>
             <dt className="text-xs text-zinc-400">項目階段</dt>
             <dd>
@@ -178,22 +186,19 @@ export default async function ProjectDetailPage({
         </section>
       ) : null}
 
-      {project.order?.quote ? (
+      {project.order?.quote && canSeeQuotes ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
           來源報價{' '}
-          {can(session, 'viewQuotes') ? (
-            <Link href={`/quotes/${project.order.quote.id}`} className="font-semibold underline">
-              {project.order.quote.number}
-            </Link>
-          ) : (
-            <span className="font-semibold">{project.order.quote.number}</span>
-          )}
+          <Link href={`/quotes/${project.order.quote.id}`} className="font-semibold underline">
+            {project.order.quote.number}
+          </Link>
         </section>
       ) : null}
 
       <ProjectScheduleSection
         projectId={project.id}
         canEdit={canUpdate}
+        canCreate={canCreateWork}
         items={project.scheduleItems.map((item) => ({
           id: item.id,
           kind: item.kind,
@@ -213,30 +218,32 @@ export default async function ProjectDetailPage({
         }))}
       />
 
-      <ProjectChangeOrderSection
-        projectId={project.id}
-        canManage={canManageChangeOrders}
-        defaultTerms={company?.defaultChangeOrderTerms}
-        items={project.changeOrders.map((co) => ({
-          id: co.id,
-          number: co.number,
-          type: co.type,
-          status: co.status,
-          title: co.title,
-          description: co.description,
-          terms: co.terms,
-          remarks: co.remarks,
-          amountDelta: co.amountDelta,
-          confirmedAt: co.confirmedAt ? co.confirmedAt.toISOString() : null,
-          createdAt: co.createdAt.toISOString(),
-          createdByName: co.createdBy.name,
-          lines: co.lines.map((line) => ({
-            id: line.id,
-            description: line.description,
-            amountDelta: line.amountDelta,
-          })),
-        }))}
-      />
+      {canManageChangeOrders ? (
+        <ProjectChangeOrderSection
+          projectId={project.id}
+          canManage={canManageChangeOrders}
+          defaultTerms={company?.defaultChangeOrderTerms}
+          items={project.changeOrders.map((co) => ({
+            id: co.id,
+            number: co.number,
+            type: co.type,
+            status: co.status,
+            title: co.title,
+            description: co.description,
+            terms: co.terms,
+            remarks: co.remarks,
+            amountDelta: co.amountDelta,
+            confirmedAt: co.confirmedAt ? co.confirmedAt.toISOString() : null,
+            createdAt: co.createdAt.toISOString(),
+            createdByName: co.createdBy.name,
+            lines: co.lines.map((line) => ({
+              id: line.id,
+              description: line.description,
+              amountDelta: line.amountDelta,
+            })),
+          }))}
+        />
+      ) : null}
 
       {canUpdate ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4">

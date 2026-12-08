@@ -19,6 +19,13 @@
 
 ## 2026-12-08
 
+### 角色：使用者 + 新增工作行開關
+
+- `UPDATER` 顯示名改為「使用者」
+- `CompanyProfile.updaterCanCreateScheduleItems`（預設開）；用戶設定頁可開關
+- 使用者不可見來源報價／訂單號／後加單／應收金額；新增工作受開關＋ server 檢查
+- migration `20261208093000_updater_can_create_schedule`
+
 ### 付款通知 Payment Notice
 
 - 項目應收：各期應付日期可改；確認報價時各期自動帶應付日（+7、+37…）

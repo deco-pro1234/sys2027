@@ -3,7 +3,12 @@ import { UserRole } from '@prisma/client'
 import { getSession } from '@/lib/auth'
 import { ROLE_LABELS, can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
-import { createUser, resetUserPassword, updateUserProfile } from '@/app/actions/users'
+import {
+  createUser,
+  resetUserPassword,
+  saveRoleFeatureFlags,
+  updateUserProfile,
+} from '@/app/actions/users'
 import DeleteUserButton from '@/components/DeleteUserButton'
 
 export const dynamic = 'force-dynamic'
@@ -16,6 +21,11 @@ export default async function UsersSettingsPage() {
   if (!can(session, 'manageUsers')) redirect('/')
 
   const users = await prisma.user.findMany({ orderBy: { createdAt: 'asc' } })
+  const company = await prisma.companyProfile.upsert({
+    where: { id: 'default' },
+    update: {},
+    create: { id: 'default', companyName: '' },
+  })
   const waTargets = await prisma.whatsAppTarget.findMany({
     where: { kind: 'USER', userId: { not: null } },
     select: { userId: true, address: true, enabled: true },
@@ -25,6 +35,11 @@ export default async function UsersSettingsPage() {
   async function createAction(formData: FormData) {
     'use server'
     await createUser(formData)
+  }
+
+  async function saveRoleFlags(formData: FormData) {
+    'use server'
+    await saveRoleFeatureFlags(formData)
   }
 
   return (
@@ -48,10 +63,35 @@ export default async function UsersSettingsPage() {
             <strong>出報價</strong>：除公司／用戶設定、收款、財務、WhatsApp，其餘全部開放
           </li>
           <li>
-            <strong>項目日誌</strong>：僅可為項目新增更新內容
+            <strong>使用者</strong>
+            ：項目工作板塊檢視／更新；不可見報價、金額、後加單；新增工作行可由下方開關控制
           </li>
         </ul>
       </div>
+
+      <form action={saveRoleFlags} className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4">
+        <h2 className="text-sm font-semibold text-zinc-900">角色功能開關</h2>
+        <p className="text-xs text-zinc-500">
+          針對「使用者」角色。管理員／財務／出報價新增工作不受此開關限制。
+        </p>
+        <label className="flex items-start gap-2 text-sm text-zinc-700">
+          <input
+            type="checkbox"
+            name="updaterCanCreateScheduleItems"
+            defaultChecked={company.updaterCanCreateScheduleItems}
+            className="mt-1"
+          />
+          <span>
+            允許<strong>使用者</strong>新增工作排程行（關閉後仍可檢視／編輯／完成既有工作）
+          </span>
+        </label>
+        <button
+          type="submit"
+          className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
+        >
+          儲存角色開關
+        </button>
+      </form>
 
       <form action={createAction} className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4">
         <h2 className="text-sm font-semibold">新增用戶</h2>

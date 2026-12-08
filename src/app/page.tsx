@@ -63,7 +63,7 @@ export default async function HomePage() {
               href="/projects"
               className="inline-flex rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white"
             >
-              前往項目日誌
+              前往項目
             </Link>
           )}
         </div>
