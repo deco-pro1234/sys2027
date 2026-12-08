@@ -4,6 +4,7 @@ import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import WhatsAppOpsPanel from '@/components/WhatsAppOpsPanel'
+import WhatsAppGroupBindPanel from '@/components/WhatsAppGroupBindPanel'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,9 +44,31 @@ export default async function WhatsAppSettingsPage() {
     enabled: boolean
     userId: string | null
   }> = []
+  let defaultGroupJid: string | null = null
+  let projectGroups: Array<{
+    id: string
+    code: string
+    title: string
+    whatsappGroupJid: string | null
+  }> = []
   let dbError = ''
   try {
-    targets = await prisma.whatsAppTarget.findMany({ orderBy: [{ kind: 'asc' }, { label: 'asc' }] })
+    const [targetRows, company, projects] = await Promise.all([
+      prisma.whatsAppTarget.findMany({ orderBy: [{ kind: 'asc' }, { label: 'asc' }] }),
+      prisma.companyProfile.findUnique({
+        where: { id: 'default' },
+        select: { whatsappDefaultGroupJid: true },
+      }),
+      prisma.project.findMany({
+        where: { status: { in: ['ACTIVE', 'ON_HOLD'] } },
+        orderBy: { updatedAt: 'desc' },
+        take: 80,
+        select: { id: true, code: true, title: true, whatsappGroupJid: true },
+      }),
+    ])
+    targets = targetRows
+    defaultGroupJid = company?.whatsappDefaultGroupJid ?? null
+    projectGroups = projects
   } catch (error) {
     dbError = error instanceof Error ? error.message : 'database_unavailable'
   }
@@ -172,6 +195,8 @@ export default async function WhatsAppSettingsPage() {
           {projectId}」。
         </p>
       </section>
+
+      <WhatsAppGroupBindPanel defaultGroupJid={defaultGroupJid} projects={projectGroups} />
 
       <WhatsAppOpsPanel />
 
