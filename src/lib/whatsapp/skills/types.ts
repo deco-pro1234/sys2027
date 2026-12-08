@@ -16,6 +16,8 @@ export type WhatsAppIntent =
   | 'project_finance_report'
   | 'company_finance_report'
   | 'pull_menu'
+  | 'upload_menu'
+  | 'open_ledger_entry'
   | 'help'
   | 'unknown'
 

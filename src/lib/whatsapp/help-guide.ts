@@ -40,18 +40,26 @@ export function buildRoleHelpGuide(
           '',
           `你的帳號無權使用「${skill.label}」。`,
           '',
-          '回「拉取」查看你可用的操作清單。',
+          '回「拉取」或「上傳」查看操作清單。',
         ].join('\n')
       )
     }
 
-    // Menu focus: tell user to send the keyword (intent path returns the full list).
     if (focus === 'pull_menu') {
       return truncateWhatsAppText(
         [
           `你好 ${actor.name}。`,
           '',
           '請直接回「拉取」或「報表」，系統會列出操作提示。',
+        ].join('\n')
+      )
+    }
+    if (focus === 'upload_menu') {
+      return truncateWhatsAppText(
+        [
+          `你好 ${actor.name}。`,
+          '',
+          '請直接回「上傳」，系統會列出操作提示。',
         ].join('\n')
       )
     }
