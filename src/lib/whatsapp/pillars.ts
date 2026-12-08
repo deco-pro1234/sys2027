@@ -16,7 +16,7 @@ export const WHATSAPP_PILLAR_LABELS: Record<
   },
   pull: {
     title: '② 拉取',
-    blurb: '報表與清單即時回覆（無需確認）：應收、項目、報價、付款通知等。',
+    blurb: '報表與清單即時回覆（無需確認）：應收、項目、報價、付款通知、項目財務報告等。',
   },
   upload: {
     title: '③ 上傳',
@@ -41,11 +41,6 @@ export const PLANNED_WHATSAPP_SKILLS: PlannedWhatsAppSkill[] = [
     pillar: 'remind',
     label: '個人：用戶限權／用戶變動通知',
     note: '開發中：應付應收／財務變動日報已上線',
-  },
-  {
-    pillar: 'pull',
-    label: '項目財務報表摘要',
-    note: '開發中：對齊網頁項目財務報告',
   },
   {
     pillar: 'upload',

@@ -22,6 +22,7 @@ const SKILL_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
   add_project_update: ['項目更新 P-xxx 內容…'],
   list_projects: ['項目清單', '查項目', '進行中項目'],
   list_quotes: ['報價清單', '查報價', '最近報價'],
+  project_finance_report: ['財務報告 P-2026-001', '項目盈虧 P-xxx'],
 }
 
 const ROLE_BLURB: Record<UserRole, string> = {

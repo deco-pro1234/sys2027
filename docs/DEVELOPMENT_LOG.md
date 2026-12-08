@@ -40,10 +40,16 @@
 產品面只從三板塊擴技能（`src/lib/whatsapp/pillars.ts`；每 skill 必標 `pillar`）：
 
 1. **提醒** — 應收／逾期催收（已上線）；群組排程 digest 由 cron（規劃：聊天觸發預覽）
-2. **拉取** — 應收／逾期／付款通知（已上線）；**項目清單**、**報價清單**（新增）；規劃：項目財務報表摘要
+2. **拉取** — 應收／逾期／付款通知／項目清單／報價清單／**項目財務報告摘要**（已上線）
 3. **上傳** — 聯絡人／登記收款／項目日誌（已上線）；規劃：Ledger 收支、新建報價、新建工作行、新建後加單
 
 規則：拉取即時回；提醒／上傳先摘要再「確認」。無 `OPENAI_*` 時 heuristic 必須可用。幫助訊息按三板塊分組並列出「規劃中」。
+
+### WhatsApp 拉取：項目財務報告摘要（2026-12-08）
+
+- 技能：`project_finance_report`（`src/lib/whatsapp/skills/project-finance-report.ts`）
+- 例：`財務報告 P-2026-001`、`項目盈虧 P-xxx`；需 `viewFinance`（財務員／管理員）
+- 回覆合約／應收／收支／盈虧摘要＋網頁 PDF 連結（與 `/projects/[id]/finance-report/print` 同一套 `buildProjectFinanceReport`）
 
 ### WhatsApp Gateway 專案 deco1（2026-12-08）
 

@@ -7,6 +7,7 @@ const VALID_INTENTS: WhatsAppIntent[] = [
   'query_receivables',
   'query_overdue',
   'payment_notice',
+  'project_finance_report',
   'remind_receivables',
   'list_projects',
   'list_quotes',
@@ -58,10 +59,14 @@ function extractMonthFields(text: string): { month?: string; monthOffset?: numbe
 
 function extractProjectKey(text: string): string {
   const labeled = lineField(text, ['項目編號', '項目', '編號', 'project', 'code'])
-  if (labeled) return labeled.replace(/^(付款通知|生成|查詢)\s*/i, '').trim()
+  if (labeled) {
+    return labeled
+      .replace(/^(付款通知|財務報告|財務報表|項目盈虧|盈虧|生成|查詢|查)\s*/i, '')
+      .trim()
+  }
 
   const afterNotice = text.match(
-    /(?:付款通知|payment\s*notice|生成\s*付款通知|下載\s*付款通知)\s*[:：]?\s*([A-Za-z0-9][\w\-./]*)/i
+    /(?:付款通知|payment\s*notice|生成\s*付款通知|下載\s*付款通知|財務報告|財務報表|項目財務|項目盈虧|盈虧報告)\s*[:：]?\s*([A-Za-z0-9][\w\-./]*)/i
   )
   if (afterNotice?.[1]) return afterNotice[1].trim()
 
@@ -78,7 +83,7 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     /^(help|幫助|說明|使用說明|指令|menu)\s*$/i.test(t) ||
     /^(help|幫助|說明|點做|怎樣|怎麼|教我)/i.test(t) ||
     /我想新建聯絡人\s*$/i.test(t) ||
-    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期|怎樣查項目|怎樣查報價/.test(
+    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期|怎樣查項目|怎樣查報價|怎樣財務報告|怎樣查盈虧/.test(
       t
     )
 
@@ -93,6 +98,12 @@ function heuristicAnalyze(text: string): AnalyzeResult {
   const wantsPaymentNotice =
     /付款通知|payment\s*notice|催款通知|應收通知/i.test(t) ||
     (/生成|下載|pdf/i.test(t) && /付款|應收|通知/i.test(t))
+
+  const wantsFinanceReport =
+    /財務報告|財務報表|項目財務|項目盈虧|盈虧報告|finance\s*report|project\s*(pnl|finance)/i.test(
+      t
+    ) ||
+    (/盈虧|毛利|現金盈虧/i.test(t) && /項目|查|報告|報表/i.test(t))
 
   const wantsRemind =
     /發送?\s*(收款|應收|逾期|應付)?\s*提醒|催收提醒|自動提醒|應付應收日報|remind\s*(receivable|payment)?/i.test(
@@ -124,6 +135,7 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     else if (wantsOverdue) focus = 'query_overdue'
     else if (wantsReceivablesQuery) focus = 'query_receivables'
     else if (wantsPaymentNotice) focus = 'payment_notice'
+    else if (wantsFinanceReport) focus = 'project_finance_report'
     else if (wantsRemind) focus = 'remind_receivables'
     else if (wantsListProjects) focus = 'list_projects'
     else if (wantsListQuotes) focus = 'list_quotes'
@@ -177,6 +189,17 @@ function heuristicAnalyze(text: string): AnalyzeResult {
       fields: { projectCode },
       missing: projectCode ? [] : ['projectCode'],
       notes: 'heuristic_payment_notice',
+    }
+  }
+
+  if (wantsFinanceReport) {
+    const projectCode = extractProjectKey(t)
+    return {
+      intent: 'project_finance_report',
+      confidence: projectCode ? 0.9 : 0.6,
+      fields: { projectCode },
+      missing: projectCode ? [] : ['projectCode'],
+      notes: 'heuristic_finance_report',
     }
   }
 
@@ -302,15 +325,16 @@ async function llmAnalyze(text: string): Promise<AnalyzeResult | null> {
   const model = process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'gpt-4o-mini'
 
   const system = `你是工程作業系統的 WhatsApp 指令解析器。只輸出 JSON，不要 markdown。
-意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | remind_receivables | list_projects | list_quotes | help | unknown
+意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | remind_receivables | list_projects | list_quotes | help | unknown
 create_contact fields: name, companyName, title, phone, email, address, taxId, note
 record_payment fields: projectCode, amount, receivableLabel(期數可選), paidAt(YYYY-MM-DD可選), method, note
 add_project_update fields: projectCode, body
 query_receivables fields: month (YYYY-MM) 或 monthOffset (0本月/1下月/-1上月)
 payment_notice fields: projectCode
+project_finance_report fields: projectCode（項目財務報告／盈虧摘要）
 remind_receivables / query_overdue: fields 可空
 若用戶只想知道怎麼做、資料不足，intent 可仍為該功能但 missing 列出缺欄，或 intent=help。
-「查應收／逾期／付款通知／催收提醒」優先於「入帳／登記收款」。
+「查應收／逾期／付款通知／財務報告／催收提醒」優先於「入帳／登記收款」。
 電話／email 請去掉多餘空白。粵語備註保留原文。`
 
   const controller = new AbortController()
