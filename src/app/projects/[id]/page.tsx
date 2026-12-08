@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { can, canCreateLedger, canCreateScheduleItem } from '@/lib/roles'
+import { can, canCreateLedger, canCreateScheduleItem, canViewProjectReceivables } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd, roundMoney } from '@/lib/money'
 import { listStaffOptions } from '@/lib/staff'
@@ -98,7 +98,8 @@ export default async function ProjectDetailPage({
   const receivableTotal = project.receivables.reduce((s, r) => s + r.amount, 0)
   const paidTotal = project.receivables.reduce((s, r) => s + r.paidAmount, 0)
   const canUpdate = can(session, 'updateProjectLog')
-  const canSeeFinance = can(session, 'viewReceivables')
+  const canSeePnl = can(session, 'viewFinance')
+  const canSeeReceivables = canViewProjectReceivables(session, project.ownerId)
   const canManageFinance = can(session, 'manageFinance')
   const canLedger = canCreateLedger(session)
   const canSeeQuotes = can(session, 'viewQuotes')
@@ -129,8 +130,8 @@ export default async function ProjectDetailPage({
   const allowedTabs: ProjectDetailTab[] = ['overview', 'work']
   if (canManageChangeOrders) allowedTabs.push('changes')
   allowedTabs.push('log')
-  if (canSeeFinance) allowedTabs.push('receivables')
-  if (canSeeQuotes || canSeeFinance) allowedTabs.push('audit')
+  if (canSeeReceivables) allowedTabs.push('receivables')
+  if (canSeeQuotes || canSeePnl) allowedTabs.push('audit')
 
   const activeTab = parseProjectDetailTab(sp.tab, allowedTabs)
 
@@ -192,7 +193,7 @@ export default async function ProjectDetailPage({
         </Link>
       </div>
 
-      {canSeeFinance ? (
+      {canSeeReceivables ? (
         <div className="grid grid-cols-3 gap-2 sm:gap-4">
           <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
@@ -217,7 +218,7 @@ export default async function ProjectDetailPage({
         </div>
       ) : null}
 
-      {canSeeFinance && confirmedDelta !== 0 ? (
+      {canSeeReceivables && confirmedDelta !== 0 ? (
         <p className="text-xs text-zinc-500">
           已確認後加／減單淨額 {confirmedDelta >= 0 ? '+' : ''}
           {formatHkd(confirmedDelta)}（已反映於應收）
@@ -288,7 +289,7 @@ export default async function ProjectDetailPage({
             ) : null}
           </section>
 
-          {project.order?.quote && (canSeeQuotes || canSeeFinance) ? (
+          {project.order?.quote && (canSeeQuotes || canSeeReceivables) ? (
             <ProjectBillingProgress
               quoteId={project.order.quote.id}
               quoteNumber={project.order.quote.number}
@@ -309,7 +310,7 @@ export default async function ProjectDetailPage({
             />
           ) : null}
 
-          {canSeeFinance ? (
+          {canSeePnl ? (
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -328,7 +329,7 @@ export default async function ProjectDetailPage({
             </section>
           ) : null}
 
-          {canLedger && !canSeeFinance ? (
+          {canLedger && !canSeePnl ? (
             <ProjectLedgerSection
               projectId={project.id}
               projectCode={project.code}
@@ -336,21 +337,23 @@ export default async function ProjectDetailPage({
               canManage={canLedger}
               incomeCategories={incomeCategories}
               expenseCategories={expenseCategories}
-              entries={project.ledgerEntries.map((e) => ({
-                id: e.id,
-                type: e.type,
-                dateLabel: formatHkDate(e.date),
-                amount: e.amount,
-                category: e.category,
-                note: e.note,
-                attachments: e.attachments.map((a) => ({
-                  id: a.id,
-                  fileUrl: a.fileUrl,
-                  fileName: a.fileName,
-                  sourceName: a.sourceName,
-                  size: a.size,
-                })),
-              }))}
+              entries={project.ledgerEntries
+                .filter((e) => e.createdById === session.userId)
+                .map((e) => ({
+                  id: e.id,
+                  type: e.type,
+                  dateLabel: formatHkDate(e.date),
+                  amount: e.amount,
+                  category: e.category,
+                  note: e.note,
+                  attachments: e.attachments.map((a) => ({
+                    id: a.id,
+                    fileUrl: a.fileUrl,
+                    fileName: a.fileName,
+                    sourceName: a.sourceName,
+                    size: a.size,
+                  })),
+                }))}
             />
           ) : null}
 
@@ -428,9 +431,9 @@ export default async function ProjectDetailPage({
         />
       ) : null}
 
-      {activeTab === 'receivables' && canSeeFinance ? (
+      {activeTab === 'receivables' && canSeeReceivables ? (
         <div className="space-y-4">
-          {canLedger || canSeeFinance ? (
+          {canSeePnl ? (
             <ProjectLedgerSection
               projectId={project.id}
               projectCode={project.code}
@@ -458,6 +461,7 @@ export default async function ProjectDetailPage({
           <ProjectReceivablesSection
             projectId={project.id}
             canManage={canManageFinance}
+            showFinanceReport={canSeePnl}
             items={project.receivables.map((r) => ({
               id: r.id,
               label: r.label,
@@ -470,7 +474,7 @@ export default async function ProjectDetailPage({
         </div>
       ) : null}
 
-      {activeTab === 'audit' && (canSeeQuotes || canSeeFinance) ? (
+      {activeTab === 'audit' && (canSeeQuotes || canSeePnl) ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4">
           <h2 className="text-sm font-semibold text-zinc-900">系統審計</h2>
           {audit.length === 0 ? (

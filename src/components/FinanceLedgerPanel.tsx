@@ -30,6 +30,7 @@ export default function FinanceLedgerPanel({
   projectExpense,
   companyIncome,
   companyExpense,
+  showSummaryCards = true,
 }: {
   canManage: boolean
   projects: LedgerProjectOption[]
@@ -40,33 +41,37 @@ export default function FinanceLedgerPanel({
   projectExpense: number
   companyIncome: number
   companyExpense: number
+  /** 公司／項目 Ledger 結餘卡；非財務入帳者應關閉 */
+  showSummaryCards?: boolean
 }) {
   return (
     <section className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            項目相關 Ledger
+      {showSummaryCards ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              項目相關 Ledger
+            </div>
+            <div className="mt-2 text-sm text-zinc-600">
+              收入 {formatHkd(projectIncome)} · 支出 {formatHkd(projectExpense)}
+            </div>
+            <div className="mt-1 text-lg font-semibold text-zinc-900">
+              結餘 {formatHkd(projectIncome - projectExpense)}
+            </div>
           </div>
-          <div className="mt-2 text-sm text-zinc-600">
-            收入 {formatHkd(projectIncome)} · 支出 {formatHkd(projectExpense)}
-          </div>
-          <div className="mt-1 text-lg font-semibold text-zinc-900">
-            結餘 {formatHkd(projectIncome - projectExpense)}
+          <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              公司恆常 Ledger
+            </div>
+            <div className="mt-2 text-sm text-zinc-600">
+              收入 {formatHkd(companyIncome)} · 支出 {formatHkd(companyExpense)}
+            </div>
+            <div className="mt-1 text-lg font-semibold text-zinc-900">
+              結餘 {formatHkd(companyIncome - companyExpense)}
+            </div>
           </div>
         </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            公司恆常 Ledger
-          </div>
-          <div className="mt-2 text-sm text-zinc-600">
-            收入 {formatHkd(companyIncome)} · 支出 {formatHkd(companyExpense)}
-          </div>
-          <div className="mt-1 text-lg font-semibold text-zinc-900">
-            結餘 {formatHkd(companyIncome - companyExpense)}
-          </div>
-        </div>
-      </div>
+      ) : null}
 
       <div className="rounded-2xl border border-zinc-200 bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">

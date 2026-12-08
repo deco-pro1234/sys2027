@@ -16,7 +16,7 @@ export default async function ProjectFinanceReportPrintPage({
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
-  if (!can(session, 'viewFinance') && !can(session, 'viewReceivables')) redirect('/')
+  if (!can(session, 'viewFinance')) redirect('/')
 
   const { id } = await params
   const project = await prisma.project.findUnique({

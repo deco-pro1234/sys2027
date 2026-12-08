@@ -12,21 +12,26 @@ export const ROLE_LABELS: Record<UserRole, string> = {
  * 權限矩陣（產品定義）：
  * - 管理員：全部
  * - 財務：除公司／用戶設定及 WhatsApp，其餘全部開放
- * - 出報價：除公司／用戶設定、收款、財務、WhatsApp，其餘全部開放
+ * - 出報價：報價／聯絡人／模版；可看「自己負責項目」的應收／未收（不可看盈虧／公司財務）
  * - 使用者：項目工作板塊檢視／更新；不可見報價／金額／後加單；
  *   可否「新增工作行」由公司設定 updaterCanCreateScheduleItems 開關（預設開）
  * - Ledger「收支入帳」：與角色無關，預設全開；管理員於用戶頁逐人勾選 canCreateLedgerEntries
  * - 應收「登記收款」仍只限 manageFinance（管理員／財務）
+ * - 項目盈虧／財務報告只限 viewFinance（管理員／財務）
  */
 const CAPABILITIES = {
   manageUsers: ['ADMIN'],
   manageCompany: ['ADMIN'],
   manageWhatsApp: ['ADMIN'],
 
-  /** 收款／財務模組（出報價不可見） */
+  /** 公司／項目盈虧、Ledger 全覽、客戶應收彙總（出報價不可見） */
   viewFinance: ['ADMIN', 'FINANCE'],
   manageFinance: ['ADMIN', 'FINANCE'],
-  viewReceivables: ['ADMIN', 'FINANCE'],
+  /**
+   * 項目應收／未收（不含盈虧）。
+   * 出報價另受 canViewProjectReceivables（須為該項目負責人）限制。
+   */
+  viewReceivables: ['ADMIN', 'FINANCE', 'QUOTER'],
 
   /** 報價／聯絡人／模版／接受報價（財務＋出報價均可） */
   manageTemplates: ['ADMIN', 'FINANCE', 'QUOTER'],
@@ -51,6 +56,19 @@ export function requireCapability(user: SessionUser, capability: Capability) {
   if (!can(user, capability)) {
     throw new Error('權限不足')
   }
+}
+
+/**
+ * 可否檢視某項目的應收／未收。
+ * 管理員／財務：全部項目；出報價：僅 Project.ownerId === 自己。
+ */
+export function canViewProjectReceivables(
+  user: SessionUser | null | undefined,
+  projectOwnerId: string | null | undefined
+) {
+  if (!user || !can(user, 'viewReceivables')) return false
+  if (can(user, 'viewFinance')) return true
+  return Boolean(projectOwnerId && projectOwnerId === user.userId)
 }
 
 /**

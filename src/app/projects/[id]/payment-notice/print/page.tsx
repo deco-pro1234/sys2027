@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { can } from '@/lib/roles'
+import { canViewProjectReceivables } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { buildPaymentNoticeDocument } from '@/lib/payment-notice'
 import {
@@ -21,7 +21,6 @@ export default async function PaymentNoticePrintPage({
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
-  if (!can(session, 'viewReceivables') && !can(session, 'viewFinance')) redirect('/')
 
   const { id } = await params
 
@@ -33,6 +32,7 @@ export default async function PaymentNoticePrintPage({
     },
   })
   if (!project) notFound()
+  if (!canViewProjectReceivables(session, project.ownerId)) redirect(`/projects/${project.id}`)
 
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
 

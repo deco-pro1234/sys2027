@@ -1,4 +1,4 @@
-import { can } from '@/lib/roles'
+import { can, canViewProjectReceivables } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
 import { appPath } from '@/lib/app-url'
@@ -56,7 +56,7 @@ export const paymentNoticeSkill: WhatsAppSkill = {
       return {
         ok: false,
         kind: 'forbidden',
-        replyText: '你的帳號無權產生付款通知（需要財務／管理員）。',
+        replyText: '你的帳號無權產生付款通知（需要財務／管理員，或出報價且為該項目負責人）。',
       }
     }
 
@@ -92,6 +92,14 @@ export const paymentNoticeSkill: WhatsAppSkill = {
         ok: false,
         kind: 'need_info',
         replyText: `找到多個項目，請用完整編號指定：\n${list}`,
+      }
+    }
+
+    if (!canViewProjectReceivables(actor, resolved.ownerId)) {
+      return {
+        ok: false,
+        kind: 'forbidden',
+        replyText: `你不是項目 ${resolved.code} 的負責人，無法產生該項目付款通知。`,
       }
     }
 
