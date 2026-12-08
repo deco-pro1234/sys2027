@@ -11,6 +11,11 @@ import {
 } from '@/lib/whatsapp/pending'
 import { analyzeWhatsAppText } from '@/lib/whatsapp/ai/analyze'
 import { polishWhatsAppReply } from '@/lib/whatsapp/ai/polish'
+import {
+  appendDialogTurns,
+  formatDialogForPrompt,
+  getDialogTurns,
+} from '@/lib/whatsapp/dialog-context'
 import { getSkill } from '@/lib/whatsapp/skills/registry'
 import { buildHelpReply } from '@/lib/whatsapp/help-guide'
 import { recordOpsInteraction } from '@/lib/ops-log/write'
@@ -172,8 +177,22 @@ export async function processInboundEvent(payload: InboundPayload) {
   }
 
   const { actor, address } = resolved
+
+  const remember = async (userText: string, assistantText: string, intent?: string) => {
+    await appendDialogTurns({
+      address,
+      userId: actor.userId,
+      turns: [
+        { role: 'user', text: userText },
+        { role: 'assistant', text: assistantText, intent },
+      ],
+    })
+  }
+
   if (!text) {
-    await reply(address, buildHelpReply(actor, undefined, { phoneDigits: address }), eventId)
+    const help = buildHelpReply(actor, undefined, { phoneDigits: address })
+    await reply(address, help, eventId)
+    await remember('(空白)', help, 'help')
     logWa({
       actorUserId: actor.userId,
       kind: 'WA_EMPTY_HELP',
@@ -186,16 +205,21 @@ export async function processInboundEvent(payload: InboundPayload) {
 
   if (isConfirmText(text)) {
     await handleConfirm(actor, address, eventId)
+    await remember(text, '（確認）', 'confirm')
     return { handled: true, reason: 'confirm' }
   }
   if (isCancelText(text)) {
     await handleCancel(actor, address, eventId)
+    await remember(text, '已取消', 'cancel')
     return { handled: true, reason: 'cancel' }
   }
 
+  const recentTurns = await getDialogTurns(address)
+  const recentContext = formatDialogForPrompt(recentTurns)
+
   // New intent replaces any previous pending draft.
-  const analysis = await analyzeWhatsAppText(text)
-  const usedAi = analysis.notes === 'llm' || analysis.notes?.startsWith('short_code') === false
+  const analysis = await analyzeWhatsAppText(text, { recentContext })
+  const usedAi = Boolean(analysis.notes?.startsWith('llm'))
 
   if (analysis.intent === 'help' || analysis.intent === 'unknown') {
     const focusRaw = analysis.fields?.focusIntent
@@ -215,6 +239,7 @@ export async function processInboundEvent(payload: InboundPayload) {
           ].join('\n')
         : guide
     await reply(address, replyText, eventId)
+    await remember(text, replyText, analysis.intent)
     logWa({
       actorUserId: actor.userId,
       kind: analysis.intent === 'unknown' ? 'WA_UNKNOWN' : 'WA_HELP',
@@ -224,14 +249,20 @@ export async function processInboundEvent(payload: InboundPayload) {
         analysis.intent === 'unknown'
           ? `${actor.name} 訊息未能對應系統指令（notes=${analysis.notes || '—'}）`
           : `${actor.name} 查看幫助${focus ? `（focus=${focus}）` : ''}`,
-      metrics: { notes: analysis.notes, usedAi: Boolean(analysis.notes?.startsWith('llm')) },
+      metrics: {
+        notes: analysis.notes,
+        usedAi,
+        hadContext: Boolean(recentContext),
+      },
     })
     return { handled: true, reason: analysis.intent }
   }
 
   const skill = getSkill(analysis.intent)
   if (!skill) {
-    await reply(address, buildHelpReply(actor, undefined, { phoneDigits: address }), eventId)
+    const help = buildHelpReply(actor, undefined, { phoneDigits: address })
+    await reply(address, help, eventId)
+    await remember(text, help, analysis.intent)
     logWa({
       actorUserId: actor.userId,
       kind: 'WA_NO_SKILL',
@@ -243,16 +274,14 @@ export async function processInboundEvent(payload: InboundPayload) {
   }
 
   if (skill.capability && !can(actor, skill.capability)) {
-    await reply(
-      address,
-      [
-        `你的帳號無權使用「${skill.label}」。`,
-        `角色：${actor.role}`,
-        '',
-        '回「幫助」查看你可用的指令說明。',
-      ].join('\n'),
-      eventId
-    )
+    const replyText = [
+      `你的帳號無權使用「${skill.label}」。`,
+      `角色：${actor.role}`,
+      '',
+      '回「幫助」查看你可用的指令說明。',
+    ].join('\n')
+    await reply(address, replyText, eventId)
+    await remember(text, replyText, analysis.intent)
     logWa({
       actorUserId: actor.userId,
       kind: 'WA_FORBIDDEN',
@@ -266,6 +295,7 @@ export async function processInboundEvent(payload: InboundPayload) {
   const prepared = await skill.prepare(actor, analysis)
   if (!prepared.ok) {
     await reply(address, prepared.replyText, eventId)
+    await remember(text, prepared.replyText, analysis.intent)
     const outcome: OpsOutcome =
       prepared.kind === 'forbidden'
         ? 'FORBIDDEN'
@@ -278,20 +308,21 @@ export async function processInboundEvent(payload: InboundPayload) {
       outcome,
       intent: analysis.intent,
       narrative: `${actor.name}「${skill.label}」prepare=${prepared.kind}`,
-      metrics: { notes: analysis.notes, usedAi },
+      metrics: { notes: analysis.notes, usedAi, hadContext: Boolean(recentContext) },
     })
     return { handled: true, reason: prepared.kind }
   }
 
   if (prepared.immediate === true) {
     await reply(address, prepared.replyText, eventId)
+    await remember(text, prepared.replyText, analysis.intent)
     logWa({
       actorUserId: actor.userId,
       kind: 'WA_COMMAND',
       outcome: 'OK',
       intent: analysis.intent,
       narrative: `${actor.name} 即時完成「${skill.label}」`,
-      metrics: { notes: analysis.notes, immediate: true },
+      metrics: { notes: analysis.notes, immediate: true, usedAi },
     })
     return { handled: true, reason: 'immediate' }
   }
@@ -304,6 +335,7 @@ export async function processInboundEvent(payload: InboundPayload) {
     previewText: prepared.previewText,
   })
   await reply(address, prepared.previewText, eventId)
+  await remember(text, prepared.previewText, prepared.intent)
   logWa({
     actorUserId: actor.userId,
     kind: 'WA_AWAIT_CONFIRM',

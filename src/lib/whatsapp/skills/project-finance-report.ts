@@ -59,7 +59,14 @@ export const projectFinanceReportSkill: WhatsAppSkill = {
       return {
         ok: false,
         kind: 'need_info',
-        replyText: `${projectFinanceReportSkill.helpText}\n\n（請加上項目編號）`,
+        replyText: [
+          '明白，你想睇【項目財務報告】。',
+          '請回覆項目編號，例如：',
+          '· P2 P-2026-001',
+          '· 項目財報 P-2026-001',
+          '',
+          '唔記得編號可先回 P8 列出進行中項目。',
+        ].join('\n'),
       }
     }
 

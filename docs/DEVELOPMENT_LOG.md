@@ -19,6 +19,13 @@
 
 ## 2026-12-09
 
+### WA 粵語意圖＋短對話上下文（2026-12-09）
+
+- 問題：口語「可唔可以睇針對項目既財報／我想睇項目既報表」被判 unknown
+- 修：`analyze.ts` 加強粵語／財報启发式；高信心 heuristic 優先於 LLM unknown；欠編號時仍走 `project_finance_report`→問編號
+- `WhatsAppDialogContext`（30 分鐘 TTL）＋`dialog-context.ts`：最近數輪入 LLM；跟進只回編號可接上文
+- 幫助文案加「睇項目財報」例
+
 ### OpenRouter／設定頁 AI 模型（2026-12-09）
 
 - Env：`OPENAI_BASE_URL=https://openrouter.ai/api/v1`；預設文字 `openai/gpt-4o-mini`、Vision `google/gemini-2.5-flash`
