@@ -75,9 +75,19 @@ export const AI_TEXT_MODEL_OPTIONS: AiModelOption[] = [
 /** Vision: ledger OCR + quote scope OCR. */
 export const AI_VISION_MODEL_OPTIONS: AiModelOption[] = [
   {
+    id: 'openai/gpt-4o-mini',
+    label: 'OpenAI GPT-4o mini',
+    note: '報價／WhatsApp 截圖首選（較少 ToS 403）',
+  },
+  {
+    id: 'openai/gpt-4o',
+    label: 'OpenAI GPT-4o',
+    note: '手寫／複雜圖升級',
+  },
+  {
     id: 'qwen/qwen3-vl-30b-a3b-instruct',
     label: 'Qwen3 VL 30B-A3B',
-    note: 'OpenRouter 推薦 Vision（報價／收支 OCR 預設）',
+    note: '圖像強；截圖若 ToS 403 會改試 GPT',
   },
   {
     id: 'qwen/qwen3-vl-32b-instruct',
@@ -93,16 +103,6 @@ export const AI_VISION_MODEL_OPTIONS: AiModelOption[] = [
     id: 'qwen/qwen2.5-vl-72b-instruct',
     label: 'Qwen2.5 VL 72B',
     note: '大圖／複雜截圖升級',
-  },
-  {
-    id: 'openai/gpt-4o-mini',
-    label: 'OpenAI GPT-4o mini',
-    note: '穩陣後備；ToS 較少擋商業截圖',
-  },
-  {
-    id: 'openai/gpt-4o',
-    label: 'OpenAI GPT-4o',
-    note: '手寫／複雜圖升級',
   },
   {
     id: 'google/gemini-2.5-flash-lite',
@@ -121,8 +121,11 @@ export const AI_VISION_MODEL_OPTIONS: AiModelOption[] = [
   },
 ]
 
-/** Default Vision when env／公司未覆寫（OpenRouter 現成 id）。 */
-export const DEFAULT_AI_VISION_MODEL = 'qwen/qwen3-vl-30b-a3b-instruct'
+/**
+ * Default Vision when env／公司未覆寫。
+ * WhatsApp／通訊截圖經 OpenRouter 時，Qwen／Gemini 常回 ToS 403 → 預設用 GPT-4o-mini。
+ */
+export const DEFAULT_AI_VISION_MODEL = 'openai/gpt-4o-mini'
 
 /** Used when primary Vision hits 403 / provider policy. */
 export const AI_VISION_FALLBACK_MODEL = 'openai/gpt-4o-mini'
@@ -133,8 +136,21 @@ export function visionModelFallbackChain(primary: string, baseUrl?: string): str
   return [...new Set(chain.filter(Boolean))]
 }
 
+/**
+ * Quote scope OCR（WhatsApp 截圖）：優先 GPT，再試用戶設定嘅 Vision。
+ * 避免 Qwen／Gemini 先被 ToS 擋死再失敗。
+ */
+export function quoteOcrVisionChain(primary: string, baseUrl?: string): string[] {
+  const p = resolveAiModelId(primary, baseUrl)
+  return [...new Set(['openai/gpt-4o-mini', 'openai/gpt-4o', p].filter(Boolean))]
+}
+
 export function isProviderPolicyError(status?: number, detail?: string) {
-  if (status === 403) return true
+  if (status === 403 || status === 404) return true
   const d = String(detail || '').toLowerCase()
-  return /terms of service|prohibited|moderation|content.?policy|violat/i.test(d)
+  return (
+    /terms of service|prohibited|moderation|content.?policy|violat|no longer available|no provider serves/i.test(
+      d
+    )
+  )
 }

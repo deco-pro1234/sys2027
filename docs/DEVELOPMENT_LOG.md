@@ -19,6 +19,12 @@
 
 ## 2026-12-09
 
+### 報價 OCR：GPT 優先（ToS 403）（2026-12-09）
+
+- Qwen／Gemini 對 WhatsApp 截圖常 HTTP 403 ToS
+- 報價拆圖改 `quoteOcrVisionChain`：先 gpt-4o-mini → gpt-4o → 用戶設定
+- 預設 Vision 改回 `openai/gpt-4o-mini`；403 提示改貼文字
+
 ### Vision 支援 Qwen3 VL（2026-12-09）
 
 - 預設 Vision：`qwen/qwen3-vl-30b-a3b-instruct`（OpenRouter）
