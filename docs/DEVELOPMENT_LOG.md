@@ -19,6 +19,13 @@
 
 ## 2026-12-08
 
+### Whatappbot 接駁對齊（2026-12-08）
+
+- 入站：HMAC raw body → eventId 去重 → 先 2xx ack，再用 `after()` 處理業務（符合閘道 8s 時限）
+- `projectId` 與 `WA_PROJECT_ID` 不符則忽略；空白名單唔再 PUT（避免清空 Gateway）
+- 設定頁顯示完整 inbound URL 同管理台步驟；指南 PDF：`docs/reference/whatappbot-integration-guide.pdf`
+- 現場：Gateway `agent.connected=true`；生產缺 `WA_INBOUND_WEBHOOK_SECRET` 時 inbound 回 503（待管理台簽發密鑰寫入 Railway）
+
 ### Phase 5：WhatsApp 技能＋群組路由接線（2026-12-08）
 
 - `record_payment`／`add_project_update` 真技能；共用 `recordPaymentForActor`／`addProjectUpdateForActor`

@@ -11,7 +11,7 @@ function baseUrl() {
 }
 
 function projectToken() {
-  const token = process.env.WA_PROJECT_TOKEN
+  const token = process.env.WA_PROJECT_TOKEN?.trim()
   if (!token) throw new Error('WA_PROJECT_TOKEN is not set')
   return token
 }
