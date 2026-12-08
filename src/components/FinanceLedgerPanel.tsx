@@ -31,6 +31,10 @@ export default function FinanceLedgerPanel({
   companyIncome,
   companyExpense,
   showSummaryCards = true,
+  entryType = 'ALL',
+  title,
+  description,
+  createLabel,
 }: {
   canManage: boolean
   projects: LedgerProjectOption[]
@@ -43,7 +47,29 @@ export default function FinanceLedgerPanel({
   companyExpense: number
   /** 公司／項目 Ledger 結餘卡；非財務入帳者應關閉 */
   showSummaryCards?: boolean
+  /** Filter list + lock create form type */
+  entryType?: 'ALL' | 'INCOME' | 'EXPENSE'
+  title?: string
+  description?: string
+  createLabel?: string
 }) {
+  const filtered =
+    entryType === 'ALL' ? entries : entries.filter((e) => e.type === entryType)
+  const lockedType = entryType === 'INCOME' || entryType === 'EXPENSE' ? entryType : null
+  const heading =
+    title ||
+    (entryType === 'INCOME' ? '收入入帳' : entryType === 'EXPENSE' ? '支出入帳' : '收支入帳')
+  const blurb =
+    description ||
+    (entryType === 'INCOME'
+      ? '客戶收款請用「應收收款」或項目登記收款（會同步入帳）。其他收入亦可在此入帳。'
+      : entryType === 'EXPENSE'
+        ? '可勾選「應付款」列入應付清單；付清後再標已付並上傳憑證。'
+        : '所有實收／實支以 Ledger 為準。項目「登記收款」或此處「應收收款」都會入帳並沖應收；勿同一筆客款重複輸入。')
+  const buttonLabel =
+    createLabel ||
+    (entryType === 'INCOME' ? '＋ 新增收入' : entryType === 'EXPENSE' ? '＋ 新增支出' : '＋ 新增收支')
+
   return (
     <section className="space-y-4">
       {showSummaryCards ? (
@@ -76,30 +102,30 @@ export default function FinanceLedgerPanel({
       <div className="rounded-2xl border border-zinc-200 bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-900">收支入帳</h2>
-            <p className="mt-1 text-xs text-zinc-500">
-              所有實收／實支以 Ledger 為準。項目「登記收款」或此處「應收收款」都會入帳並沖應收；勿同一筆客款重複輸入。
-            </p>
+            <h2 className="text-sm font-semibold text-zinc-900">{heading}</h2>
+            <p className="mt-1 text-xs text-zinc-500">{blurb}</p>
           </div>
         </div>
 
         {canManage ? (
           <div className="mt-3">
-            <CollapsibleCreatePanel buttonLabel="＋ 新增收支">
+            <CollapsibleCreatePanel buttonLabel={buttonLabel}>
               <LedgerEntryForm
                 projects={projects}
                 incomeCategories={incomeCategories}
                 expenseCategories={expenseCategories}
+                defaultType={lockedType || 'EXPENSE'}
+                lockType={Boolean(lockedType)}
               />
             </CollapsibleCreatePanel>
           </div>
         ) : null}
 
-        {entries.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">尚無 Ledger 紀錄</p>
+        {filtered.length === 0 ? (
+          <p className="mt-3 text-sm text-zinc-500">尚無紀錄</p>
         ) : (
           <ul className="mt-3 divide-y divide-zinc-100 text-sm">
-            {entries.map((e) => (
+            {filtered.map((e) => (
               <li key={e.id} className="py-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>

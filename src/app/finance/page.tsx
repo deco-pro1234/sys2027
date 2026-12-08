@@ -9,11 +9,16 @@ import { resolveLedgerCategories } from '@/lib/ledger-categories'
 import FinanceReceivablesMonth from '@/components/FinanceReceivablesMonth'
 import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
 import FinancePayablesPanel from '@/components/FinancePayablesPanel'
+import FinanceTabNav from '@/components/FinanceTabNav'
 import {
   listOpenPayables,
   sumOpenPayables,
   type OpenPayableRow,
 } from '@/lib/accounts-payable'
+import {
+  parseFinanceTab,
+  type FinanceTab,
+} from '@/lib/finance-tabs'
 import {
   hkMonthRange,
   listProjectReceivableBudgets,
@@ -29,7 +34,7 @@ export const dynamic = 'force-dynamic'
 export default async function FinancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string }>
+  searchParams: Promise<{ month?: string; tab?: string }>
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
@@ -42,7 +47,19 @@ export default async function FinancePage({
   const { from, to } = hkMonthRange(year, month)
   const prev = shiftMonth(year, month, -1)
   const next = shiftMonth(year, month, 1)
+  const monthValue = monthInputValue(year, month)
   const canManage = canLedger
+
+  const allowedTabs: FinanceTab[] = ['overview']
+  if (canLedger || canViewFinance) {
+    allowedTabs.push('income', 'expense')
+  }
+  if (canViewFinance) allowedTabs.push('receivables')
+  if (canLedger || canViewFinance) allowedTabs.push('payables')
+  if (canLedger) allowedTabs.push('my-entries')
+  if (canViewFinance || canLedger) allowedTabs.push('reports')
+
+  const activeTab = parseFinanceTab(sp.tab, allowedTabs)
 
   let income = 0
   let expense = 0
@@ -75,6 +92,9 @@ export default async function FinancePage({
       size: number | null
     }>
   }[] = []
+  let myEntryRows: typeof ledgerRows = []
+  let myIncomeTotal = 0
+  let myExpenseTotal = 0
   let projectOptions: { id: string; code: string; title: string }[] = []
   let incomeCategories: string[] = []
   let expenseCategories: string[] = []
@@ -85,37 +105,38 @@ export default async function FinancePage({
     expenseCategories = resolveLedgerCategories('EXPENSE', company)
 
     if (canViewFinance) {
-      const [incomeAgg, expenseAgg, projectIncomeAgg, projectExpenseAgg, companyIncomeAgg, companyExpenseAgg, arRows] =
-        await Promise.all([
-          prisma.ledgerEntry.aggregate({
-            where: { type: 'INCOME' },
-            _sum: { amount: true },
-          }),
-          prisma.ledgerEntry.aggregate({
-            where: { type: 'EXPENSE' },
-            _sum: { amount: true },
-          }),
-          prisma.ledgerEntry.aggregate({
-            where: { type: 'INCOME', projectId: { not: null } },
-            _sum: { amount: true },
-          }),
-          prisma.ledgerEntry.aggregate({
-            where: { type: 'EXPENSE', projectId: { not: null } },
-            _sum: { amount: true },
-          }),
-          prisma.ledgerEntry.aggregate({
-            where: { type: 'INCOME', projectId: null },
-            _sum: { amount: true },
-          }),
-          prisma.ledgerEntry.aggregate({
-            where: { type: 'EXPENSE', projectId: null },
-            _sum: { amount: true },
-          }),
-          prisma.receivable.findMany({
-            where: { status: { not: 'WAIVED' } },
-            select: { amount: true, paidAmount: true },
-          }),
-        ])
+      const [
+        incomeAgg,
+        expenseAgg,
+        projectIncomeAgg,
+        projectExpenseAgg,
+        companyIncomeAgg,
+        companyExpenseAgg,
+        arRows,
+      ] = await Promise.all([
+        prisma.ledgerEntry.aggregate({ where: { type: 'INCOME' }, _sum: { amount: true } }),
+        prisma.ledgerEntry.aggregate({ where: { type: 'EXPENSE' }, _sum: { amount: true } }),
+        prisma.ledgerEntry.aggregate({
+          where: { type: 'INCOME', projectId: { not: null } },
+          _sum: { amount: true },
+        }),
+        prisma.ledgerEntry.aggregate({
+          where: { type: 'EXPENSE', projectId: { not: null } },
+          _sum: { amount: true },
+        }),
+        prisma.ledgerEntry.aggregate({
+          where: { type: 'INCOME', projectId: null },
+          _sum: { amount: true },
+        }),
+        prisma.ledgerEntry.aggregate({
+          where: { type: 'EXPENSE', projectId: null },
+          _sum: { amount: true },
+        }),
+        prisma.receivable.findMany({
+          where: { status: { not: 'WAIVED' } },
+          select: { amount: true, paidAmount: true },
+        }),
+      ])
 
       income = roundMoney(incomeAgg._sum.amount || 0)
       expense = roundMoney(expenseAgg._sum.amount || 0)
@@ -161,7 +182,7 @@ export default async function FinancePage({
       companyExpense = roundMoney(companyExpense)
     }
 
-    ledgerRows = entries.map((e) => ({
+    const mapEntry = (e: (typeof entries)[number]) => ({
       id: e.id,
       type: e.type,
       dateLabel: formatHkDate(e.date),
@@ -176,7 +197,28 @@ export default async function FinancePage({
         sourceName: a.sourceName,
         size: a.size,
       })),
-    }))
+    })
+
+    ledgerRows = entries.map(mapEntry)
+
+    if (canLedger) {
+      const mine = await prisma.ledgerEntry.findMany({
+        where: { createdById: session.userId },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        take: 100,
+        include: {
+          project: { select: { id: true, code: true, title: true } },
+          attachments: { orderBy: { createdAt: 'asc' } },
+        },
+      })
+      myEntryRows = mine.map(mapEntry)
+      for (const e of mine) {
+        if (e.type === 'INCOME') myIncomeTotal += e.amount
+        else myExpenseTotal += e.amount
+      }
+      myIncomeTotal = roundMoney(myIncomeTotal)
+      myExpenseTotal = roundMoney(myExpenseTotal)
+    }
 
     projectOptions = await prisma.project.findMany({
       where: { status: { in: ['ACTIVE', 'ON_HOLD'] } },
@@ -202,6 +244,15 @@ export default async function FinancePage({
   }
 
   const arOutstanding = roundMoney(Math.max(0, arBilled - arCollected))
+  const incomeCount = ledgerRows.filter((e) => e.type === 'INCOME').length
+  const expenseCount = ledgerRows.filter((e) => e.type === 'EXPENSE').length
+
+  const tabCounts: Partial<Record<FinanceTab, number>> = {
+    income: incomeCount,
+    expense: expenseCount,
+    payables: openPayables.length,
+    'my-entries': myEntryRows.length,
+  }
 
   return (
     <div className="space-y-4">
@@ -209,26 +260,9 @@ export default async function FinancePage({
         <h1 className="text-xl font-semibold text-zinc-900">財務</h1>
         <p className="mt-1 text-sm text-zinc-500">
           {canViewFinance
-            ? '現金帳以 Ledger 為準（含登記收款同步入帳）；應收另列尚欠。可查客戶應收與公司期間報表。'
-            : '只可入帳與查詢自己建立的帳目；公司／項目盈虧僅財務／管理員可見。'}
+            ? '收入／支出雙方總結；應收、應付分欄處理；報表可按期間產生 PDF。'
+            : '可入帳與查自己的帳目；公司總覽與應收僅財務／管理員可見。'}
         </p>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-zinc-800">
-          {canLedger ? (
-            <Link href="/finance/my-entries" className="underline">
-              我的帳目
-            </Link>
-          ) : null}
-          {canViewFinance ? (
-            <>
-              <Link href="/finance/report" className="underline">
-                公司財務報表
-              </Link>
-              <Link href="/finance/accounts" className="underline">
-                客戶應收查詢（聯絡人／公司名稱）
-              </Link>
-            </>
-          ) : null}
-        </div>
       </div>
 
       {dbError ? (
@@ -237,104 +271,158 @@ export default async function FinancePage({
         </div>
       ) : (
         <>
-          {canViewFinance ? (
-            <>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    應收合計
+          {/* 雙方總結：收入側 / 支出側 */}
+          <div className="grid gap-3 lg:grid-cols-2">
+            <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <h2 className="text-sm font-semibold text-zinc-900">收入側</h2>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    {canViewFinance ? '應收' : '我的收入'}
                   </div>
-                  <div className="mt-1 text-lg font-semibold text-zinc-900">
-                    {formatHkd(arBilled)}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    已收合計
-                  </div>
-                  <div className="mt-1 text-lg font-semibold text-zinc-900">
-                    {formatHkd(arCollected)}
+                  <div className="mt-1 text-sm font-semibold sm:text-lg">
+                    {formatHkd(canViewFinance ? arBilled : myIncomeTotal || income)}
                   </div>
                 </div>
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    未收合計
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    {canViewFinance ? '已收' : 'Ledger 收入'}
                   </div>
-                  <div className="mt-1 text-lg font-semibold text-zinc-900">
-                    {formatHkd(arOutstanding)}
+                  <div className="mt-1 text-sm font-semibold sm:text-lg">
+                    {formatHkd(canViewFinance ? arCollected : income)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    {canViewFinance ? '未收' : '—'}
+                  </div>
+                  <div className="mt-1 text-sm font-semibold sm:text-lg">
+                    {canViewFinance ? formatHkd(arOutstanding) : '—'}
                   </div>
                 </div>
               </div>
+              {canViewFinance ? (
+                <p className="mt-2 text-xs text-zinc-500">
+                  Ledger 收入 {formatHkd(income)}（含應收收款）
+                </p>
+              ) : null}
+            </section>
 
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Ledger 總收入
+            <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <h2 className="text-sm font-semibold text-zinc-900">支出側</h2>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    Ledger 支出
                   </div>
-                  <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(income)}</div>
-                  <p className="mt-1 text-[11px] text-zinc-500">含應收收款及其他收入入帳</p>
+                  <div className="mt-1 text-sm font-semibold sm:text-lg">{formatHkd(expense)}</div>
                 </div>
-                <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Ledger 總支出
-                  </div>
-                  <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(expense)}</div>
-                  <p className="mt-1 text-[11px] text-zinc-500">含未付應付款（已計盈虧）</p>
-                </div>
-                <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Ledger 結餘
-                  </div>
-                  <div className="mt-2 text-xl font-semibold text-zinc-900">
-                    {formatHkd(income - expense)}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                     應付未付
                   </div>
-                  <div className="mt-2 text-xl font-semibold text-zinc-900">
+                  <div className="mt-1 text-sm font-semibold sm:text-lg">
                     {formatHkd(openPayableTotal)}
                   </div>
                 </div>
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    結餘
+                  </div>
+                  <div className="mt-1 text-sm font-semibold sm:text-lg">
+                    {formatHkd(income - expense)}
+                  </div>
+                </div>
               </div>
-            </>
-          ) : (
-            <div className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
-              下方列表只顯示你建立的最近帳目。完整篩選與列印請到{' '}
-              <Link href="/finance/my-entries" className="font-semibold underline">
-                我的帳目
-              </Link>
-              。
-            </div>
-          )}
+              <p className="mt-2 text-xs text-zinc-500">支出含未付應付款（已計盈虧）</p>
+            </section>
+          </div>
 
-          <FinanceLedgerPanel
-            canManage={canManage}
-            projects={projectOptions}
-            incomeCategories={incomeCategories}
-            expenseCategories={expenseCategories}
-            entries={ledgerRows}
-            projectIncome={projectIncome}
-            projectExpense={projectExpense}
-            companyIncome={companyIncome}
-            companyExpense={companyExpense}
-            showSummaryCards={canViewFinance}
+          <FinanceTabNav
+            active={activeTab}
+            tabs={allowedTabs}
+            month={monthValue}
+            counts={tabCounts}
           />
 
-          {canLedger || canViewFinance ? (
-            <FinancePayablesPanel
-              items={openPayables}
-              total={openPayableTotal}
+          {activeTab === 'overview' ? (
+            <div className="space-y-4">
+              {canViewFinance ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                      項目相關 Ledger
+                    </div>
+                    <div className="mt-2 text-sm text-zinc-600">
+                      收入 {formatHkd(projectIncome)} · 支出 {formatHkd(projectExpense)}
+                    </div>
+                    <div className="mt-1 text-lg font-semibold text-zinc-900">
+                      結餘 {formatHkd(projectIncome - projectExpense)}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                      公司恆常 Ledger
+                    </div>
+                    <div className="mt-2 text-sm text-zinc-600">
+                      收入 {formatHkd(companyIncome)} · 支出 {formatHkd(companyExpense)}
+                    </div>
+                    <div className="mt-1 text-lg font-semibold text-zinc-900">
+                      結餘 {formatHkd(companyIncome - companyExpense)}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+              <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
+                <h2 className="text-sm font-semibold text-zinc-900">本頁分類</h2>
+                <p className="mt-2 text-xs text-zinc-500">
+                  「收入／支出」入帳；「應收款」跟客帳；「應付款」跟未付支出；「我的帳目」只看自己建立的；「財務報表」產生期間 PDF／客戶查詢。
+                </p>
+              </section>
+            </div>
+          ) : null}
+
+          {activeTab === 'income' ? (
+            <FinanceLedgerPanel
               canManage={canManage}
-              title={canViewFinance ? '應付款（未付）' : '我建立的應付款（未付）'}
+              projects={projectOptions}
+              incomeCategories={incomeCategories}
+              expenseCategories={expenseCategories}
+              entries={ledgerRows}
+              projectIncome={projectIncome}
+              projectExpense={projectExpense}
+              companyIncome={companyIncome}
+              companyExpense={companyExpense}
+              showSummaryCards={false}
+              entryType="INCOME"
             />
           ) : null}
 
-          {canViewFinance ? (
-            <>
+          {activeTab === 'expense' ? (
+            <FinanceLedgerPanel
+              canManage={canManage}
+              projects={projectOptions}
+              incomeCategories={incomeCategories}
+              expenseCategories={expenseCategories}
+              entries={ledgerRows}
+              projectIncome={projectIncome}
+              projectExpense={projectExpense}
+              companyIncome={companyIncome}
+              companyExpense={companyExpense}
+              showSummaryCards={false}
+              entryType="EXPENSE"
+            />
+          ) : null}
+
+          {activeTab === 'receivables' && canViewFinance ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-zinc-800">
+                <Link href="/finance/accounts" className="underline">
+                  客戶應收查詢（聯絡人／公司名稱）
+                </Link>
+              </div>
               <FinanceReceivablesMonth
-                monthValue={monthInputValue(year, month)}
+                monthValue={monthValue}
                 monthLabel={monthLabel(year, month)}
                 dueInMonthProjects={dueInMonthProjects}
                 dueInMonthTotal={dueInMonthTotal}
@@ -344,18 +432,102 @@ export default async function FinancePage({
                 nextMonth={monthInputValue(next.year, next.month)}
               />
               <p className="text-xs text-zinc-500">
-                按項目看餘款。登記收款或 Ledger「應收收款」都會入現金帳並沖期數。詳見{' '}
-                <Link href="/projects" className="underline">
-                  項目
-                </Link>
-                。
+                按項目看餘款。登記收款或 Ledger「應收收款」都會入現金帳並沖期數。
               </p>
-            </>
-          ) : (
-            <p className="text-xs text-zinc-500">
-              項目相關入帳亦可在項目頁操作。應收「登記收款」僅財務／管理員。
-            </p>
-          )}
+            </div>
+          ) : null}
+
+          {activeTab === 'payables' ? (
+            <FinancePayablesPanel
+              items={openPayables}
+              total={openPayableTotal}
+              canManage={canManage}
+              title={canViewFinance ? '應付款（未付）' : '我建立的應付款（未付）'}
+            />
+          ) : null}
+
+          {activeTab === 'my-entries' && canLedger ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-zinc-500">只顯示你建立的最近帳目。</p>
+                <Link
+                  href="/finance/my-entries"
+                  className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+                >
+                  篩選／產生列表
+                </Link>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    我的收入
+                  </div>
+                  <div className="mt-1 text-lg font-semibold">{formatHkd(myIncomeTotal)}</div>
+                </div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    我的支出
+                  </div>
+                  <div className="mt-1 text-lg font-semibold">{formatHkd(myExpenseTotal)}</div>
+                </div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    筆數
+                  </div>
+                  <div className="mt-1 text-lg font-semibold">{myEntryRows.length}</div>
+                </div>
+              </div>
+              <FinanceLedgerPanel
+                canManage={false}
+                projects={projectOptions}
+                incomeCategories={incomeCategories}
+                expenseCategories={expenseCategories}
+                entries={myEntryRows}
+                projectIncome={0}
+                projectExpense={0}
+                companyIncome={0}
+                companyExpense={0}
+                showSummaryCards={false}
+                entryType="ALL"
+                title="我建立的帳目"
+                description="完整日期篩選與 PDF／列印請用「篩選／產生列表」。"
+              />
+            </div>
+          ) : null}
+
+          {activeTab === 'reports' ? (
+            <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4">
+              <h2 className="text-sm font-semibold text-zinc-900">財務報表入口</h2>
+              <ul className="space-y-2 text-sm">
+                {canViewFinance ? (
+                  <>
+                    <li>
+                      <Link href="/finance/report" className="font-semibold underline">
+                        公司財務報表（按月／年／自訂期 PDF）
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/finance/accounts" className="font-semibold underline">
+                        客戶應收查詢／對帳／付款通知
+                      </Link>
+                    </li>
+                  </>
+                ) : null}
+                {canLedger ? (
+                  <li>
+                    <Link href="/finance/my-entries" className="font-semibold underline">
+                      我的帳目列表（篩選／列印）
+                    </Link>
+                  </li>
+                ) : null}
+                <li>
+                  <Link href="/projects" className="font-semibold underline">
+                    項目財務報告（於各項目產生）
+                  </Link>
+                </li>
+              </ul>
+            </section>
+          ) : null}
         </>
       )}
     </div>
