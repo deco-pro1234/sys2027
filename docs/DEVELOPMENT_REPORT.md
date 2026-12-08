@@ -62,8 +62,8 @@ Greenfield 工程作業系統，主線：
 | **2** | 手機 UI、聯絡人、公司、模版、期數、PDF、四角色 | ✅ 完成 |
 | **3** | 工作排程＋後加／減單（含 PDF／可改條款） | ✅ 完成 |
 | **3b** | 全站排程總覽（列表／月曆／雙 PDF；提醒渠道預留） | ✅ 完成 |
-| **4** | 收款入帳、收支／應收深 UI、項目財務總結 | 🟢 **Web 已打通**（WA 暫停） |
-| **5** | WhatsApp 催收上線＋多意圖指令（入帳／項目更新等） | 🟡 骨架已做，未打通營運 |
+| **4** | 收款入帳、收支／應收深 UI、項目財務總結 | ✅ Web 已打通 |
+| **5** | WhatsApp 催收上線＋多意圖指令（入帳／項目更新等） | 🟢 **程式已接**（待 Gateway env E2E） |
 | **6+** | AI 報價／時序草稿等（資料夠才做） | ⬜ 未開始 |
 
 ### Phase 2 已交付（驗收點）
@@ -105,7 +105,7 @@ Greenfield 工程作業系統，主線：
 3. 項目財務總結報告 PDF：應收／已收／未收／支出／粗利估算 ✅（`/projects/[id]/finance-report/print`；支出需先有 Ledger）
 4. 應收狀態與逾期展示；與 cron 提醒銜接（月視圖＋付款通知已有）✅
 5. （可選）`SCHEDULE_DUE` cron 真正出站＋ Resend email ⬜
-6. WhatsApp 接收款／入帳：**暫停**至本 Phase Web 穩後再一併做
+6. WhatsApp 接收款／入帳：✅ 技能已接 Web actions（見 Phase 5）
 
 #### Ledger 歸屬設計（2026-12-08 決策備忘 — 開工必讀）
 
@@ -165,17 +165,18 @@ B. 其他 Ledger（每筆都有 category）：
 
 **可選後續（非 v1 必要）：** `enum LedgerAttribution { PROJECT COMPANY }`；分類改 `LedgerCategory` 設定表；跨項目分攤一筆支出（進階，先不做）。
 
-### Phase 5（計劃 — 部分已做）
+### Phase 5（進行中 — 程式已接）
 
-| 已做 | 未做／待營運 |
+| 已做 | 待營運／部署 |
 |------|----------------|
-| Inbound HMAC＋去重＋入庫 | Gateway 正式註冊＋env 填齊並 E2E |
-| 白名單 → User／role | 出站催收規則全面上線驗證 |
-| AI／規則解析＋確認流 | 固定指令選單式 UX 完善 |
-| 技能：`create_contact` | 技能：`record_payment`、`add_project_update` |
-| 入帳／項目更新 stub 說明 | 真 handler＋與 Phase 4 action 共用 |
+| Inbound HMAC＋去重＋入庫 | Gateway 正式註冊＋`WA_*` env 填齊並 E2E |
+| 白名單 → User／role；設定頁同步 Routing | 出站催收／排程 digest 實機驗證 |
+| AI／規則解析＋確認流 | 固定指令選單式 UX 可再打磨 |
+| 技能：聯絡人／應收／逾期／付款通知／催收 | — |
+| 技能：`record_payment`、`add_project_update`（共用 Web lib） | — |
+| 項目群／大眾群 JID＋排程 digest cron | EMAIL／Resend 仍預留 |
 
-**建議：** Phase 4 與 WhatsApp「入帳」技能共用同一套 server action；不必等 WA 全通才做 Web 收款。
+**建議下一步：** 填 Railway `WA_PROJECT_TOKEN`／webhook secret → 設定頁探測＋同步 → 用白名單號碼實測「幫助／查應收／登記收款」。
 
 ---
 
@@ -218,10 +219,10 @@ B. 其他 Ledger（每筆都有 category）：
 
 ## 6. 建議下一步（優先序）
 
-1. **Phase 4（進行中）**：收款＋Ledger 分類／項目關聯入帳（Web）— **優先完成**
-2. **WhatsApp 每日提醒（可重開）**：項目營運 → 項目群（無則大眾群）；跨項目匯報 → 角色個人 DM。見 DEVELOPMENT_LOG「項目群＋大眾群 fallback」
-3. **排程提醒**：`SCHEDULE_DUE`／digest → WhatsApp；EMAIL → Resend（env 已預留）
-4. WA 固定指令後備＋收款／項目更新技能共用 Web actions（與 digest 可並行）
+1. **Phase 5 營運 E2E**：Railway 填 `WA_*` → Gateway 註冊 inbound → 設定頁同步 routing → 實機指令／cron
+2. **群組綁定**：公司大眾群＋重點項目專屬群；驗證排程 digest 路由
+3. **EMAIL／Resend**（可選）：`SCHEDULE_DUE` 雙渠道
+4. **Phase 6+**：AI 報價／時序草稿（資料夠才做）
 
 ---
 

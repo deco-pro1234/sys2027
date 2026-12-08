@@ -19,6 +19,14 @@
 
 ## 2026-12-08
 
+### Phase 5：WhatsApp 技能＋群組路由接線（2026-12-08）
+
+- `record_payment`／`add_project_update` 真技能；共用 `recordPaymentForActor`／`addProjectUpdateForActor`
+- `Project.whatsappGroupJid`、`CompanyProfile.whatsappDefaultGroupJid`；排程 digest → 項目群／大眾群
+- 設定 → WhatsApp：同步 Routing、探測 Gateway；項目概覽可綁群
+- Cron `/api/cron/reminders` 同時跑應收 DM＋排程群組 digest
+- 待部署：填 `WA_PROJECT_TOKEN`／`WA_INBOUND_WEBHOOK_SECRET` 後 E2E
+
 ### WhatsApp 提醒路由定案：項目群＋大眾群 fallback（2026-12-08）
 
 - **項目營運提示**（排程變更、日誌、D-5 工作預告）：有綁 `Project` 群 JID → 該項目群；未綁 → **大眾群組**
@@ -260,7 +268,9 @@
 
 - [x] Phase 4 Web：`recordPayment`＋`createLedgerEntry`（category 必填；可選 projectId）  
 - [x] `/finance` 與項目應收 tab 雙入口  
-- [ ] **WhatsApp 暫停** — Phase 4 穩後再接 `record_payment`／營運 E2E  
+- [x] WhatsApp `record_payment`／`add_project_update`＋群組路由／排程 digest  
+- [ ] **WhatsApp 營運 E2E** — Railway `WA_*`＋Gateway inbound 實機驗證  
+
 - [ ] 可選：財務報告按 category 分組；Ledger 編輯／刪除  
 
 （完成一項就在本檔頂部加一則新日誌。）

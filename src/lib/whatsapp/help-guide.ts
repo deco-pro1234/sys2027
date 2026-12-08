@@ -12,15 +12,15 @@ const SKILL_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
   query_overdue: ['逾期未收', '查過期未付'],
   payment_notice: ['付款通知 P-2026-001'],
   remind_receivables: ['發送收款提醒', '催收提醒'],
-  record_payment: ['入帳（即將開放）'],
-  add_project_update: ['項目更新（即將開放）'],
+  record_payment: ['登記收款（項目＋金額；可指定期數）'],
+  add_project_update: ['項目更新 P-xxx 內容…'],
 }
 
 const ROLE_BLURB: Record<UserRole, string> = {
-  ADMIN: '管理員：可用系統內全部已開放的 WhatsApp 指令（含財務查詢與催收）。',
-  FINANCE: '財務：可查應收／逾期、付款通知、發送催收提醒；可新建聯絡人。不可管理用戶／公司／WhatsApp 設定（請用網頁管理員）。',
-  QUOTER: '出報價：可新建聯絡人；項目日誌更新即將開放。不可查財務應收或發送催收。',
-  UPDATER: '項目日誌：僅可為項目代輸入更新（即將開放）。不可查財務或管理聯絡人。',
+  ADMIN: '管理員：可用系統內全部已開放的 WhatsApp 指令（含財務查詢、催收、登記收款與項目日誌）。',
+  FINANCE: '財務：可查應收／逾期、付款通知、發送催收提醒、登記收款；可新建聯絡人。不可管理用戶／公司／WhatsApp 設定（請用網頁管理員）。',
+  QUOTER: '出報價：可新建聯絡人、寫入項目日誌。不可查財務應收或發送催收／登記收款。',
+  UPDATER: '項目日誌：可為項目代輸入更新。不可查財務或管理聯絡人。',
 }
 
 function maskPhone(digits: string) {

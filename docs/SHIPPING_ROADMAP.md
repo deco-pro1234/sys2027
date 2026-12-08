@@ -68,22 +68,22 @@
   - 公司恆常：`projectId` null → 只進財務總覽，不進項目 P&amp;L
   - **不要**建假「公司開支」項目
 - 項目財務報告 PDF（合約／應收／Ledger／盈虧）✅ `/projects/[id]/finance-report/print`
-- WhatsApp 接線：⏸ 等本 Phase 完成後一併做
+- WhatsApp 接線：✅ 見 Phase 5
 - 詳見 [`DEVELOPMENT_REPORT.md`](./DEVELOPMENT_REPORT.md) §4「Ledger 歸屬設計」
 
-## Phase 5 — WhatsApp 催收＋AI 指令 ⏸ 暫停
-
-> **暫停至 Phase 4 完成後再一併開發**（2026-12-08）。骨架／查詢／催收已有的可保留；勿再開新 WA 功能 PR。
+## Phase 5 — WhatsApp 催收＋AI 指令 🟢 程式已接
 
 | 項目 | 狀態 |
 |------|------|
-| 通道：白名單 → 用戶／角色；`can()` | ✅ 程式已有 |
-| AI／規則解析＋確認後寫入 | ✅ 骨架 |
-| 「幫助」按角色權限說明 | ✅ 電話→角色→可用指令 |
+| 通道：白名單 → 用戶／角色；`can()` | ✅ |
+| AI／規則解析＋確認後寫入 | ✅ |
+| 「幫助」按角色權限說明 | ✅ |
 | 技能：新建聯絡人 | ✅ |
-| 技能：查本月／下月應收、查逾期 | ✅ 即時回覆 |
-| 技能：付款通知摘要＋PDF 連結 | ✅（Gateway 文字；PDF 開網頁） |
-| 技能：手動發送應收／逾期提醒 | ✅ 確認後發送 |
-| Cron：到期 24h＋當日逾期摘要 | ✅ 財務／管理員白名單 |
-| 技能：入帳、項目更新 | ⏸ 等 Phase 4 |
-| Gateway 營運 E2E／催收驗證 | ⏸ 等 Phase 4 |
+| 技能：查本月／下月應收、查逾期 | ✅ |
+| 技能：付款通知摘要＋PDF 連結 | ✅ |
+| 技能：手動發送應收／逾期提醒 | ✅ |
+| 技能：登記收款（共用 Web `recordPaymentForActor`） | ✅ |
+| 技能：項目日誌更新（共用 `addProjectUpdateForActor`） | ✅ |
+| Cron：應收 DM＋排程群組 digest（項目群→大眾群） | ✅ |
+| 設定頁：同步 Routing／探測 Gateway | ✅ |
+| Gateway 正式 env＋營運 E2E | 🟡 部署填 `WA_*` 後驗收 |

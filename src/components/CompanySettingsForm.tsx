@@ -27,6 +27,7 @@ type Profile = {
   watermarkDataUrl: string | null
   ledgerIncomeCategories?: string | null
   ledgerExpenseCategories?: string | null
+  whatsappDefaultGroupJid?: string | null
 }
 
 type Props = {
@@ -206,6 +207,21 @@ export default function CompanySettingsForm({ action, initial }: Props) {
           文件頁尾
         </label>
         <input name="footerText" defaultValue={initial.footerText || ''} className={inputClass} />
+      </div>
+
+      <div>
+        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          WhatsApp 大眾群組 JID
+        </label>
+        <input
+          name="whatsappDefaultGroupJid"
+          defaultValue={initial.whatsappDefaultGroupJid || ''}
+          placeholder="120363…@g.us"
+          className={inputClass}
+        />
+        <p className="mt-1 text-[11px] text-zinc-500">
+          項目未綁專屬群時，排程等營運提醒會發到此群；訊息會附項目編號以免混淆。
+        </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

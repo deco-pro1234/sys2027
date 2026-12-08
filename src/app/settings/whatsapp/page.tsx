@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
+import WhatsAppOpsPanel from '@/components/WhatsAppOpsPanel'
 
 export const dynamic = 'force-dynamic'
 
@@ -72,9 +73,21 @@ export default async function WhatsAppSettingsPage() {
         <p className="mt-4 text-xs text-zinc-500">
           Inbound URL（部署後）：
           <code className="rounded bg-zinc-100 px-1">/api/whatsapp/inbound</code>
-          。白名單用戶可用自然語言下指令（先支援新建聯絡人；入帳／項目更新骨架已預留）。寫入前會回摘要，回「確認」才執行；權限與網頁角色相同。
+          。白名單用戶可用自然語言指令（聯絡人、應收查詢、催收、登記收款、項目日誌等）。寫入前會回摘要，回「確認」才執行；權限與網頁角色相同。
         </p>
+        <ol className="mt-4 list-decimal space-y-1 pl-5 text-xs text-zinc-600">
+          <li>Railway 填齊 <code className="rounded bg-zinc-100 px-1">WA_PROJECT_TOKEN</code>、
+            <code className="rounded bg-zinc-100 px-1">WA_INBOUND_WEBHOOK_SECRET</code>、
+            <code className="rounded bg-zinc-100 px-1">APP_BASE_URL</code>
+          </li>
+          <li>於 Gateway 註冊 inbound webhook 指向上方 URL（HMAC secret 一致）</li>
+          <li>用戶頁填電話並加入白名單 → 按「同步 Routing」</li>
+          <li>公司設定大眾群 JID；需要時在項目頁綁專屬群</li>
+          <li>Cron：<code className="rounded bg-zinc-100 px-1">POST /api/cron/reminders</code>（Bearer CRON_SECRET）</li>
+        </ol>
       </section>
+
+      <WhatsAppOpsPanel />
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-5">
         <h2 className="text-sm font-semibold text-zinc-900">來自用戶的白名單</h2>

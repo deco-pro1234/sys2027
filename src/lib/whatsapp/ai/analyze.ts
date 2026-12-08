@@ -193,21 +193,51 @@ function heuristicAnalyze(text: string): AnalyzeResult {
   }
 
   if (wantsPayment) {
+    const projectCode = extractProjectKey(t)
+    const amountRaw =
+      lineField(t, ['金額', '收款', 'amount']) ||
+      (t.match(/(?:HK\$|HKD|\$)?\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:元|蚊)?/i)?.[1] ||
+        '')
+    const amount = amountRaw.replace(/,/g, '')
+    const receivableLabel = lineField(t, ['期數', '應收', 'label', 'installment'])
+    const paidAt =
+      lineField(t, ['日期', '收款日', 'paidAt', 'date']).match(/(\d{4}-\d{2}-\d{2})/)?.[1] ||
+      lineField(t, ['日期', '收款日', 'paidAt', 'date'])
+    const method = lineField(t, ['方法', '付款方法', 'method'])
+    const note = lineField(t, ['備註', '备注', 'note', 'remark'])
+    const missing = [
+      !projectCode ? 'projectCode' : '',
+      !(Number(amount) > 0) ? 'amount' : '',
+    ].filter(Boolean)
     return {
       intent: 'record_payment',
-      confidence: 0.6,
-      fields: {},
-      missing: [],
+      confidence: missing.length ? 0.55 : 0.85,
+      fields: { projectCode, amount, receivableLabel, paidAt, method, note },
+      missing,
       notes: 'heuristic_payment',
     }
   }
 
   if (wantsUpdate) {
+    const projectCode =
+      extractProjectKey(t) ||
+      (t.match(/項目更新\s+([A-Za-z0-9][\w\-./]*)/i)?.[1] || '')
+    let body =
+      lineField(t, ['內容', '日誌', '更新', 'body', 'content', 'note']) ||
+      ''
+    if (!body) {
+      const m = t.match(/項目更新\s+[A-Za-z0-9][\w\-./]*\s+([\s\S]+)/i)
+      if (m?.[1]) body = m[1].trim()
+    }
+    const missing = [
+      !projectCode ? 'projectCode' : '',
+      !body ? 'body' : '',
+    ].filter(Boolean)
     return {
       intent: 'add_project_update',
-      confidence: 0.6,
-      fields: {},
-      missing: [],
+      confidence: missing.length ? 0.55 : 0.85,
+      fields: { projectCode, body },
+      missing,
       notes: 'heuristic_update',
     }
   }
@@ -239,11 +269,13 @@ async function llmAnalyze(text: string): Promise<AnalyzeResult | null> {
   const system = `你是工程作業系統的 WhatsApp 指令解析器。只輸出 JSON，不要 markdown。
 意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | remind_receivables | help | unknown
 create_contact fields: name, companyName, title, phone, email, address, taxId, note
+record_payment fields: projectCode, amount, receivableLabel(期數可選), paidAt(YYYY-MM-DD可選), method, note
+add_project_update fields: projectCode, body
 query_receivables fields: month (YYYY-MM) 或 monthOffset (0本月/1下月/-1上月)
 payment_notice fields: projectCode
 remind_receivables / query_overdue: fields 可空
 若用戶只想知道怎麼做、資料不足，intent 可仍為該功能但 missing 列出缺欄，或 intent=help。
-「查應收／逾期／付款通知／催收提醒」優先於「入帳」。
+「查應收／逾期／付款通知／催收提醒」優先於「入帳／登記收款」。
 電話／email 請去掉多餘空白。粵語備註保留原文。`
 
   const controller = new AbortController()

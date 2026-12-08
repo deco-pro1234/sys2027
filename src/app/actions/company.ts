@@ -6,6 +6,9 @@ import { requireSession } from '@/lib/auth'
 import { requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
 import { normalizeCategorySettingsInput } from '@/lib/ledger-categories'
+import { normalizeGroupJid } from '@/lib/whatsapp/group-jid'
+import { upsertGroupTarget } from '@/lib/whatsapp/ops-routing'
+import { trySyncRoutingToGateway } from '@/lib/whatsapp/targets'
 import type { Prisma } from '@prisma/client'
 
 async function ensureCompany() {
@@ -31,6 +34,11 @@ export async function saveCompanyProfile(formData: FormData) {
     ? Math.min(60, Math.max(1, Math.round(Number(workingDaysRaw)) || 7))
     : 7
 
+  const existing = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const previousDefaultJid = existing?.whatsappDefaultGroupJid || null
+  const rawDefaultJid = String(formData.get('whatsappDefaultGroupJid') || '').trim()
+  const whatsappDefaultGroupJid = rawDefaultJid ? normalizeGroupJid(rawDefaultJid) : null
+
   const data: Prisma.CompanyProfileUpdateInput = {
     companyName: String(formData.get('companyName') || '').trim(),
     tagline: String(formData.get('tagline') || '').trim() || null,
@@ -45,6 +53,7 @@ export async function saveCompanyProfile(formData: FormData) {
       String(formData.get('defaultPaymentNoticeTerms') || '').trim() || null,
     paymentNoticeWorkingDays: workingDays,
     footerText: String(formData.get('footerText') || '').trim() || null,
+    whatsappDefaultGroupJid,
     ledgerIncomeCategories: normalizeCategorySettingsInput(
       String(formData.get('ledgerIncomeCategories') || '')
     ),
@@ -61,6 +70,13 @@ export async function saveCompanyProfile(formData: FormData) {
 
   await prisma.companyProfile.update({ where: { id: 'default' }, data })
 
+  await upsertGroupTarget({
+    jid: whatsappDefaultGroupJid,
+    previousJid: previousDefaultJid,
+    label: '大眾群組',
+  })
+  await trySyncRoutingToGateway()
+
   await writeAudit({
     entityType: 'CompanyProfile',
     entityId: 'default',
@@ -70,6 +86,7 @@ export async function saveCompanyProfile(formData: FormData) {
   })
 
   revalidatePath('/settings/company')
+  revalidatePath('/settings/whatsapp')
   revalidatePath('/quotes')
   revalidatePath('/projects')
   revalidatePath('/finance')
