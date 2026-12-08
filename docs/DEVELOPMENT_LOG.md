@@ -19,6 +19,13 @@
 
 ## 2026-12-08
 
+### AI：報價工程範圍 OCR（Phase A）（2026-12-09）
+
+- 新建／編輯報價：`QuoteForm`「由文件拆解工程」→ `POST /api/quotes/scope-ocr`
+- Vision 拆 `lines[]`（description／quantity；**unitPrice 預設 0**，僅文件明示價錢才填）＋可選 title／notes／warnings
+- 合併：附加或取代；琥珀色「AI 草稿」；**不自動存檔**
+- 實作：`src/lib/ai/quote-scope-ocr.ts`（最多 4 頁、40 行）
+
 ### AI：收支 OCR ＋ WhatsApp 過濾／美化（2026-12-08／09）
 
 - **收支**：加入附件後 `POST /api/finance/ledger-ocr` Vision 抽金額／日期；其餘摘要入備註；表單琥珀色標記 AI 欄，人手可改後才儲存
