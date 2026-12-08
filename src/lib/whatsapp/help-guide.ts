@@ -96,6 +96,7 @@ export function buildRoleHelpGuide(
       '發送短代號即可（中文全名仍可用）：',
       '· P（或「拉取」）→ 報表／PDF 清單（P1–P8）',
       '· U（或「上傳」）→ 入帳／聯絡人／日誌（U1–U4）',
+      '· PW（或「重設密碼」）→ 重設你的登入密碼',
       ...(remindLines.length ? ['', '提醒：', ...remindLines] : []),
       '',
       '回「H」可再看此提示。',

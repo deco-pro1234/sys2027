@@ -18,6 +18,7 @@ export type WhatsAppIntent =
   | 'pull_menu'
   | 'upload_menu'
   | 'open_ledger_entry'
+  | 'reset_password'
   | 'help'
   | 'unknown'
 
