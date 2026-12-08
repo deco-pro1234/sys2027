@@ -2,12 +2,15 @@ import { bufferToWebp, imageDataUrl } from '@/lib/media/server-webp'
 import {
   aiApiKey,
   aiBaseUrl,
+  aiRequestHeaders,
   resolveAiTextModel,
   resolveAiVisionModel,
 } from '@/lib/ai/config'
 import {
+  explainProviderPolicyError,
   isProviderPolicyError,
-  visionModelFallbackChain,
+  quoteOcrVisionChain,
+  TOS_PASTE_HINT,
 } from '@/lib/ai/models'
 
 export type QuoteScopeLineDraft = {
@@ -164,10 +167,7 @@ async function chatJson(input: {
   try {
     const res = await fetch(`${aiBaseUrl()}/chat/completions`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers: aiRequestHeaders(),
       body: JSON.stringify({
         model: input.model,
         temperature: 0,
@@ -182,10 +182,22 @@ async function chatJson(input: {
 
     const rawBody = await res.text()
     if (!res.ok) {
-      let detail = rawBody.slice(0, 400)
+      let detail = rawBody.slice(0, 500)
+      let providerName: string | null = null
       try {
-        const j = JSON.parse(rawBody) as { error?: { message?: string; code?: string } }
-        detail = j.error?.message || j.error?.code || detail
+        const j = JSON.parse(rawBody) as {
+          error?: {
+            message?: string
+            code?: string | number
+            metadata?: { provider_name?: string | null; reasons?: unknown }
+          }
+        }
+        detail = j.error?.message || String(j.error?.code || detail)
+        providerName =
+          j.error?.metadata?.provider_name != null
+            ? String(j.error.metadata.provider_name)
+            : null
+        if (providerName) detail = `${detail} [provider=${providerName}]`
       } catch {
         /* keep text */
       }
@@ -200,7 +212,10 @@ async function chatJson(input: {
         return chatJson({ ...input, attempt: attempt + 1 })
       }
       const nextModels = (input.fallbackModels || []).filter((m) => m && m !== input.model)
-      if (nextModels.length && isProviderPolicyError(res.status, detail)) {
+      if (
+        nextModels.length &&
+        (isProviderPolicyError(res.status, detail) || res.status >= 500 || res.status === 429)
+      ) {
         const [next, ...rest] = nextModels
         await new Promise((r) => setTimeout(r, 400))
         return chatJson({
@@ -209,6 +224,14 @@ async function chatJson(input: {
           fallbackModels: rest,
           attempt: 1,
         })
+      }
+      if (isProviderPolicyError(res.status, detail)) {
+        return {
+          ok: false,
+          error: explainProviderPolicyError(detail),
+          detail: [detail, TOS_PASTE_HINT].filter(Boolean).join(' — '),
+          httpStatus: res.status,
+        }
       }
       return fail
     }
@@ -267,7 +290,7 @@ async function transcribeImages(dataUrls: string[]): Promise<
   { ok: true; text: string; warnings: string[] } | QuoteScopeOcrFailure
 > {
   const visionModel = await resolveAiVisionModel()
-  const [primary, ...fallbacks] = visionModelFallbackChain(visionModel, aiBaseUrl())
+  const [primary, ...fallbacks] = quoteOcrVisionChain(visionModel, aiBaseUrl())
   const system = `你是香港活動製作／舞台／展覽工程公司的「商業報價草稿」抄錄器。輸入是客戶工程範圍清單或通訊截圖，用途僅限內部報價單起草。只輸出 JSON：
 {"text":"完整抄錄的繁中／英文原文（保留日期、尺寸、括號價錢、粵語口語）","warnings":["看不清之處"]}
 規則：盡量逐字抄錄工程項目、數量、尺寸、價錢；多圖按順序合併，用空行分隔；不要改寫成正式報價；不要虛構看不清的字；不要輸出與工程無關的閒聊。`
@@ -352,7 +375,7 @@ export async function extractQuoteScope(input: {
     if (!ocr.ok) {
       // Fallback: single-shot vision structure (older path) before giving up.
       const visionModel = await resolveAiVisionModel()
-      const [primary, ...fallbacks] = visionModelFallbackChain(visionModel, aiBaseUrl())
+      const [primary, ...fallbacks] = quoteOcrVisionChain(visionModel, aiBaseUrl())
       const fallback = await chatJson({
         model: primary,
         system: DOMAIN_SYSTEM,

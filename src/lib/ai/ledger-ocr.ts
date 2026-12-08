@@ -1,5 +1,5 @@
 import { bufferToWebp, imageDataUrl } from '@/lib/media/server-webp'
-import { aiApiKey, aiBaseUrl, resolveAiVisionModel } from '@/lib/ai/config'
+import { aiApiKey, aiBaseUrl, aiRequestHeaders, resolveAiVisionModel } from '@/lib/ai/config'
 import { isProviderPolicyError, visionModelFallbackChain } from '@/lib/ai/models'
 
 export type LedgerOcrResult = {
@@ -91,10 +91,7 @@ export async function extractLedgerFieldsFromImage(input: {
     try {
       const res = await fetch(`${aiBaseUrl()}/chat/completions`, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
+        headers: aiRequestHeaders(),
         body: JSON.stringify({
           model,
           temperature: 0,

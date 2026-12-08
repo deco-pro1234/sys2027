@@ -100,6 +100,24 @@ export function aiProviderLabel() {
   return base.replace(/^https?:\/\//, '').split('/')[0] || 'Custom'
 }
 
+/** Headers for OpenAI-compatible APIs (OpenRouter recommends Referer + X-Title). */
+export function aiRequestHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${aiApiKey()}`,
+    'Content-Type': 'application/json',
+  }
+  if (aiBaseUrl().includes('openrouter.ai')) {
+    const referer = (
+      process.env.APP_BASE_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      'https://sys2027.up.railway.app'
+    ).replace(/\/$/, '')
+    headers['HTTP-Referer'] = referer
+    headers['X-Title'] = 'deco-sys'
+  }
+  return headers
+}
+
 /** Status payload for ADMIN settings (never includes the key). */
 export async function getAiSettingsStatus() {
   const overrides = await loadAiModelOverrides(true)
