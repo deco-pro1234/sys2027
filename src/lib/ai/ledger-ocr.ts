@@ -1,5 +1,5 @@
 import { bufferToWebp, imageDataUrl } from '@/lib/media/server-webp'
-import { aiApiKey, aiBaseUrl, aiVisionModel } from '@/lib/ai/config'
+import { aiApiKey, aiBaseUrl, resolveAiVisionModel } from '@/lib/ai/config'
 
 export type LedgerOcrResult = {
   amount: number | null
@@ -61,6 +61,7 @@ export async function extractLedgerFieldsFromImage(input: {
 }): Promise<LedgerOcrResult | null> {
   const apiKey = aiApiKey()
   if (!apiKey) return null
+  const visionModel = await resolveAiVisionModel()
 
   const converted = await bufferToWebp(input.buffer)
   const dataUrl = imageDataUrl(converted.buffer, converted.mimeType)
@@ -92,7 +93,7 @@ export async function extractLedgerFieldsFromImage(input: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: aiVisionModel(),
+        model: visionModel,
         temperature: 0,
         response_format: { type: 'json_object' },
         messages: [

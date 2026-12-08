@@ -182,6 +182,12 @@ model CompanyProfile {
    * WhatsApp 大眾群組 JID（…@g.us）。項目未綁專屬群時，營運提醒 fallback 至此。
    */
   whatsappDefaultGroupJid String?
+  /**
+   * OpenRouter／OpenAI-compatible model IDs (optional overrides).
+   * Empty → use OPENAI_MODEL / OPENAI_VISION_MODEL env. API key stays in env only.
+   */
+  aiTextModel     String?
+  aiVisionModel   String?
   logoDataUrl     String? // data:image/...;base64
   watermarkDataUrl String?
   footerText      String?

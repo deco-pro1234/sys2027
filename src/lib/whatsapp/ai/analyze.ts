@@ -466,14 +466,12 @@ type AiJson = {
 }
 
 async function llmAnalyze(text: string): Promise<AnalyzeResult | null> {
-  const apiKey = process.env.OPENAI_API_KEY || process.env.WA_AI_API_KEY
+  const { aiApiKey, aiBaseUrl, resolveAiTextModel } = await import('@/lib/ai/config')
+  const apiKey = aiApiKey()
   if (!apiKey) return null
 
-  const base = (process.env.OPENAI_BASE_URL || process.env.WA_AI_BASE_URL || 'https://api.openai.com/v1').replace(
-    /\/$/,
-    ''
-  )
-  const model = process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'gpt-4o-mini'
+  const base = aiBaseUrl()
+  const model = await resolveAiTextModel()
 
   const system = `你是工程作業系統的 WhatsApp 指令過濾器。只輸出 JSON，不要 markdown。
 任務：把用戶自然句映射到系統 intent／fields（等同短代號格式），以便後端執行。

@@ -19,6 +19,12 @@
 
 ## 2026-12-09
 
+### OpenRouter／設定頁 AI 模型（2026-12-09）
+
+- Env：`OPENAI_BASE_URL=https://openrouter.ai/api/v1`；預設文字 `openai/gpt-4o-mini`、Vision `google/gemini-2.5-flash`
+- 設定 → **AI**：顯示接駁狀態；下拉覆寫文字／Vision（存 `CompanyProfile.aiTextModel`／`aiVisionModel`）；**API key 只在 env**
+- `src/lib/ai/config.ts` 讀公司覆寫（30s cache）→ OCR／WA／週檢討
+
 ### 運作日誌＋週檢討（O1–O3）（2026-12-09）
 
 - 表：`OpsInteractionLog`／`OpsReviewReport`（migration `20261209010000_ops_interaction_log`）

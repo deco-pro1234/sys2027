@@ -47,6 +47,18 @@
 | `PORT` | Railway 通常會自動注入，不用手填 |
 | `NODE_ENV` | `production`（一般自動） |
 
+### AI／OpenRouter（可選）
+
+| 變數 | 說明 | 建議 |
+|------|------|------|
+| `OPENAI_API_KEY` | OpenRouter 或 OpenAI key | `sk-or-v1-…` |
+| `OPENAI_BASE_URL` | API 根路徑 | `https://openrouter.ai/api/v1` |
+| `OPENAI_MODEL` | 文字（WA／美化／週檢討） | `openai/gpt-4o-mini` |
+| `OPENAI_VISION_MODEL` | 圖像 OCR／報價拆解 | `google/gemini-2.5-flash` |
+
+無 key 時：網頁與 WhatsApp 短代號／規則仍可用；OCR 與 AI 過濾停用。  
+模型亦可於 **設定 → AI** 覆寫（**唔會**存 API key）。
+
 > 不要把真實密鑰 commit 進 Git。
 
 ---
