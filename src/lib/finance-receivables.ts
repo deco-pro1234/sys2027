@@ -2,6 +2,10 @@ import { prisma } from '@/lib/prisma'
 import { roundMoney } from '@/lib/money'
 import { hkDayStart, hkMonthRange, hkParts } from '@/lib/schedule-hub'
 import { formatHkDate } from '@/lib/working-days'
+import {
+  earliestSetupStartsAt,
+  resolveProjectCardDate,
+} from '@/lib/project-card'
 
 export { hkMonthRange, hkParts }
 
@@ -148,6 +152,12 @@ export async function listProjectReceivableBudgets(opts: {
           createdAt: true,
           customer: { select: { name: true, companyName: true } },
           owner: { select: { name: true } },
+          scheduleItems: {
+            where: { kind: 'SET' },
+            select: { kind: true, startsAt: true },
+            orderBy: { startsAt: 'asc' },
+            take: 1,
+          },
         },
       },
     },
@@ -208,7 +218,11 @@ export async function listProjectReceivableBudgets(opts: {
       projectId: acc.project.id,
       code: acc.project.code,
       title: acc.project.title,
-      displayDate: acc.project.startDate || acc.project.createdAt,
+      displayDate: resolveProjectCardDate({
+        setupStartsAt: earliestSetupStartsAt(acc.project.scheduleItems),
+        startDate: acc.project.startDate,
+        createdAt: acc.project.createdAt,
+      }),
       companyName: acc.project.customer?.companyName ?? null,
       customerName: acc.project.customer?.name ?? null,
       ownerName: acc.project.owner?.name ?? null,

@@ -6,7 +6,7 @@ export type ProjectListCardData = {
   id: string
   code: string
   title: string
-  /** Prefer start date; callers may pass createdAt as fallback. */
+  /** Prefer Set／進場 date, then startDate, then createdAt. */
   date: Date | null | undefined
   customerName?: string | null
   companyName?: string | null

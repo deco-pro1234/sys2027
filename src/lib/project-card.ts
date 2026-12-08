@@ -1,9 +1,41 @@
 import { formatHkDate } from '@/lib/working-days'
 
+/** Schedule kind used as the project card primary date (Set／進場搭建). */
+export const PROJECT_CARD_SETUP_KIND = 'SET'
+
+/**
+ * Date for project cards:
+ * 1) earliest Set／進場搭建 schedule startsAt
+ * 2) project startDate
+ * 3) project createdAt
+ */
+export function resolveProjectCardDate(opts: {
+  setupStartsAt?: Date | string | null
+  startDate?: Date | string | null
+  createdAt?: Date | string | null
+}) {
+  return opts.setupStartsAt || opts.startDate || opts.createdAt || null
+}
+
+/** Earliest SET schedule start among items (or null). */
+export function earliestSetupStartsAt(
+  items: Array<{ kind: string; startsAt: Date | string }> | null | undefined
+) {
+  if (!items?.length) return null
+  let best: Date | null = null
+  for (const item of items) {
+    if (item.kind !== PROJECT_CARD_SETUP_KIND) continue
+    const d = item.startsAt instanceof Date ? item.startsAt : new Date(item.startsAt)
+    if (Number.isNaN(d.getTime())) continue
+    if (!best || d.getTime() < best.getTime()) best = d
+  }
+  return best
+}
+
 /** Headline: 日期／報價標題 */
 export function projectCardHeadline(
   title: string,
-  date: Date | null | undefined
+  date: Date | string | null | undefined
 ) {
   const dateLabel = formatHkDate(date)
   return dateLabel !== '—' ? `${dateLabel}／${title}` : title

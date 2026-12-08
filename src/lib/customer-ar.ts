@@ -1,6 +1,10 @@
 import { prisma } from '@/lib/prisma'
 import { roundMoney } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
+import {
+  earliestSetupStartsAt,
+  resolveProjectCardDate,
+} from '@/lib/project-card'
 
 /** Normalize contact companyName for matching / URLs (trim, collapse space, lower). */
 export function normalizeCompanyName(raw: string | null | undefined) {
@@ -87,6 +91,7 @@ function mapProjects(
     createdAt?: Date
     customer?: { name: string; companyName: string | null } | null
     owner?: { name: string } | null
+    scheduleItems?: Array<{ kind: string; startsAt: Date }>
     receivables: Array<{
       id: string
       label: string
@@ -120,7 +125,11 @@ function mapProjects(
         code: p.code,
         title: p.title,
         status: p.status,
-        displayDate: p.startDate || p.createdAt || null,
+        displayDate: resolveProjectCardDate({
+          setupStartsAt: earliestSetupStartsAt(p.scheduleItems),
+          startDate: p.startDate,
+          createdAt: p.createdAt,
+        }),
         companyName: p.customer?.companyName ?? null,
         customerName: p.customer?.name ?? null,
         ownerName: p.owner?.name ?? null,
@@ -153,6 +162,12 @@ export async function loadContactArStatement(customerId: string): Promise<Custom
           receivables: { orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }] },
           customer: { select: { name: true, companyName: true } },
           owner: { select: { name: true } },
+          scheduleItems: {
+            where: { kind: 'SET' },
+            select: { kind: true, startsAt: true },
+            orderBy: { startsAt: 'asc' },
+            take: 1,
+          },
         },
         orderBy: { updatedAt: 'desc' },
       },
@@ -204,6 +219,12 @@ export async function loadCompanyNameArStatement(
           receivables: { orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }] },
           customer: { select: { name: true, companyName: true } },
           owner: { select: { name: true } },
+          scheduleItems: {
+            where: { kind: 'SET' },
+            select: { kind: true, startsAt: true },
+            orderBy: { startsAt: 'asc' },
+            take: 1,
+          },
         },
         orderBy: { updatedAt: 'desc' },
       },
