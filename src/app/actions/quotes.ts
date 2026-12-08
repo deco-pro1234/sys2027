@@ -15,6 +15,15 @@ import {
   type InstallmentInput,
 } from '@/lib/installments'
 import { resolveOwnerId } from '@/lib/staff'
+import { enqueueNotify, notifyFinanceStaff } from '@/lib/reminders/event-notify'
+
+const QUOTE_STATUS_ZH: Record<string, string> = {
+  DRAFT: '草稿',
+  SENT: '已送出',
+  ACCEPTED: '已接受',
+  REJECTED: '已拒絕',
+  VOID: '已作廢',
+}
 
 export type QuoteLineInput = {
   description: string
@@ -146,6 +155,16 @@ export async function createQuote(formData: FormData) {
     actorId: session.userId,
   })
 
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `quote:create:${quote.id}`,
+      headline: `【新增報價】${quote.number} ${title}`,
+      lines: [`合計約 ${quoteTotal.toFixed(2)}（詳見報價頁）`],
+      linkPath: `/quotes/${quote.id}`,
+      actorName: session.name,
+    })
+  )
+
   revalidatePath('/quotes')
   redirect(`/quotes/${quote.id}`)
 }
@@ -247,6 +266,19 @@ export async function setQuoteStatus(quoteId: string, status: QuoteStatus) {
     summary: `報價 ${quote.number} → ${status}`,
     actorId: session.userId,
   })
+
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `quote:status:${quoteId}:${status}`,
+      headline: `【報價狀態】${quote.number} ${quote.title}`,
+      lines: [
+        `${QUOTE_STATUS_ZH[quote.status] || quote.status} → ${QUOTE_STATUS_ZH[status] || status}`,
+        status === 'VOID' || status === 'REJECTED' ? '（作廢／拒絕）' : '',
+      ].filter(Boolean),
+      linkPath: `/quotes/${quoteId}`,
+      actorName: session.name,
+    })
+  )
 
   revalidatePath('/quotes')
   revalidatePath(`/quotes/${quoteId}`)
@@ -394,6 +426,20 @@ export async function acceptQuote(quoteId: string, formData?: FormData) {
     projectId: result.project.id,
     actorId: session.userId,
   })
+
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `quote:accept:${quote.id}`,
+      headline: `【報價確認】${quote.number} → 已接受`,
+      lines: [
+        `訂單 ${result.order.number}／項目 ${result.project.code}`,
+        `合計 ${total.toFixed(2)} · 負責人 ${ownerUser?.name || ownerId}`,
+      ],
+      linkPath: `/projects/${result.project.id}`,
+      actorName: session.name,
+      projectId: result.project.id,
+    })
+  )
 
   revalidatePath('/quotes')
   revalidatePath('/projects')

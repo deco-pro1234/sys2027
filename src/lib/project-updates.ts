@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
 import type { SessionUser } from '@/lib/auth'
+import { enqueueNotify, notifyProjectOpsGroup } from '@/lib/reminders/event-notify'
 
 export type ProjectUpdateInput = {
   projectId: string
@@ -34,6 +35,17 @@ export async function addProjectUpdateForActor(actor: SessionUser, input: Projec
     summary: `項目日誌：${body.slice(0, 80)}`,
     actorId: actor.userId,
   })
+
+  enqueueNotify(() =>
+    notifyProjectOpsGroup({
+      projectId: input.projectId,
+      eventKey: `log:${update.id}`,
+      headline: `【日誌更新】${project.code} ${project.title}`,
+      lines: [body.slice(0, 200)],
+      linkPath: `/projects/${input.projectId}`,
+      actorName: actor.name,
+    })
+  )
 
   return { update, project }
 }
