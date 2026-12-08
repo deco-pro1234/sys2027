@@ -6,8 +6,8 @@ import { scheduleKindLabel } from '@/lib/schedule'
 import { appPath } from '@/lib/app-url'
 import { dispatchWhatsAppReminder, type DigestDispatchResult } from './dispatch-whatsapp'
 
-/** Default: remind from calendar day of start through 5 days before (inclusive window = today … today+5). */
-export const SCHEDULE_PREVIEW_DAYS = 5
+/** Default: remind from calendar day of start through 7 days before (inclusive window = today … today+7). */
+export const SCHEDULE_PREVIEW_DAYS = 7
 
 export type ScheduleDigestResult = DigestDispatchResult
 
@@ -36,7 +36,7 @@ function formatItemLine(item: { startsAt: Date; kind: string; title: string; loc
 
 /**
  * Daily group ops digest: incomplete schedule items starting within the next N days
- * (default 5 = D-5 工作預告), routed to project WhatsApp group (fallback: company default).
+ * (default 7 = D-7 工作預告), routed to project WhatsApp group (fallback: company default).
  *
  * Not yet covered here (later phases): event-driven 排程變更 / 日誌更新 notifications.
  */

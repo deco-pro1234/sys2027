@@ -4,7 +4,7 @@ import { runScheduleDigestPass } from '@/lib/reminders/schedule-digest'
 import { runOpenItemsDigestPass } from '@/lib/reminders/open-items-digest'
 
 /**
- * Cron: receivable due/overdue DMs + schedule D-5 group digests + open-items DMs.
+ * Cron: receivable due/overdue DMs + schedule D-7 group digests + open-items DMs.
  * Protect with CRON_SECRET header: Authorization: Bearer <CRON_SECRET>
  */
 export async function POST(request: Request) {
