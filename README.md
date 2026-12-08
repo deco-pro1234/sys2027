@@ -80,5 +80,5 @@ Do **not** open a second WhatsApp Web client in this app.
 | 2 Mobile + PDF + installments + contacts + company + templates + 4 roles + branding | Done |
 | 3 Schedule + change-order（含 PDF／條款） | Done |
 | 3b Schedule hub（列表／月曆／雙 PDF／提醒預留） | Done |
-| 4 Receivables + ledger（項目／公司雙歸屬） | **Next**（設計已寫入 DEVELOPMENT_REPORT） |
+| 4 Receivables + ledger（分類＋可選項目） | **Web done**；WA 暫停至本 Phase 後 |
 | 5 WhatsApp collection + AI commands | Partial（骨架＋新建聯絡人） |

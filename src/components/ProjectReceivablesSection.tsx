@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { updateReceivableDueDate } from '@/app/actions/finance'
+import { recordPayment, updateReceivableDueDate } from '@/app/actions/finance'
 import { formatHkd } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
 
@@ -20,18 +20,23 @@ function toDateInput(iso: string | null) {
   return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' })
 }
 
+function todayHkInput() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' })
+}
+
 export default function ProjectReceivablesSection({
   projectId,
   items,
-  canEditDueDates,
+  canManage,
 }: {
   projectId: string
   items: ReceivableRow[]
-  canEditDueDates: boolean
+  canManage: boolean
 }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [payingId, setPayingId] = useState<string | null>(null)
 
   async function saveDue(id: string, value: string) {
     setPending(true)
@@ -46,13 +51,27 @@ export default function ProjectReceivablesSection({
     }
   }
 
+  async function savePayment(id: string, form: HTMLFormElement) {
+    setPending(true)
+    setError('')
+    try {
+      await recordPayment(projectId, id, new FormData(form))
+      setPayingId(null)
+      form.reset()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '入帳失敗')
+    } finally {
+      setPending(false)
+    }
+  }
+
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-zinc-900">應收帳（依報價期數）</h2>
           <p className="mt-1 text-xs text-zinc-500">
-            各期應付日期用於生成付款通知（對比發出日：已到期未付／未到期餘數）。
+            登記收款會更新已付金額；與 Ledger 收支分開，避免雙重計算。
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -78,6 +97,8 @@ export default function ProjectReceivablesSection({
           {items.map((r) => {
             const remaining = Math.max(0, r.amount - r.paidAmount)
             const editing = editingId === r.id
+            const paying = payingId === r.id
+            const canPay = canManage && r.status !== 'WAIVED' && remaining > 0.009
             return (
               <li key={r.id} className="space-y-2 py-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -92,18 +113,91 @@ export default function ProjectReceivablesSection({
                       {r.dueDate ? formatHkDate(new Date(r.dueDate)) : '未設定'}
                     </div>
                   </div>
-                  {canEditDueDates ? (
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => setEditingId(editing ? null : r.id)}
-                      className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
-                    >
-                      {editing ? '取消' : '改應付日'}
-                    </button>
+                  {canManage ? (
+                    <div className="flex flex-wrap gap-2">
+                      {canPay ? (
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => {
+                            setPayingId(paying ? null : r.id)
+                            setEditingId(null)
+                          }}
+                          className="rounded-lg bg-zinc-900 px-2 py-1 text-xs font-semibold text-white"
+                        >
+                          {paying ? '取消' : '登記收款'}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => {
+                          setEditingId(editing ? null : r.id)
+                          setPayingId(null)
+                        }}
+                        className="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
+                      >
+                        {editing ? '取消' : '改應付日'}
+                      </button>
+                    </div>
                   ) : null}
                 </div>
-                {editing && canEditDueDates ? (
+                {paying && canPay ? (
+                  <form
+                    className="grid gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3 sm:grid-cols-2"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      void savePayment(r.id, e.currentTarget)
+                    }}
+                  >
+                    <label className="text-xs">
+                      <span className="mb-1 block text-zinc-500">收款金額</span>
+                      <input
+                        type="number"
+                        name="amount"
+                        min="0.01"
+                        step="0.01"
+                        max={remaining}
+                        defaultValue={remaining}
+                        required
+                        className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+                      />
+                    </label>
+                    <label className="text-xs">
+                      <span className="mb-1 block text-zinc-500">收款日期</span>
+                      <input
+                        type="date"
+                        name="paidAt"
+                        defaultValue={todayHkInput()}
+                        required
+                        className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+                      />
+                    </label>
+                    <label className="text-xs">
+                      <span className="mb-1 block text-zinc-500">方法（可選）</span>
+                      <input
+                        name="method"
+                        placeholder="轉帳／支票…"
+                        className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+                      />
+                    </label>
+                    <label className="text-xs">
+                      <span className="mb-1 block text-zinc-500">備註（可選）</span>
+                      <input
+                        name="note"
+                        className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={pending}
+                      className="rounded-xl bg-zinc-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 sm:col-span-2 sm:w-auto"
+                    >
+                      確認收款
+                    </button>
+                  </form>
+                ) : null}
+                {editing && canManage ? (
                   <form
                     className="flex flex-wrap items-end gap-2"
                     onSubmit={(e) => {

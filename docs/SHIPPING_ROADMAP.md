@@ -59,18 +59,21 @@
 | 公司預設 | `defaultPaymentNoticeTerms`、`paymentNoticeWorkingDays` |
 | 財務按月應收 | `/finance` 查本月／下月到期尚欠（同一 Receivable） |
 
-## Phase 4 — 收款＋收支總結 🟡
+## Phase 4 — 收款＋收支總結 🟢 Web 已打通
 
-- 對應應收登記收款（Payment）⬜ — 與 Ledger 分開，避免雙重收入
-- Ledger 收入／支出 UI（**分類必填 + 可選項目關聯**）⬜
+- 對應應收登記收款（Payment）✅ — 與 Ledger 分開，避免雙重收入
+- Ledger 收入／支出 UI（**分類必填 + 可選項目關聯**）✅
   - 每筆：`category` 必填（項目／公司共用分類清單）
-  - 項目線：再填 `projectId` → 進項目財務報告（可按分類下鑽）
+  - 項目線：再填 `projectId` → 進項目財務報告
   - 公司恆常：`projectId` null → 只進財務總覽，不進項目 P&amp;L
   - **不要**建假「公司開支」項目
 - 項目財務報告 PDF（合約／應收／Ledger／盈虧）✅ `/projects/[id]/finance-report/print`
+- WhatsApp 接線：⏸ 等本 Phase 完成後一併做
 - 詳見 [`DEVELOPMENT_REPORT.md`](./DEVELOPMENT_REPORT.md) §4「Ledger 歸屬設計」
 
-## Phase 5 — WhatsApp 催收＋AI 指令 🟡
+## Phase 5 — WhatsApp 催收＋AI 指令 ⏸ 暫停
+
+> **暫停至 Phase 4 完成後再一併開發**（2026-12-08）。骨架／查詢／催收已有的可保留；勿再開新 WA 功能 PR。
 
 | 項目 | 狀態 |
 |------|------|
@@ -82,5 +85,5 @@
 | 技能：付款通知摘要＋PDF 連結 | ✅（Gateway 文字；PDF 開網頁） |
 | 技能：手動發送應收／逾期提醒 | ✅ 確認後發送 |
 | Cron：到期 24h＋當日逾期摘要 | ✅ 財務／管理員白名單 |
-| 技能：入帳、項目更新 | ⬜ stub |
-| Gateway 營運 E2E／催收驗證 | ⬜ 待 token 與真機 |
+| 技能：入帳、項目更新 | ⏸ 等 Phase 4 |
+| Gateway 營運 E2E／催收驗證 | ⏸ 等 Phase 4 |

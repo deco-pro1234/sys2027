@@ -19,6 +19,19 @@
 
 ## 2026-12-08
 
+### 優先序：WhatsApp 暫停至 Phase 4 完成
+
+- 先完成 Phase 4 Web 收款＋Ledger 入帳
+- WhatsApp 營運／`record_payment` 技能等 Phase 4 完成後再一併開發（接同一 actions）
+
+### Phase 4 Web：收款＋Ledger 入帳
+
+- `recordPayment`：應收登記收款（Payment＋paidAmount／status）；不寫 Ledger INCOME
+- `createLedgerEntry`：`category` 必填；可選 `projectId`（空＝公司恆常）
+- `/finance`：項目／公司 Ledger 摘要＋入帳表單＋近期列表
+- 項目「應收」tab：登記收款＋項目 Ledger 入帳
+- 分類清單：`src/lib/ledger-categories.ts`
+
 ### Phase 4 決策：Ledger 分類＋可選項目關聯
 
 - **每筆收支都要有分類** `category`（項目線與公司線同一套）
@@ -169,7 +182,7 @@
 
 | 項目 | 備忘 |
 |------|------|
-| 財務頁 | 僅總收支加總；收款／Ledger UI = Phase 4（雙歸屬已定案） |
+| 財務頁 | Phase 4 Web 已有收款／Ledger 入帳；WA 暫停 |
 | Ledger 歸屬 | 每筆必有 category；projectId 可選關聯；禁止假「公司開支」項目 |
 | 後加單確認後改條款 | 故意禁止；只 PENDING 可「改內容」 |
 | WA 與 Web 權限 | 同一 `can()`；勿另開 WA 權限表 |
@@ -181,10 +194,9 @@
 
 ## 下次開工建議 checklist
 
-- [ ] Phase 4：`recordPayment`（應收線）＋ `createLedgerEntry`（category 必填；可選 projectId）  
-- [ ] `/finance` 與項目頁雙入口表單；共用分類固定清單 v1  
-- [ ] 把 WA `record_payment` stub 接到 `recordPayment`（先收款，非 Ledger）  
-- [ ] 真機測 WA inbound（需 `WA_PROJECT_TOKEN`、`WA_INBOUND_WEBHOOK_SECRET`）  
-- [ ] 可選：WA「說明／固定格式」指令選單（唔靠 AI）  
+- [x] Phase 4 Web：`recordPayment`＋`createLedgerEntry`（category 必填；可選 projectId）  
+- [x] `/finance` 與項目應收 tab 雙入口  
+- [ ] **WhatsApp 暫停** — Phase 4 穩後再接 `record_payment`／營運 E2E  
+- [ ] 可選：財務報告按 category 分組；Ledger 編輯／刪除  
 
 （完成一項就在本檔頂部加一則新日誌。）

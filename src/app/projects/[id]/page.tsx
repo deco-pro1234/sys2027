@@ -15,9 +15,11 @@ import ProjectDetailTabNav from '@/components/ProjectDetailTabNav'
 import ProjectScheduleSection from '@/components/ProjectScheduleSection'
 import ProjectChangeOrderSection from '@/components/ProjectChangeOrderSection'
 import ProjectReceivablesSection from '@/components/ProjectReceivablesSection'
+import ProjectLedgerSection from '@/components/ProjectLedgerSection'
 import ProjectLogSection from '@/components/ProjectLogSection'
 import ProjectBillingProgress, { sumQuoteLines } from '@/components/ProjectBillingProgress'
 import ProjectStatusPanel from '@/components/ProjectStatusPanel'
+import { formatHkDate } from '@/lib/working-days'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,6 +53,7 @@ export default async function ProjectDetailPage({
         },
       },
       receivables: { orderBy: { createdAt: 'asc' } },
+      ledgerEntries: { orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 50 },
       changeOrders: {
         orderBy: { createdAt: 'desc' },
         include: {
@@ -84,6 +87,7 @@ export default async function ProjectDetailPage({
   const paidTotal = project.receivables.reduce((s, r) => s + r.paidAmount, 0)
   const canUpdate = can(session, 'updateProjectLog')
   const canSeeFinance = can(session, 'viewReceivables')
+  const canManageFinance = can(session, 'manageFinance')
   const canSeeQuotes = can(session, 'viewQuotes')
   const canManageChangeOrders = can(session, 'manageQuotes')
   const canChangeOwner = ['ADMIN', 'FINANCE', 'QUOTER'].includes(session.role)
@@ -373,18 +377,34 @@ export default async function ProjectDetailPage({
       ) : null}
 
       {activeTab === 'receivables' && canSeeFinance ? (
-        <ProjectReceivablesSection
-          projectId={project.id}
-          canEditDueDates={can(session, 'manageFinance')}
-          items={project.receivables.map((r) => ({
-            id: r.id,
-            label: r.label,
-            status: r.status,
-            amount: r.amount,
-            paidAmount: r.paidAmount,
-            dueDate: r.dueDate ? r.dueDate.toISOString() : null,
-          }))}
-        />
+        <div className="space-y-4">
+          <ProjectReceivablesSection
+            projectId={project.id}
+            canManage={canManageFinance}
+            items={project.receivables.map((r) => ({
+              id: r.id,
+              label: r.label,
+              status: r.status,
+              amount: r.amount,
+              paidAmount: r.paidAmount,
+              dueDate: r.dueDate ? r.dueDate.toISOString() : null,
+            }))}
+          />
+          <ProjectLedgerSection
+            projectId={project.id}
+            projectCode={project.code}
+            projectTitle={project.title}
+            canManage={canManageFinance}
+            entries={project.ledgerEntries.map((e) => ({
+              id: e.id,
+              type: e.type,
+              dateLabel: formatHkDate(e.date),
+              amount: e.amount,
+              category: e.category,
+              note: e.note,
+            }))}
+          />
+        </div>
       ) : null}
 
       {activeTab === 'audit' && (canSeeQuotes || canSeeFinance) ? (
