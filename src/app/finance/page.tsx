@@ -54,6 +54,13 @@ export default async function FinancePage({
     category: string | null
     note: string | null
     project: { id: string; code: string; title: string } | null
+    attachments: Array<{
+      id: string
+      fileUrl: string
+      fileName: string | null
+      sourceName: string | null
+      size: number | null
+    }>
   }[] = []
   let projectOptions: { id: string; code: string; title: string }[] = []
   let incomeCategories: string[] = []
@@ -67,7 +74,10 @@ export default async function FinancePage({
     const entries = await prisma.ledgerEntry.findMany({
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       take: 80,
-      include: { project: { select: { id: true, code: true, title: true } } },
+      include: {
+        project: { select: { id: true, code: true, title: true } },
+        attachments: { orderBy: { createdAt: 'asc' } },
+      },
     })
     for (const e of entries) {
       if (e.type === 'INCOME') {
@@ -95,6 +105,13 @@ export default async function FinancePage({
       category: e.category,
       note: e.note,
       project: e.project,
+      attachments: e.attachments.map((a) => ({
+        id: a.id,
+        fileUrl: a.fileUrl,
+        fileName: a.fileName,
+        sourceName: a.sourceName,
+        size: a.size,
+      })),
     }))
 
     projectOptions = await prisma.project.findMany({

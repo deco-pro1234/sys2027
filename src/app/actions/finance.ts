@@ -188,3 +188,27 @@ export async function createLedgerEntry(formData: FormData) {
   revalidateFinancePaths(projectId)
   return entry.id
 }
+
+export async function deleteLedgerAttachment(ledgerEntryId: string, attachmentId: string) {
+  const session = await requireSession()
+  requireCapability(session, 'manageFinance')
+
+  const existing = await prisma.attachment.findFirst({
+    where: { id: attachmentId, ledgerEntryId },
+    include: { ledgerEntry: { select: { projectId: true } } },
+  })
+  if (!existing) throw new Error('附件不存在')
+
+  await prisma.attachment.delete({ where: { id: attachmentId } })
+
+  await writeAudit({
+    entityType: 'Attachment',
+    entityId: attachmentId,
+    projectId: existing.ledgerEntry?.projectId ?? existing.projectId,
+    action: 'DELETE',
+    summary: `刪除收支附件：${existing.sourceName || existing.fileName || attachmentId}`,
+    actorId: session.userId,
+  })
+
+  revalidateFinancePaths(existing.ledgerEntry?.projectId ?? existing.projectId)
+}

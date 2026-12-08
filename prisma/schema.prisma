@@ -439,8 +439,9 @@ model LedgerEntry {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
-  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  createdBy User?    @relation(fields: [createdById], references: [id])
+  project     Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdBy   User?        @relation(fields: [createdById], references: [id])
+  attachments Attachment[]
 
   @@index([projectId, date])
   @@index([type, date])
@@ -480,18 +481,21 @@ model Attachment {
   mimeType       String?
   size           Int?
   note           String?
-  /** 原始檔名／來源（例如 drawing.pdf p.2） */
+  /** 原始檔名／來源（例如 drawing.pdf p.2）；Ledger 附件可作使用者自訂顯示名稱 */
   sourceName     String?
   projectId      String?
   quoteId        String?
   scheduleItemId String?
+  ledgerEntryId  String?
   createdAt      DateTime @default(now())
 
   project      Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   scheduleItem ScheduleItem? @relation(fields: [scheduleItemId], references: [id], onDelete: Cascade)
+  ledgerEntry  LedgerEntry?  @relation(fields: [ledgerEntryId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
   @@index([scheduleItemId])
+  @@index([ledgerEntryId])
 }
 
 model WhatsAppTarget {
