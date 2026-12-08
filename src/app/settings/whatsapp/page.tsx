@@ -51,9 +51,10 @@ export default async function WhatsAppSettingsPage() {
     title: string
     whatsappGroupJid: string | null
   }> = []
+  let recentGroupJids: Array<{ jid: string; lastSeenAt: string; sampleText: string | null }> = []
   let dbError = ''
   try {
-    const [targetRows, company, projects] = await Promise.all([
+    const [targetRows, company, projects, inboundRows] = await Promise.all([
       prisma.whatsAppTarget.findMany({ orderBy: [{ kind: 'asc' }, { label: 'asc' }] }),
       prisma.companyProfile.findUnique({
         where: { id: 'default' },
@@ -65,10 +66,36 @@ export default async function WhatsAppSettingsPage() {
         take: 80,
         select: { id: true, code: true, title: true, whatsappGroupJid: true },
       }),
+      prisma.inboundWhatsAppEvent.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 120,
+        select: { payload: true, createdAt: true },
+      }),
     ])
     targets = targetRows
     defaultGroupJid = company?.whatsappDefaultGroupJid ?? null
     projectGroups = projects
+
+    const seen = new Map<string, { jid: string; lastSeenAt: string; sampleText: string | null }>()
+    for (const row of inboundRows) {
+      const p = row.payload as {
+        chatType?: string
+        chatId?: string
+        text?: string | null
+      } | null
+      if (!p || p.chatType !== 'group') continue
+      const jid = String(p.chatId || '')
+        .trim()
+        .toLowerCase()
+      if (!jid.endsWith('@g.us') || seen.has(jid)) continue
+      seen.set(jid, {
+        jid,
+        lastSeenAt: row.createdAt.toISOString(),
+        sampleText: p.text ? String(p.text).slice(0, 40) : null,
+      })
+      if (seen.size >= 12) break
+    }
+    recentGroupJids = [...seen.values()]
   } catch (error) {
     dbError = error instanceof Error ? error.message : 'database_unavailable'
   }
@@ -196,7 +223,11 @@ export default async function WhatsAppSettingsPage() {
         </p>
       </section>
 
-      <WhatsAppGroupBindPanel defaultGroupJid={defaultGroupJid} projects={projectGroups} />
+      <WhatsAppGroupBindPanel
+        defaultGroupJid={defaultGroupJid}
+        projects={projectGroups}
+        recentGroupJids={recentGroupJids}
+      />
 
       <WhatsAppOpsPanel />
 
