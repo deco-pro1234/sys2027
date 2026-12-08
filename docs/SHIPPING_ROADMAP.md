@@ -56,6 +56,7 @@
 | 應付日期 | 確認報價時各期帶 dueDate；項目內可改 |
 | 付款通知 PDF | 已到期未付 + 未到期餘數；中英條款；N 工作日 |
 | 公司預設 | `defaultPaymentNoticeTerms`、`paymentNoticeWorkingDays` |
+| 財務按月應收 | `/finance` 查本月／下月到期尚欠（同一 Receivable） |
 
 ## Phase 4 — 收款＋收支總結 ⬜ Next
 
