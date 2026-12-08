@@ -45,7 +45,7 @@ export default function ProjectLedgerSection({
         <div>
           <h2 className="text-sm font-semibold text-zinc-900">項目收支（Ledger）</h2>
           <p className="mt-1 text-xs text-zinc-500">
-            本項目成本／雜項收支（與財務頁掛同一項目的 Ledger 相同資料）。客戶期數請用下方「登記收款」。
+            在此入帳無需勾選關聯，會直接計入本項目結算（與財務頁勾選本項目相同）。客戶期數請用「登記收款」。
           </p>
         </div>
       </div>
