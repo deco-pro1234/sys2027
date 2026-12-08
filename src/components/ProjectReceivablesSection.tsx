@@ -28,10 +28,13 @@ export default function ProjectReceivablesSection({
   projectId,
   items,
   canManage,
+  showFinanceReport = false,
 }: {
   projectId: string
   items: ReceivableRow[]
   canManage: boolean
+  /** 項目盈虧報告僅財務／管理員 */
+  showFinanceReport?: boolean
 }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -75,12 +78,14 @@ export default function ProjectReceivablesSection({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/projects/${projectId}/finance-report/print`}
-            className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold text-zinc-800"
-          >
-            財務報告
-          </Link>
+          {showFinanceReport ? (
+            <Link
+              href={`/projects/${projectId}/finance-report/print`}
+              className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold text-zinc-800"
+            >
+              財務報告
+            </Link>
+          ) : null}
           <Link
             href={`/projects/${projectId}/payment-notice/print`}
             className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"

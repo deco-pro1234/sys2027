@@ -75,6 +75,7 @@ export default async function FinancePage({
     expenseCategories = resolveLedgerCategories('EXPENSE', company)
 
     const entries = await prisma.ledgerEntry.findMany({
+      where: canViewFinance ? undefined : { createdById: session.userId },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       take: 80,
       include: {
@@ -142,18 +143,20 @@ export default async function FinancePage({
         <p className="mt-1 text-sm text-zinc-500">
           {canViewFinance
             ? 'Ledger 收支、按項目應收、客戶／公司名稱應收查詢與整筆分拆收款。'
-            : 'Ledger 收支入帳（分類＋可選項目）。應收款預算僅財務／管理員可見。'}
+            : '只可入帳與查詢自己建立的帳目；公司／項目盈虧僅財務／管理員可見。'}
         </p>
-        {canViewFinance ? (
-          <p className="mt-2">
-            <Link
-              href="/finance/accounts"
-              className="text-sm font-semibold text-zinc-800 underline"
-            >
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-zinc-800">
+          {canLedger ? (
+            <Link href="/finance/my-entries" className="underline">
+              我的帳目
+            </Link>
+          ) : null}
+          {canViewFinance ? (
+            <Link href="/finance/accounts" className="underline">
               客戶應收查詢（聯絡人／公司名稱）
             </Link>
-          </p>
-        ) : null}
+          ) : null}
+        </div>
       </div>
 
       {dbError ? (
@@ -162,28 +165,38 @@ export default async function FinancePage({
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Ledger 總收入
+          {canViewFinance ? (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                  Ledger 總收入
+                </div>
+                <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(income)}</div>
               </div>
-              <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(income)}</div>
+              <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                  Ledger 總支出
+                </div>
+                <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(expense)}</div>
+              </div>
+              <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                  Ledger 結餘
+                </div>
+                <div className="mt-2 text-xl font-semibold text-zinc-900">
+                  {formatHkd(income - expense)}
+                </div>
+              </div>
             </div>
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Ledger 總支出
-              </div>
-              <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(expense)}</div>
+          ) : (
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
+              下方列表只顯示你建立的最近帳目。完整篩選與列印請到{' '}
+              <Link href="/finance/my-entries" className="font-semibold underline">
+                我的帳目
+              </Link>
+              。
             </div>
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Ledger 結餘
-              </div>
-              <div className="mt-2 text-xl font-semibold text-zinc-900">
-                {formatHkd(income - expense)}
-              </div>
-            </div>
-          </div>
+          )}
 
           <FinanceLedgerPanel
             canManage={canManage}
@@ -195,6 +208,7 @@ export default async function FinancePage({
             projectExpense={projectExpense}
             companyIncome={companyIncome}
             companyExpense={companyExpense}
+            showSummaryCards={canViewFinance}
           />
 
           {canViewFinance ? (
