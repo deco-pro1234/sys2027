@@ -18,18 +18,35 @@ export type RecentGroupJid = {
   sampleText: string | null
 }
 
+export type InboundStats = {
+  total: number
+  groupCount: number
+  dmCount: number
+  lastAt: string | null
+}
+
 export default function WhatsAppGroupBindPanel({
   defaultGroupJid,
   projects,
   recentGroupJids = [],
+  routedGroupJids = [],
+  inboundStats,
 }: {
   defaultGroupJid: string | null
   projects: ProjectGroupRow[]
   recentGroupJids?: RecentGroupJid[]
+  routedGroupJids?: string[]
+  inboundStats?: InboundStats
 }) {
   const [pending, startTransition] = useTransition()
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+
+  const defaultNormalized = (defaultGroupJid || '').trim().toLowerCase()
+  const defaultInRouting = Boolean(
+    defaultNormalized && routedGroupJids.some((j) => j === defaultNormalized)
+  )
+  const needsSyncDefault = Boolean(defaultNormalized && !defaultInRouting)
 
   function run(label: string, fn: () => Promise<void>) {
     setError('')
@@ -54,6 +71,10 @@ export default function WhatsAppGroupBindPanel({
     }
   }
 
+  const lastInboundLabel = inboundStats?.lastAt
+    ? new Date(inboundStats.lastAt).toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })
+    : null
+
   return (
     <section className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5">
       <div>
@@ -64,19 +85,50 @@ export default function WhatsAppGroupBindPanel({
           Gateway。
         </p>
         <p className="mt-2 text-xs text-zinc-500">
-          <strong>怎樣取得群組 JID：</strong>WhatsApp App／邀請連結本身唔會顯示。請確保已配對嘅 WhatsApp
-          號碼<strong>已加入該群</strong>，然後喺群入面隨便發一句（或等其他人發言）。系統收到入站後，下面「最近入站群組」會出現{' '}
-          <code className="rounded bg-zinc-100 px-1">…@g.us</code>，複製貼上即可。
+          <strong>點解「最近入站群組」會空：</strong>閘道只會把<strong>已寫入 routing 嘅群組
+          JID</strong>轉發到本系統 webhook。未綁定嘅群，即使 bot 已入群、你喺群入面發咗句，入站都唔會到——所以列表唔可以用嚟「首次發現」新群
+          JID。
+        </p>
+        <p className="mt-2 text-xs text-zinc-500">
+          <strong>正確取得 JID：</strong>WhatsApp App／邀請連結唔會顯示{' '}
+          <code className="rounded bg-zinc-100 px-1">…@g.us</code>
+          。請向負責 local-agent（已配對 WhatsApp）嘅同事，喺 agent／WhatsApp Web 該群 chat id
+          複製完整 JID，貼去下面欄位 → 儲存 → 再按「同步 Routing」。之後該群有人發言，「最近入站」先會出現，用嚟核實。
         </p>
       </div>
 
+      {inboundStats ? (
+        <div className="rounded-xl border border-zinc-100 bg-zinc-50/80 px-3 py-2 text-[11px] text-zinc-600">
+          入站診斷：共 {inboundStats.total} 筆
+          {inboundStats.total > 0
+            ? `（近窗群組 ${inboundStats.groupCount}／私訊 ${inboundStats.dmCount}${
+                lastInboundLabel ? `；最近 ${lastInboundLabel}` : ''
+              }）`
+            : '（尚未收到任何 webhook——請先確認私訊「幫助」可通，再處理群組）'}
+          {routedGroupJids.length > 0
+            ? ` · 本地已啟用群組白名單 ${routedGroupJids.length} 個`
+            : ' · 本地尚未有群組白名單（儲存 JID 後先會進 routing）'}
+        </div>
+      ) : null}
+
+      {needsSyncDefault ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
+          大眾群欄位已有 JID，但尚未進入本地群組白名單／routing。請按「儲存大眾群」（會同步
+          Gateway），之後喺該群再發一句，刷新本頁「最近入站」先會有資料。
+        </div>
+      ) : null}
+
       <div className="rounded-xl border border-zinc-100 bg-zinc-50/80 p-3">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-          最近入站群組（可複製）
+          最近入站群組（可複製 · 僅已 routing 嘅群）
         </h3>
         {recentGroupJids.length === 0 ? (
           <p className="mt-2 text-sm text-zinc-500">
-            尚未收到群組訊息。請先讓 bot 號碼入群並在群內發一句，再刷新本頁。
+            {inboundStats && inboundStats.total === 0
+              ? '尚未收到任何入站。請先用白名單電話私訊 bot「幫助」確認 webhook，再處理群組。'
+              : inboundStats && inboundStats.groupCount === 0
+                ? '有入站但未見群組。請先把完整 …@g.us 貼上儲存並同步 Routing，再喺該群發言後刷新。'
+                : '尚未列出群組 JID。請確認已儲存並同步後再刷新。'}
           </p>
         ) : (
           <ul className="mt-2 space-y-2">
@@ -110,7 +162,7 @@ export default function WhatsAppGroupBindPanel({
         onSubmit={(e) => {
           e.preventDefault()
           const fd = new FormData(e.currentTarget)
-          run('已儲存大眾群。', () => saveWhatsAppDefaultGroupAction(fd))
+          run('已儲存大眾群並嘗試同步 Gateway。', () => saveWhatsAppDefaultGroupAction(fd))
         }}
       >
         <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500">
