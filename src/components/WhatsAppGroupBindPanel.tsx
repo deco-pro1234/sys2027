@@ -12,12 +12,20 @@ export type ProjectGroupRow = {
   whatsappGroupJid: string | null
 }
 
+export type RecentGroupJid = {
+  jid: string
+  lastSeenAt: string
+  sampleText: string | null
+}
+
 export default function WhatsAppGroupBindPanel({
   defaultGroupJid,
   projects,
+  recentGroupJids = [],
 }: {
   defaultGroupJid: string | null
   projects: ProjectGroupRow[]
+  recentGroupJids?: RecentGroupJid[]
 }) {
   const [pending, startTransition] = useTransition()
   const [message, setMessage] = useState('')
@@ -36,6 +44,16 @@ export default function WhatsAppGroupBindPanel({
     })
   }
 
+  async function copyJid(jid: string) {
+    try {
+      await navigator.clipboard.writeText(jid)
+      setMessage(`已複製 ${jid}`)
+      setError('')
+    } catch {
+      setError('無法複製，請人手選取 JID')
+    }
+  }
+
   return (
     <section className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5">
       <div>
@@ -45,6 +63,46 @@ export default function WhatsAppGroupBindPanel({
           須以 <code className="rounded bg-zinc-100 px-1">@g.us</code> 結尾。儲存後會一併嘗試同步
           Gateway。
         </p>
+        <p className="mt-2 text-xs text-zinc-500">
+          <strong>怎樣取得群組 JID：</strong>WhatsApp App／邀請連結本身唔會顯示。請確保已配對嘅 WhatsApp
+          號碼<strong>已加入該群</strong>，然後喺群入面隨便發一句（或等其他人發言）。系統收到入站後，下面「最近入站群組」會出現{' '}
+          <code className="rounded bg-zinc-100 px-1">…@g.us</code>，複製貼上即可。
+        </p>
+      </div>
+
+      <div className="rounded-xl border border-zinc-100 bg-zinc-50/80 p-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          最近入站群組（可複製）
+        </h3>
+        {recentGroupJids.length === 0 ? (
+          <p className="mt-2 text-sm text-zinc-500">
+            尚未收到群組訊息。請先讓 bot 號碼入群並在群內發一句，再刷新本頁。
+          </p>
+        ) : (
+          <ul className="mt-2 space-y-2">
+            {recentGroupJids.map((g) => (
+              <li
+                key={g.jid}
+                className="flex flex-col gap-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="break-all font-mono text-xs text-zinc-800">{g.jid}</div>
+                  <div className="text-[11px] text-zinc-400">
+                    {new Date(g.lastSeenAt).toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })}
+                    {g.sampleText ? ` · ${g.sampleText}` : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void copyJid(g.jid)}
+                  className="shrink-0 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700"
+                >
+                  複製
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <form
