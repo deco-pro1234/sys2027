@@ -219,9 +219,9 @@ B. 其他 Ledger（每筆都有 category）：
 ## 6. 建議下一步（優先序）
 
 1. **Phase 4（進行中）**：收款＋Ledger 分類／項目關聯入帳（Web）— **優先完成**
-2. **WhatsApp：暫停** — 待 Phase 4 完成後再一併接 `recordPayment`／入帳技能與營運打通（用戶 2026-12-08）
-3. **排程提醒**：`SCHEDULE_DUE` → WhatsApp；EMAIL → Resend（env 已預留）
-4. Phase 4 完成後：WA 固定指令後備＋收款／項目更新技能共用 Web actions
+2. **WhatsApp 每日提醒（可重開）**：項目營運 → 項目群（無則大眾群）；跨項目匯報 → 角色個人 DM。見 DEVELOPMENT_LOG「項目群＋大眾群 fallback」
+3. **排程提醒**：`SCHEDULE_DUE`／digest → WhatsApp；EMAIL → Resend（env 已預留）
+4. WA 固定指令後備＋收款／項目更新技能共用 Web actions（與 digest 可並行）
 
 ---
 
