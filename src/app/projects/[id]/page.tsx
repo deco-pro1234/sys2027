@@ -335,7 +335,7 @@ export default async function ProjectDetailPage({
                 <input
                   name="whatsappGroupJid"
                   defaultValue={project.whatsappGroupJid || ''}
-                  placeholder="120363…@g.us"
+                  placeholder="貼上真實群組 JID（須以 @g.us 結尾）"
                   className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
                 />
                 <button
