@@ -445,21 +445,28 @@ model PaymentBatch {
 }
 
 model Payment {
-  id           String   @id @default(uuid())
-  receivableId String
-  amount       Float
-  paidAt       DateTime @default(now())
-  method       String?
-  note         String?
-  recordedById String?
-  batchId      String?
-  createdAt    DateTime @default(now())
+  id            String   @id @default(uuid())
+  receivableId  String
+  amount        Float
+  paidAt        DateTime @default(now())
+  method        String?
+  note          String?
+  recordedById  String?
+  batchId       String?
+  /**
+   * 對應現金帳 Ledger。登記收款／分拆／Ledger 沖應收皆應寫入並回指，
+   * 避免實收只在應收側、財務看板看不到。
+   */
+  ledgerEntryId String?
+  createdAt     DateTime @default(now())
 
-  receivable Receivable   @relation(fields: [receivableId], references: [id], onDelete: Cascade)
-  recordedBy User?        @relation(fields: [recordedById], references: [id])
-  batch      PaymentBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  receivable  Receivable    @relation(fields: [receivableId], references: [id], onDelete: Cascade)
+  recordedBy  User?         @relation(fields: [recordedById], references: [id])
+  batch       PaymentBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  ledgerEntry LedgerEntry?  @relation(fields: [ledgerEntryId], references: [id], onDelete: SetNull)
 
   @@index([batchId])
+  @@index([ledgerEntryId])
 }
 
 model LedgerEntry {
@@ -471,8 +478,8 @@ model LedgerEntry {
   note        String?
   projectId   String?
   /**
-   * 收入且掛項目時：勾選＝沖減應收，並按到期日 FIFO 寫入各期 Payment／paidAmount。
-   * 分類「應收收款」入帳自動 true。勿與同一筆「登記收款」重複。
+   * 收入且掛項目：沖減應收（FIFO 寫 Payment）。
+   * 登記收款／整筆分拆亦會建立 reducesReceivable=true 的 Ledger，令現金帳與應收同步。
    */
   reducesReceivable Boolean @default(false)
   createdById String?
@@ -482,6 +489,8 @@ model LedgerEntry {
   project     Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
   createdBy   User?        @relation(fields: [createdById], references: [id])
   attachments Attachment[]
+  /** 由此帳目沖應收，或登記收款時鏡射建立的 Payment */
+  collectionPayments Payment[]
 
   @@index([projectId, date])
   @@index([type, date])

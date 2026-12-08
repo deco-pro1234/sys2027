@@ -37,7 +37,7 @@ export default function FinanceReceivablesMonth({
         <div>
           <h2 className="text-sm font-semibold text-zinc-900">應收款預算（按項目）</h2>
           <p className="mt-1 text-xs text-zinc-500">
-            以項目彙總應收餘款（應收合計−已收）。已收來自「登記收款」或 Ledger「應收收款／沖減應收」（由最早期數 FIFO
+            以項目彙總應收餘款（應收合計−已收）。已收來自「登記收款」或 Ledger「應收收款」（兩者都會入 Ledger；由最早期數 FIFO
             扣減）。
           </p>
         </div>

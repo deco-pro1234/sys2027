@@ -1,4 +1,5 @@
 import { roundMoney } from '@/lib/money'
+import { createPaymentWithLedger } from '@/lib/payment-ledger'
 import type { Prisma, ReceivableStatus } from '@prisma/client'
 
 function statusAfterPaid(amount: number, paidAmount: number): ReceivableStatus {
@@ -22,8 +23,8 @@ function sortReceivablesFifo<
 
 /**
  * Apply a collection to a project's receivables FIFO by due date
- * (null dueDate last), then createdAt. Creates Payment rows and updates
- * paidAmount / status so installment "已收" is derived, not guessed.
+ * (null dueDate last), then createdAt. Creates Payment + Ledger rows
+ * (or links Payments to existingLedgerEntryId when provided).
  */
 export async function applyCollectionToReceivablesFifo(
   tx: Prisma.TransactionClient,
@@ -35,6 +36,8 @@ export async function applyCollectionToReceivablesFifo(
     note?: string | null
     recordedById?: string | null
     batchId?: string | null
+    /** Ledger「應收收款」入帳：Payments 回指同一筆 Ledger，勿再鏡射新帳。 */
+    existingLedgerEntryId?: string | null
   }
 ) {
   let remaining = roundMoney(opts.amount)
@@ -53,16 +56,17 @@ export async function applyCollectionToReceivablesFifo(
     if (open <= 0) continue
     const take = roundMoney(Math.min(open, remaining))
     const nextPaid = roundMoney(row.paidAmount + take)
-    await tx.payment.create({
-      data: {
-        receivableId: row.id,
-        amount: take,
-        paidAt: opts.paidAt,
-        method: opts.method ?? null,
-        note: opts.note ?? null,
-        recordedById: opts.recordedById ?? null,
-        batchId: opts.batchId ?? null,
-      },
+    await createPaymentWithLedger(tx, {
+      receivableId: row.id,
+      projectId: opts.projectId,
+      amount: take,
+      paidAt: opts.paidAt,
+      method: opts.method ?? null,
+      note: opts.note ?? null,
+      recordedById: opts.recordedById ?? null,
+      batchId: opts.batchId ?? null,
+      existingLedgerEntryId: opts.existingLedgerEntryId ?? null,
+      receivableLabel: row.label,
     })
     await tx.receivable.update({
       where: { id: row.id },
@@ -80,8 +84,7 @@ export async function applyCollectionToReceivablesFifo(
 
 /**
  * Cross-project FIFO: earliest due installment among selected projects first.
- * Optional manual lines override FIFO for those receivable ids first, then
- * leftover (if any) is not auto-applied unless applyRemainderFifo.
+ * Each Payment mirrors a Ledger INCOME so finance totals stay complete.
  */
 export async function applyCollectionAcrossProjects(
   tx: Prisma.TransactionClient,
@@ -100,7 +103,9 @@ export async function applyCollectionAcrossProjects(
   }
 ) {
   let remaining = roundMoney(opts.amount)
-  if (!(remaining > 0)) return { applied: 0, leftover: 0, lines: [] as Array<{ receivableId: string; amount: number }> }
+  if (!(remaining > 0)) {
+    return { applied: 0, leftover: 0, lines: [] as Array<{ receivableId: string; amount: number }> }
+  }
 
   const projectIds = [...new Set(opts.projectIds.filter(Boolean))]
   if (projectIds.length === 0) throw new Error('請選擇至少一個項目')
@@ -119,16 +124,16 @@ export async function applyCollectionAcrossProjects(
       throw new Error(`期數「${row.label}」尚欠僅 $${open.toFixed(2)}`)
     }
     const nextPaid = roundMoney(row.paidAmount + take)
-    await tx.payment.create({
-      data: {
-        receivableId: row.id,
-        amount: take,
-        paidAt: opts.paidAt,
-        method: opts.method ?? null,
-        note: opts.note ?? null,
-        recordedById: opts.recordedById ?? null,
-        batchId: opts.batchId ?? null,
-      },
+    await createPaymentWithLedger(tx, {
+      receivableId: row.id,
+      projectId: row.projectId,
+      amount: take,
+      paidAt: opts.paidAt,
+      method: opts.method ?? null,
+      note: opts.note ?? null,
+      recordedById: opts.recordedById ?? null,
+      batchId: opts.batchId ?? null,
+      receivableLabel: row.label,
     })
     await tx.receivable.update({
       where: { id: row.id },
