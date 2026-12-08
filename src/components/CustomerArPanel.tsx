@@ -2,6 +2,11 @@ import Link from 'next/link'
 import { formatHkd } from '@/lib/money'
 import type { CustomerArStatement } from '@/lib/customer-ar'
 import { companyNameKey } from '@/lib/customer-ar'
+import {
+  projectCardHeadline,
+  projectCardPartyLine,
+  projectCardRefLine,
+} from '@/lib/project-card'
 
 export default function CustomerArPanel({
   data,
@@ -116,14 +121,22 @@ export default function CustomerArPanel({
           {data.projects.map((p) => (
             <li key={p.projectId} className="py-2.5">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <Link
                     href={`/projects/${p.projectId}?tab=receivables`}
                     className="font-medium text-zinc-900 underline"
                   >
-                    {p.code} · {p.title}
+                    {projectCardHeadline(p.title, p.displayDate)}
                   </Link>
+                  {projectCardPartyLine(p.companyName, p.customerName) ? (
+                    <div className="mt-0.5 text-xs text-zinc-500">
+                      {projectCardPartyLine(p.companyName, p.customerName)}
+                    </div>
+                  ) : null}
                   <div className="mt-0.5 text-xs text-zinc-500">
+                    {projectCardRefLine(p.code, p.ownerName)}
+                  </div>
+                  <div className="mt-0.5 text-xs text-zinc-400">
                     應收 {formatHkd(p.billed)} · 已收 {formatHkd(p.collected)}
                   </div>
                 </div>

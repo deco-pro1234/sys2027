@@ -18,9 +18,11 @@ export function hkStartOfDay(d: Date = new Date()) {
   )
 }
 
-export function formatHkDate(d: Date | null | undefined) {
+export function formatHkDate(d: Date | string | null | undefined) {
   if (!d) return '—'
-  return d.toLocaleDateString('zh-HK', {
+  const date = d instanceof Date ? d : new Date(d)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleDateString('zh-HK', {
     timeZone: 'Asia/Hong_Kong',
     year: 'numeric',
     month: '2-digit',

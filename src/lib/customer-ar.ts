@@ -46,6 +46,10 @@ export type CustomerArProject = {
   code: string
   title: string
   status: string
+  displayDate: Date | null
+  companyName: string | null
+  customerName: string | null
+  ownerName: string | null
   billed: number
   collected: number
   remaining: number
@@ -79,6 +83,10 @@ function mapProjects(
     code: string
     title: string
     status: string
+    startDate?: Date | null
+    createdAt?: Date
+    customer?: { name: string; companyName: string | null } | null
+    owner?: { name: string } | null
     receivables: Array<{
       id: string
       label: string
@@ -112,6 +120,10 @@ function mapProjects(
         code: p.code,
         title: p.title,
         status: p.status,
+        displayDate: p.startDate || p.createdAt || null,
+        companyName: p.customer?.companyName ?? null,
+        customerName: p.customer?.name ?? null,
+        ownerName: p.owner?.name ?? null,
         billed,
         collected,
         remaining: Math.max(0, roundMoney(billed - collected)),
@@ -139,6 +151,8 @@ export async function loadContactArStatement(customerId: string): Promise<Custom
       projects: {
         include: {
           receivables: { orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }] },
+          customer: { select: { name: true, companyName: true } },
+          owner: { select: { name: true } },
         },
         orderBy: { updatedAt: 'desc' },
       },
@@ -188,6 +202,8 @@ export async function loadCompanyNameArStatement(
       projects: {
         include: {
           receivables: { orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }] },
+          customer: { select: { name: true, companyName: true } },
+          owner: { select: { name: true } },
         },
         orderBy: { updatedAt: 'desc' },
       },

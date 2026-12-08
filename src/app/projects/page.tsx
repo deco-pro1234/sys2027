@@ -10,6 +10,7 @@ import {
   parseProjectListFilter,
   projectStatusesForFilter,
 } from '@/lib/project-status'
+import ProjectListCard from '@/components/ProjectListCard'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,8 +32,10 @@ export default async function ProjectsPage({
     code: string
     title: string
     status: ProjectStatus
-    updatedAt: Date
-    customer: { name: string } | null
+    startDate: Date | null
+    createdAt: Date
+    customer: { name: string; companyName: string | null } | null
+    owner: { name: string } | null
   }> = []
   let dbError = ''
 
@@ -46,8 +49,10 @@ export default async function ProjectsPage({
         code: true,
         title: true,
         status: true,
-        updatedAt: true,
-        customer: { select: { name: true } },
+        startDate: true,
+        createdAt: true,
+        customer: { select: { name: true, companyName: true } },
+        owner: { select: { name: true } },
       },
     })
   } catch (error) {
@@ -104,23 +109,21 @@ export default async function ProjectsPage({
         <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
           {projects.map((p) => (
             <li key={p.id}>
-              <Link
+              <ProjectListCard
+                id={p.id}
+                code={p.code}
+                title={p.title}
+                date={p.startDate || p.createdAt}
+                companyName={p.customer?.companyName}
+                customerName={p.customer?.name}
+                ownerName={p.owner?.name}
                 href={`/projects/${p.id}`}
-                className="flex items-center justify-between px-4 py-3 text-sm hover:bg-zinc-50"
-              >
-                <div>
-                  <div className="font-medium text-zinc-900">
-                    {p.code} · {p.title}
-                  </div>
-                  <div className="text-xs text-zinc-500">
+                metaExtra={
+                  <div className="mt-0.5 text-xs text-zinc-400">
                     {PROJECT_STATUS_LABELS[p.status]}
-                    {p.customer ? ` · ${p.customer.name}` : ''}
                   </div>
-                </div>
-                <div className="text-xs text-zinc-400">
-                  {p.updatedAt.toLocaleDateString('zh-HK', { timeZone: 'Asia/Hong_Kong' })}
-                </div>
-              </Link>
+                }
+              />
             </li>
           ))}
         </ul>

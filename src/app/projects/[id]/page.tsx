@@ -151,12 +151,20 @@ export default async function ProjectDetailPage({
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{project.code}</p>
-          <h1 className="mt-1 text-xl font-semibold text-zinc-900">{project.title}</h1>
+          <h1 className="text-xl font-semibold text-zinc-900">
+            {formatHkDate(project.startDate || project.createdAt) !== '—'
+              ? `${formatHkDate(project.startDate || project.createdAt)}／${project.title}`
+              : project.title}
+          </h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {PROJECT_STATUS_LABELS[project.status]}
+            {[project.customer?.companyName, project.customer?.name].filter(Boolean).join(' · ') ||
+              '未指定客戶'}
+          </p>
+          <p className="mt-0.5 text-sm text-zinc-500">
+            {project.code}
             {project.owner ? ` · 負責人 ${project.owner.name}` : ''}
-            {project.customer ? ` · ${project.customer.name}` : ''}
+            {' · '}
+            {PROJECT_STATUS_LABELS[project.status]}
             {project.order && canSeeQuotes ? ` · 訂單 ${project.order.number}` : ''}
           </p>
         </div>

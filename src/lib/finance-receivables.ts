@@ -41,6 +41,11 @@ export type FinanceProjectReceivableBudget = {
   projectId: string
   code: string
   title: string
+  /** startDate or createdAt for card headline */
+  displayDate: Date | null
+  companyName: string | null
+  customerName: string | null
+  ownerName: string | null
   billed: number
   collected: number
   remaining: number
@@ -133,12 +138,24 @@ export async function listProjectReceivableBudgets(opts: {
 }> {
   const receivables = await prisma.receivable.findMany({
     where: { status: { not: 'WAIVED' } },
-    include: { project: { select: { id: true, code: true, title: true } } },
+    include: {
+      project: {
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          startDate: true,
+          createdAt: true,
+          customer: { select: { name: true, companyName: true } },
+          owner: { select: { name: true } },
+        },
+      },
+    },
     orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
   })
 
   type Acc = {
-    project: { id: string; code: string; title: string }
+    project: (typeof receivables)[number]['project']
     billed: number
     collected: number
     dueInMonthBilled: number
@@ -191,6 +208,10 @@ export async function listProjectReceivableBudgets(opts: {
       projectId: acc.project.id,
       code: acc.project.code,
       title: acc.project.title,
+      displayDate: acc.project.startDate || acc.project.createdAt,
+      companyName: acc.project.customer?.companyName ?? null,
+      customerName: acc.project.customer?.name ?? null,
+      ownerName: acc.project.owner?.name ?? null,
       billed: acc.billed,
       collected: acc.collected,
       remaining: Math.max(0, roundMoney(acc.billed - acc.collected)),

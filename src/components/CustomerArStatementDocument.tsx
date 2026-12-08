@@ -1,5 +1,10 @@
 import type { CustomerArStatement } from '@/lib/customer-ar'
 import { formatHkd } from '@/lib/money'
+import {
+  projectCardHeadline,
+  projectCardPartyLine,
+  projectCardRefLine,
+} from '@/lib/project-card'
 
 export default function CustomerArStatementDocument({
   data,
@@ -100,7 +105,12 @@ export default function CustomerArStatementDocument({
         data.projects.map((p) => (
           <div key={p.projectId} className="mb-4">
             <div className="text-sm font-semibold">
-              {p.code} · {p.title}
+              {projectCardHeadline(p.title, p.displayDate)}
+            </div>
+            <div className="muted mb-1">
+              {[projectCardPartyLine(p.companyName, p.customerName), projectCardRefLine(p.code, p.ownerName)]
+                .filter(Boolean)
+                .join(' · ')}
             </div>
             <div className="muted mb-1">
               應收 {formatHkd(p.billed)} · 已收 {formatHkd(p.collected)} · 尚欠{' '}
