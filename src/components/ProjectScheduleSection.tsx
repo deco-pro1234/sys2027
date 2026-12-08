@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
 import {
   addProjectScheduleItem,
   deleteProjectScheduleItem,
@@ -320,12 +321,46 @@ export default function ProjectScheduleSection({
 
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-      <div>
-        <h2 className="text-sm font-semibold text-zinc-900">工作排程</h2>
-        <p className="mt-1 text-xs text-zinc-500">
-          Set／拆／演出等時段。上傳施工圖時會顯示「①轉檔 → ②上傳」進度；失敗會標明卡喺邊一步。
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold text-zinc-900">工作排程</h2>
+          <p className="mt-1 text-xs text-zinc-500">
+            Set／拆／演出等時段。列表優先；有權限可撳「＋ 新增工作」展開表單。
+          </p>
+        </div>
+        <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">
+          {items.length} 項
+        </span>
       </div>
+
+      {canCreate ? (
+        <div className="mt-3">
+          <CollapsibleCreatePanel buttonLabel="＋ 新增工作">
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const form = e.currentTarget
+                const fd = new FormData(form)
+                void run(async () => {
+                  await addProjectScheduleItem(projectId, fd)
+                  form.reset()
+                })
+              }}
+            >
+              <h3 className="text-sm font-semibold text-zinc-900">新增加一項工作</h3>
+              <ScheduleFields />
+              <button
+                type="submit"
+                disabled={pending}
+                className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
+              >
+                {pending ? '儲存中…' : '加入工作'}
+              </button>
+            </form>
+          </CollapsibleCreatePanel>
+        </div>
+      ) : null}
 
       {items.length === 0 ? (
         <p className="mt-3 text-sm text-zinc-500">尚未加入工作。可新增例如「Set」與「拆」兩段。</p>
@@ -483,31 +518,6 @@ export default function ProjectScheduleSection({
           })}
         </ul>
       )}
-
-      {canCreate ? (
-        <form
-          className="mt-4 space-y-3 border-t border-zinc-100 pt-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            const fd = new FormData(form)
-            void run(async () => {
-              await addProjectScheduleItem(projectId, fd)
-              form.reset()
-            })
-          }}
-        >
-          <h3 className="text-sm font-semibold text-zinc-900">新增加一項工作</h3>
-          <ScheduleFields />
-          <button
-            type="submit"
-            disabled={pending}
-            className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
-          >
-            {pending ? '儲存中…' : '加入工作'}
-          </button>
-        </form>
-      ) : null}
 
       {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
     </section>

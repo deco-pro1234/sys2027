@@ -6,22 +6,31 @@ import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
 import { listStaffOptions } from '@/lib/staff'
 import { addProjectUpdate, updateProjectOwner } from '@/app/actions/projects'
+import {
+  parseProjectDetailTab,
+  type ProjectDetailTab,
+} from '@/lib/project-detail-tabs'
+import ProjectDetailTabNav from '@/components/ProjectDetailTabNav'
 import ProjectScheduleSection from '@/components/ProjectScheduleSection'
 import ProjectChangeOrderSection from '@/components/ProjectChangeOrderSection'
 import ProjectReceivablesSection from '@/components/ProjectReceivablesSection'
+import ProjectLogSection from '@/components/ProjectLogSection'
 
 export const dynamic = 'force-dynamic'
 
 export default async function ProjectDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ tab?: string }>
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
   if (!can(session, 'viewProjects')) redirect('/')
 
   const { id } = await params
+  const sp = await searchParams
   const project = await prisma.project.findUnique({
     where: { id },
     include: {
@@ -77,6 +86,14 @@ export default async function ProjectDetailPage({
     .filter((c) => c.status === 'CONFIRMED')
     .reduce((s, c) => s + c.amountDelta, 0)
 
+  const allowedTabs: ProjectDetailTab[] = ['overview', 'work']
+  if (canManageChangeOrders) allowedTabs.push('changes')
+  allowedTabs.push('log')
+  if (canSeeFinance) allowedTabs.push('receivables')
+  if (canSeeQuotes || canSeeFinance) allowedTabs.push('audit')
+
+  const activeTab = parseProjectDetailTab(sp.tab, allowedTabs)
+
   async function postUpdate(formData: FormData) {
     'use server'
     await addProjectUpdate(id, formData)
@@ -87,8 +104,16 @@ export default async function ProjectDetailPage({
     await updateProjectOwner(id, formData)
   }
 
+  const tabCounts: Partial<Record<ProjectDetailTab, number>> = {
+    work: project.scheduleItems.length,
+    changes: project.changeOrders.length,
+    log: project.updates.length,
+    receivables: project.receivables.length,
+    audit: audit.length,
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{project.code}</p>
@@ -101,124 +126,143 @@ export default async function ProjectDetailPage({
           </p>
         </div>
         <Link href="/projects" className="rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-700">
-          項目列表
+          ← 返回項目列表
         </Link>
       </div>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
-        <h2 className="text-sm font-semibold text-zinc-900">本公司負責人（可按進程更換）</h2>
-        <dl className="mt-3 space-y-2 text-zinc-600">
-          {canSeeQuotes ? (
-            <>
-              <div>
-                <dt className="text-xs text-zinc-400">報價階段</dt>
-                <dd>{project.order?.quote?.owner?.name || '—'}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-zinc-400">訂單階段</dt>
-                <dd>{project.order?.owner?.name || '—'}</dd>
-              </div>
-            </>
-          ) : null}
-          <div>
-            <dt className="text-xs text-zinc-400">項目階段</dt>
-            <dd>
-              {project.owner
-                ? `${project.owner.name}${project.owner.phoneDigits ? ` · ${project.owner.phoneDigits}` : ''}`
-                : '—'}
-            </dd>
-          </div>
-        </dl>
-        {canChangeOwner ? (
-          <form action={changeOwner} className="mt-4 space-y-2">
-            <select
-              name="ownerId"
-              defaultValue={project.ownerId || ''}
-              className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
-            >
-              {staff.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} · {s.role}
-                  {s.phoneDigits ? ` · ${s.phoneDigits}` : ''}
-                </option>
-              ))}
-            </select>
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
-            >
-              更新項目負責人
-            </button>
-          </form>
-        ) : null}
-      </section>
-
       {canSeeFinance ? (
-        <section className="space-y-2">
-          <div className="grid grid-cols-3 gap-2 sm:gap-4">
-            <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
-                應收
-              </div>
-              <div className="mt-1 text-sm font-semibold sm:text-lg">{formatHkd(receivableTotal)}</div>
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
+              應收
             </div>
-            <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
-                已收
-              </div>
-              <div className="mt-1 text-sm font-semibold sm:text-lg">{formatHkd(paidTotal)}</div>
+            <div className="mt-1 text-sm font-semibold sm:text-lg">{formatHkd(receivableTotal)}</div>
+          </div>
+          <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
+              已收
             </div>
-            <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
-                未收
-              </div>
-              <div className="mt-1 text-sm font-semibold sm:text-lg">
-                {formatHkd(receivableTotal - paidTotal)}
-              </div>
+            <div className="mt-1 text-sm font-semibold sm:text-lg">{formatHkd(paidTotal)}</div>
+          </div>
+          <div className="rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:text-xs">
+              未收
+            </div>
+            <div className="mt-1 text-sm font-semibold sm:text-lg">
+              {formatHkd(receivableTotal - paidTotal)}
             </div>
           </div>
-          {confirmedDelta !== 0 ? (
-            <p className="text-xs text-zinc-500">
-              已確認後加／減單淨額 {confirmedDelta >= 0 ? '+' : ''}
-              {formatHkd(confirmedDelta)}（已反映於應收）
-            </p>
-          ) : null}
-        </section>
+        </div>
       ) : null}
 
-      {project.order?.quote && canSeeQuotes ? (
-        <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
-          來源報價{' '}
-          <Link href={`/quotes/${project.order.quote.id}`} className="font-semibold underline">
-            {project.order.quote.number}
-          </Link>
-        </section>
+      {canSeeFinance && confirmedDelta !== 0 ? (
+        <p className="text-xs text-zinc-500">
+          已確認後加／減單淨額 {confirmedDelta >= 0 ? '+' : ''}
+          {formatHkd(confirmedDelta)}（已反映於應收）
+        </p>
       ) : null}
 
-      <ProjectScheduleSection
+      <ProjectDetailTabNav
         projectId={project.id}
-        canEdit={canUpdate}
-        canCreate={canCreateWork}
-        items={project.scheduleItems.map((item) => ({
-          id: item.id,
-          kind: item.kind,
-          title: item.title,
-          location: item.location,
-          notes: item.notes,
-          startsAt: item.startsAt.toISOString(),
-          endsAt: item.endsAt ? item.endsAt.toISOString() : null,
-          completedAt: item.completedAt ? item.completedAt.toISOString() : null,
-          attachments: item.attachments.map((a) => ({
-            id: a.id,
-            fileUrl: a.fileUrl,
-            fileName: a.fileName,
-            sourceName: a.sourceName,
-            size: a.size,
-          })),
-        }))}
+        active={activeTab}
+        tabs={allowedTabs}
+        counts={tabCounts}
       />
 
-      {canManageChangeOrders ? (
+      {activeTab === 'overview' ? (
+        <div className="space-y-4">
+          <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
+            <h2 className="text-sm font-semibold text-zinc-900">本公司負責人（可按進程更換）</h2>
+            <dl className="mt-3 space-y-2 text-zinc-600">
+              {canSeeQuotes ? (
+                <>
+                  <div>
+                    <dt className="text-xs text-zinc-400">報價階段</dt>
+                    <dd>{project.order?.quote?.owner?.name || '—'}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-zinc-400">訂單階段</dt>
+                    <dd>{project.order?.owner?.name || '—'}</dd>
+                  </div>
+                </>
+              ) : null}
+              <div>
+                <dt className="text-xs text-zinc-400">項目階段</dt>
+                <dd>
+                  {project.owner
+                    ? `${project.owner.name}${project.owner.phoneDigits ? ` · ${project.owner.phoneDigits}` : ''}`
+                    : '—'}
+                </dd>
+              </div>
+            </dl>
+            {canChangeOwner ? (
+              <form action={changeOwner} className="mt-4 space-y-2">
+                <select
+                  name="ownerId"
+                  defaultValue={project.ownerId || ''}
+                  className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
+                >
+                  {staff.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} · {s.role}
+                      {s.phoneDigits ? ` · ${s.phoneDigits}` : ''}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
+                >
+                  更新項目負責人
+                </button>
+              </form>
+            ) : null}
+          </section>
+
+          {project.order?.quote && canSeeQuotes ? (
+            <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
+              來源報價{' '}
+              <Link href={`/quotes/${project.order.quote.id}`} className="font-semibold underline">
+                {project.order.quote.number}
+              </Link>
+            </section>
+          ) : null}
+
+          <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
+            <h2 className="text-sm font-semibold text-zinc-900">本頁分類</h2>
+            <p className="mt-2 text-xs text-zinc-500">
+              上方導航只顯示你角色可接觸的分類。工作／後加／日誌預設先睇列表，撳「＋」先展開新增。
+            </p>
+          </section>
+        </div>
+      ) : null}
+
+      {activeTab === 'work' ? (
+        <ProjectScheduleSection
+          projectId={project.id}
+          canEdit={canUpdate}
+          canCreate={canCreateWork}
+          items={project.scheduleItems.map((item) => ({
+            id: item.id,
+            kind: item.kind,
+            title: item.title,
+            location: item.location,
+            notes: item.notes,
+            startsAt: item.startsAt.toISOString(),
+            endsAt: item.endsAt ? item.endsAt.toISOString() : null,
+            completedAt: item.completedAt ? item.completedAt.toISOString() : null,
+            attachments: item.attachments.map((a) => ({
+              id: a.id,
+              fileUrl: a.fileUrl,
+              fileName: a.fileName,
+              sourceName: a.sourceName,
+              size: a.size,
+            })),
+          }))}
+        />
+      ) : null}
+
+      {activeTab === 'changes' && canManageChangeOrders ? (
         <ProjectChangeOrderSection
           projectId={project.id}
           canManage={canManageChangeOrders}
@@ -245,46 +289,20 @@ export default async function ProjectDetailPage({
         />
       ) : null}
 
-      {canUpdate ? (
-        <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <h2 className="text-sm font-semibold text-zinc-900">新增項目日誌</h2>
-          <form action={postUpdate} className="mt-3 space-y-3">
-            <textarea
-              name="body"
-              required
-              rows={3}
-              placeholder="現場進度、材料到貨、客戶溝通…"
-              className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-base sm:text-sm"
-            />
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
-            >
-              發佈更新
-            </button>
-          </form>
-        </section>
+      {activeTab === 'log' ? (
+        <ProjectLogSection
+          canCreate={canUpdate}
+          action={postUpdate}
+          entries={project.updates.map((u) => ({
+            id: u.id,
+            body: u.body,
+            createdAtLabel: u.createdAt.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' }),
+            authorName: u.author.name,
+          }))}
+        />
       ) : null}
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-zinc-900">項目日誌</h2>
-        {project.updates.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-500">尚無日誌</p>
-        ) : (
-          <ul className="mt-3 space-y-2 text-sm">
-            {project.updates.map((u) => (
-              <li key={u.id} className="rounded-xl bg-zinc-50 px-3 py-2">
-                <div className="whitespace-pre-wrap text-zinc-900">{u.body}</div>
-                <div className="mt-1 text-xs text-zinc-500">
-                  {u.createdAt.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })} · {u.author.name}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {canSeeFinance ? (
+      {activeTab === 'receivables' && canSeeFinance ? (
         <ProjectReceivablesSection
           projectId={project.id}
           canEditDueDates={can(session, 'manageFinance')}
@@ -299,24 +317,26 @@ export default async function ProjectDetailPage({
         />
       ) : null}
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-zinc-900">系統審計</h2>
-        {audit.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-500">尚無紀錄</p>
-        ) : (
-          <ul className="mt-3 space-y-2 text-sm">
-            {audit.map((e) => (
-              <li key={e.id} className="rounded-xl bg-zinc-50 px-3 py-2">
-                <div className="font-medium text-zinc-900">{e.summary}</div>
-                <div className="text-xs text-zinc-500">
-                  {e.createdAt.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })}
-                  {e.actor ? ` · ${e.actor.name}` : ''}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {activeTab === 'audit' && (canSeeQuotes || canSeeFinance) ? (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+          <h2 className="text-sm font-semibold text-zinc-900">系統審計</h2>
+          {audit.length === 0 ? (
+            <p className="mt-2 text-sm text-zinc-500">尚無紀錄</p>
+          ) : (
+            <ul className="mt-3 space-y-2 text-sm">
+              {audit.map((e) => (
+                <li key={e.id} className="rounded-xl bg-zinc-50 px-3 py-2">
+                  <div className="font-medium text-zinc-900">{e.summary}</div>
+                  <div className="text-xs text-zinc-500">
+                    {e.createdAt.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })}
+                    {e.actor ? ` · ${e.actor.name}` : ''}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState, type FormEvent } from 'react'
+import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
 import {
   confirmChangeOrder,
   createChangeOrder,
@@ -119,14 +120,175 @@ export default function ProjectChangeOrderSection({
     })
   }
 
+  const createForm = (
+    <form onSubmit={(e) => void onCreate(e)} className="space-y-3">
+      <h3 className="text-sm font-semibold text-zinc-900">建立後加／減單</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm">
+          <span className="mb-1 block text-xs font-medium text-zinc-500">類型</span>
+          <select
+            value={type}
+            onChange={(e) => setType(e.target.value as 'ADD' | 'OMIT' | 'CHANGE')}
+            className={inputClass}
+          >
+            {CHANGE_ORDER_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block text-xs font-medium text-zinc-500">標題</span>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+            placeholder="例如：加燈光／減舞台一段"
+            className={inputClass}
+          />
+        </label>
+      </div>
+      <label className="block text-sm">
+        <span className="mb-1 block text-xs font-medium text-zinc-500">說明（可選）</span>
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={2}
+          className={inputClass}
+          placeholder="客戶要求、現場變更原因…"
+        />
+      </label>
+
+      {type === 'CHANGE' ? (
+        <label className="block text-sm">
+          <span className="mb-1 block text-xs font-medium text-zinc-500">
+            金額增減（正數加、負數減）
+          </span>
+          <input
+            type="number"
+            step="0.01"
+            value={changeAmount}
+            onChange={(e) => setChangeAmount(e.target.value)}
+            required
+            placeholder="例如 1500 或 -800"
+            className={inputClass}
+          />
+        </label>
+      ) : null}
+
+      <div className="space-y-2">
+        <div className="text-xs font-medium text-zinc-500">明細</div>
+        {lines.map((line) => (
+          <div key={line.key} className="grid gap-2 sm:grid-cols-[1fr_120px_auto]">
+            <input
+              value={line.description}
+              onChange={(e) =>
+                setLines((prev) =>
+                  prev.map((l) =>
+                    l.key === line.key ? { ...l, description: e.target.value } : l
+                  )
+                )
+              }
+              placeholder="項目說明"
+              className={inputClass}
+              required
+            />
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={line.amount}
+              onChange={(e) =>
+                setLines((prev) =>
+                  prev.map((l) => (l.key === line.key ? { ...l, amount: e.target.value } : l))
+                )
+              }
+              placeholder="金額"
+              className={inputClass}
+              required
+            />
+            <button
+              type="button"
+              disabled={lines.length <= 1}
+              onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
+              className="rounded-xl px-3 py-2 text-sm font-semibold text-red-600 disabled:opacity-40"
+            >
+              刪
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          onClick={() => setLines((prev) => [...prev, newLine()])}
+          className="text-sm font-semibold text-zinc-700 underline"
+        >
+          + 加一行
+        </button>
+      </div>
+
+      <label className="block text-sm">
+        <span className="mb-1 block text-xs font-medium text-zinc-500">變更條款（默認可改）</span>
+        <textarea
+          value={terms}
+          onChange={(e) => setTerms(e.target.value)}
+          rows={6}
+          required
+          className={inputClass}
+        />
+      </label>
+
+      <label className="block text-sm">
+        <span className="mb-1 block text-xs font-medium text-zinc-500">備註（可選，印於 PDF）</span>
+        <textarea
+          value={remarks}
+          onChange={(e) => setRemarks(e.target.value)}
+          rows={2}
+          className={inputClass}
+          placeholder="工期／場地特別安排等"
+        />
+      </label>
+
+      <p className="text-sm text-zinc-600">
+        預計應收變動：{' '}
+        <span
+          className={`font-semibold ${previewDelta >= 0 ? 'text-emerald-700' : 'text-amber-800'}`}
+        >
+          {previewDelta >= 0 ? '+' : ''}
+          {formatHkd(previewDelta)}
+        </span>
+        <span className="text-xs text-zinc-400">（確認後才生效）</span>
+      </p>
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
+      >
+        {pending ? '處理中…' : '建立（待確認）'}
+      </button>
+    </form>
+  )
+
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-      <div>
-        <h2 className="text-sm font-semibold text-zinc-900">後加／減單</h2>
-        <p className="mt-1 text-xs text-zinc-500">
-          文件含：標題／說明、明細金額、變更條款、備註、簽署欄。條款有系統／公司默認，建立後仍可改（待確認時）。
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold text-zinc-900">後加／減單</h2>
+          <p className="mt-1 text-xs text-zinc-500">
+            列表優先；有權限可撳「＋ 建立後加項」展開表單。確認後才影響應收。
+          </p>
+        </div>
+        <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">
+          {items.length} 張
+        </span>
       </div>
+
+      {canManage ? (
+        <div className="mt-3">
+          <CollapsibleCreatePanel buttonLabel="＋ 建立後加項">{createForm}</CollapsibleCreatePanel>
+        </div>
+      ) : null}
 
       {items.length === 0 ? (
         <p className="mt-3 text-sm text-zinc-500">尚無後加單。</p>
@@ -302,158 +464,6 @@ export default function ProjectChangeOrderSection({
           })}
         </ul>
       )}
-
-      {canManage ? (
-        <form onSubmit={(e) => void onCreate(e)} className="mt-4 space-y-3 border-t border-zinc-100 pt-4">
-          <h3 className="text-sm font-semibold text-zinc-900">建立後加／減單</h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm">
-              <span className="mb-1 block text-xs font-medium text-zinc-500">類型</span>
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value as 'ADD' | 'OMIT' | 'CHANGE')}
-                className={inputClass}
-              >
-                {CHANGE_ORDER_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-xs font-medium text-zinc-500">標題</span>
-              <input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-                placeholder="例如：加燈光／減舞台一段"
-                className={inputClass}
-              />
-            </label>
-          </div>
-          <label className="block text-sm">
-            <span className="mb-1 block text-xs font-medium text-zinc-500">說明（可選）</span>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              className={inputClass}
-              placeholder="客戶要求、現場變更原因…"
-            />
-          </label>
-
-          {type === 'CHANGE' ? (
-            <label className="block text-sm">
-              <span className="mb-1 block text-xs font-medium text-zinc-500">
-                金額增減（正數加、負數減）
-              </span>
-              <input
-                type="number"
-                step="0.01"
-                value={changeAmount}
-                onChange={(e) => setChangeAmount(e.target.value)}
-                required
-                placeholder="例如 1500 或 -800"
-                className={inputClass}
-              />
-            </label>
-          ) : null}
-
-          <div className="space-y-2">
-            <div className="text-xs font-medium text-zinc-500">明細</div>
-            {lines.map((line) => (
-              <div key={line.key} className="grid gap-2 sm:grid-cols-[1fr_120px_auto]">
-                <input
-                  value={line.description}
-                  onChange={(e) =>
-                    setLines((prev) =>
-                      prev.map((l) =>
-                        l.key === line.key ? { ...l, description: e.target.value } : l
-                      )
-                    )
-                  }
-                  placeholder="項目說明"
-                  className={inputClass}
-                  required
-                />
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={line.amount}
-                  onChange={(e) =>
-                    setLines((prev) =>
-                      prev.map((l) => (l.key === line.key ? { ...l, amount: e.target.value } : l))
-                    )
-                  }
-                  placeholder="金額"
-                  className={inputClass}
-                  required
-                />
-                <button
-                  type="button"
-                  disabled={lines.length <= 1}
-                  onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
-                  className="rounded-xl px-3 py-2 text-sm font-semibold text-red-600 disabled:opacity-40"
-                >
-                  刪
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() => setLines((prev) => [...prev, newLine()])}
-              className="text-sm font-semibold text-zinc-700 underline"
-            >
-              + 加一行
-            </button>
-          </div>
-
-          <label className="block text-sm">
-            <span className="mb-1 block text-xs font-medium text-zinc-500">
-              變更條款（默認可改）
-            </span>
-            <textarea
-              value={terms}
-              onChange={(e) => setTerms(e.target.value)}
-              rows={6}
-              required
-              className={inputClass}
-            />
-          </label>
-
-          <label className="block text-sm">
-            <span className="mb-1 block text-xs font-medium text-zinc-500">備註（可選，印於 PDF）</span>
-            <textarea
-              value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
-              rows={2}
-              className={inputClass}
-              placeholder="工期／場地特別安排等"
-            />
-          </label>
-
-          <p className="text-sm text-zinc-600">
-            預計應收變動：{' '}
-            <span
-              className={`font-semibold ${previewDelta >= 0 ? 'text-emerald-700' : 'text-amber-800'}`}
-            >
-              {previewDelta >= 0 ? '+' : ''}
-              {formatHkd(previewDelta)}
-            </span>
-            <span className="text-xs text-zinc-400">（確認後才生效）</span>
-          </p>
-
-          <button
-            type="submit"
-            disabled={pending}
-            className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
-          >
-            {pending ? '處理中…' : '建立（待確認）'}
-          </button>
-        </form>
-      ) : null}
 
       {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
     </section>
