@@ -121,6 +121,7 @@ model User {
   paymentsRecorded  Payment[]
   paymentBatches    PaymentBatch[]
   changeOrders      ChangeOrder[]        @relation("ChangeOrderCreator")
+  opsInteractionLogs OpsInteractionLog[]
 }
 
 /** 聯絡人／客戶（含公司資料，供文件套用） */
@@ -630,4 +631,70 @@ model WhatsAppPendingAction {
   @@unique([address])
   @@index([userId])
   @@index([expiresAt])
+}
+
+/** Channel for ops interaction telemetry (not private journal). */
+enum OpsChannel {
+  WEB
+  WHATSAPP
+  CRON
+  SYSTEM
+}
+
+enum OpsOutcome {
+  OK
+  NEED_INFO
+  FORBIDDEN
+  FAILED
+  CANCELLED
+  UNKNOWN
+}
+
+/**
+ * One meaningful user↔system touch for UX review.
+ * Narratives are short; never store passwords or raw images.
+ */
+model OpsInteractionLog {
+  id          String     @id @default(uuid())
+  occurredAt  DateTime   @default(now())
+  actorUserId String?
+  channel     OpsChannel
+  kind        String
+  outcome     OpsOutcome
+  intent      String?
+  path        String?
+  narrative   String
+  metrics     Json?
+  refType     String?
+  refId       String?
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([occurredAt])
+  @@index([channel, occurredAt])
+  @@index([kind, occurredAt])
+  @@index([actorUserId, occurredAt])
+  @@index([outcome, occurredAt])
+}
+
+enum OpsReviewStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/** Periodic ops review (weekly): stats + optional AI narrative. */
+model OpsReviewReport {
+  id             String          @id @default(uuid())
+  periodStart    DateTime
+  periodEnd      DateTime
+  status         OpsReviewStatus @default(DRAFT)
+  statsJson      Json
+  reportMd       String?
+  recommendationsJson Json?
+  model          String?
+  promptVersion  String?
+  generatedAt    DateTime        @default(now())
+
+  @@index([periodStart, periodEnd])
+  @@index([generatedAt])
 }
