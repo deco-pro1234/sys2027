@@ -46,6 +46,7 @@ export type FinanceReportLedger = {
   amount: number
   category: string | null
   note: string | null
+  reducesReceivable?: boolean
 }
 
 export function buildProjectFinanceReport(opts: {
@@ -84,6 +85,8 @@ export function buildProjectFinanceReport(opts: {
     amount: number
     category: string | null
     note: string | null
+    /** When true, this income already landed in receivable paidAmount via FIFO. */
+    reducesReceivable?: boolean
   }>
   issuedAt?: Date
 }) {
@@ -131,7 +134,14 @@ export function buildProjectFinanceReport(opts: {
     amount: e.amount,
     category: e.category,
     note: e.note,
+    reducesReceivable: Boolean(e.reducesReceivable),
   }))
+  /** Other income only — AR collections live on receivable paidAmount (FIFO / 登記收款). */
+  const ledgerOtherIncome = roundMoney(
+    ledger
+      .filter((e) => e.type === 'INCOME' && !e.reducesReceivable)
+      .reduce((s, e) => s + e.amount, 0)
+  )
   const ledgerIncome = roundMoney(
     ledger.filter((e) => e.type === 'INCOME').reduce((s, e) => s + e.amount, 0)
   )
@@ -139,8 +149,7 @@ export function buildProjectFinanceReport(opts: {
     ledger.filter((e) => e.type === 'EXPENSE').reduce((s, e) => s + e.amount, 0)
   )
 
-  /** Prefer collected AR; fall back to ledger income if no AR payments yet (avoid double-count). */
-  const revenueRecognized = roundMoney(Math.max(receivableCollected, ledgerIncome))
+  const revenueRecognized = roundMoney(receivableCollected + ledgerOtherIncome)
   const grossEstimate = roundMoney(contractTotal - ledgerExpense)
   const cashProfit = roundMoney(revenueRecognized - ledgerExpense)
 
@@ -166,6 +175,7 @@ export function buildProjectFinanceReport(opts: {
     payments,
     ledger,
     ledgerIncome,
+    ledgerOtherIncome,
     ledgerExpense,
     revenueRecognized,
     grossEstimate,

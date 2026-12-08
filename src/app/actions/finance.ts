@@ -6,7 +6,11 @@ import { requireSession } from '@/lib/auth'
 import { requireCanCreateLedger, requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
 import { roundMoney } from '@/lib/money'
-import { parseLedgerCategoryForType } from '@/lib/ledger-categories'
+import {
+  categoryImpliesReducesReceivable,
+  parseLedgerCategoryForType,
+} from '@/lib/ledger-categories'
+import { applyCollectionToReceivablesFifo } from '@/lib/receivable-allocation'
 import type { LedgerType, ReceivableStatus } from '@prisma/client'
 
 /** Parse YYYY-MM-DD as Hong Kong calendar day start. */
@@ -162,31 +166,63 @@ export async function createLedgerEntry(formData: FormData) {
     projectId = project.id
   }
 
-  const entry = await prisma.ledgerEntry.create({
-    data: {
-      type,
-      date,
-      amount,
-      category,
-      note,
-      projectId,
-      createdById: session.userId,
-    },
+  const wantReduce =
+    formData.get('reducesReceivable') === '1' ||
+    formData.get('reducesReceivable') === 'on' ||
+    formData.get('reducesReceivable') === 'true' ||
+    categoryImpliesReducesReceivable(category)
+  const reducesReceivable = type === 'INCOME' && Boolean(projectId) && wantReduce
+
+  if (reducesReceivable && !projectId) {
+    throw new Error('沖減應收必須關聯項目')
+  }
+
+  const entryId = await prisma.$transaction(async (tx) => {
+    const entry = await tx.ledgerEntry.create({
+      data: {
+        type,
+        date,
+        amount,
+        category,
+        note,
+        projectId,
+        reducesReceivable,
+        createdById: session.userId,
+      },
+    })
+
+    if (reducesReceivable && projectId) {
+      const { leftover } = await applyCollectionToReceivablesFifo(tx, {
+        projectId,
+        amount,
+        paidAt: date,
+        method: 'ledger',
+        note: note ? `Ledger／${category}：${note}` : `Ledger／${category}`,
+        recordedById: session.userId,
+      })
+      if (leftover > 0.009) {
+        throw new Error(
+          `沖減應收超過未收合計（多出 $${leftover.toFixed(2)}）。請調低金額或先確認期數應收。`
+        )
+      }
+    }
+
+    return entry.id
   })
 
   await writeAudit({
     entityType: 'LedgerEntry',
-    entityId: entry.id,
+    entityId: entryId,
     projectId,
     action: 'CREATE',
     summary: `${type === 'INCOME' ? '收入' : '支出'} ${category} $${amount.toFixed(2)}${
       projectId ? '（掛項目）' : '（公司恆常）'
-    }`,
+    }${reducesReceivable ? '／FIFO 沖減應收' : ''}`,
     actorId: session.userId,
   })
 
   revalidateFinancePaths(projectId)
-  return entry.id
+  return entryId
 }
 
 export async function deleteLedgerAttachment(ledgerEntryId: string, attachmentId: string) {

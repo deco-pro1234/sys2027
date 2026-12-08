@@ -10,13 +10,12 @@ import FinanceReceivablesMonth from '@/components/FinanceReceivablesMonth'
 import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
 import {
   hkMonthRange,
-  listOverdueReceivablesBefore,
-  listReceivablesDueInRange,
+  listProjectReceivableBudgets,
   monthInputValue,
   monthLabel,
   parseMonthParam,
   shiftMonth,
-  sumRemaining,
+  type FinanceProjectReceivableBudget,
 } from '@/lib/finance-receivables'
 
 export const dynamic = 'force-dynamic'
@@ -46,8 +45,10 @@ export default async function FinancePage({
   let companyIncome = 0
   let companyExpense = 0
   let dbError = ''
-  let dueInMonth: Awaited<ReturnType<typeof listReceivablesDueInRange>> = []
-  let overdueBefore: Awaited<ReturnType<typeof listOverdueReceivablesBefore>> = []
+  let dueInMonthProjects: FinanceProjectReceivableBudget[] = []
+  let overdueProjects: FinanceProjectReceivableBudget[] = []
+  let dueInMonthTotal = 0
+  let overdueTotal = 0
   let ledgerRows: {
     id: string
     type: 'INCOME' | 'EXPENSE'
@@ -124,8 +125,11 @@ export default async function FinancePage({
     })
 
     if (canViewFinance) {
-      dueInMonth = await listReceivablesDueInRange(from, to)
-      overdueBefore = await listOverdueReceivablesBefore(from)
+      const budgets = await listProjectReceivableBudgets({ monthFrom: from, monthTo: to })
+      dueInMonthProjects = budgets.dueInMonthProjects
+      overdueProjects = budgets.overdueProjects
+      dueInMonthTotal = budgets.dueInMonthTotal
+      overdueTotal = budgets.overdueTotal
     }
   } catch (error) {
     dbError = error instanceof Error ? error.message : 'database_unavailable'
@@ -137,7 +141,7 @@ export default async function FinancePage({
         <h1 className="text-xl font-semibold text-zinc-900">財務</h1>
         <p className="mt-1 text-sm text-zinc-500">
           {canViewFinance
-            ? 'Ledger 收支（分類＋可選項目）與應收款預算；客戶期數收款在項目「應收」登記。'
+            ? 'Ledger 收支（分類＋可選項目）與按項目應收餘款；客戶款可用「應收收款／沖減應收」（FIFO）或項目「登記收款」。'
             : 'Ledger 收支入帳（分類＋可選項目）。應收款預算僅財務／管理員可見。'}
         </p>
       </div>
@@ -188,19 +192,19 @@ export default async function FinancePage({
               <FinanceReceivablesMonth
                 monthValue={monthInputValue(year, month)}
                 monthLabel={monthLabel(year, month)}
-                dueInMonth={dueInMonth}
-                dueInMonthTotal={sumRemaining(dueInMonth)}
-                overdueBefore={overdueBefore}
-                overdueTotal={sumRemaining(overdueBefore)}
+                dueInMonthProjects={dueInMonthProjects}
+                dueInMonthTotal={dueInMonthTotal}
+                overdueProjects={overdueProjects}
+                overdueTotal={overdueTotal}
                 prevMonth={monthInputValue(prev.year, prev.month)}
                 nextMonth={monthInputValue(next.year, next.month)}
               />
               <p className="text-xs text-zinc-500">
-                應收尚欠預算來自各項目付款期數；實收請到{' '}
+                按項目看餘款；指定某一期仍用項目「登記收款」。Ledger「應收收款」會由最早期數自動扣減。詳見{' '}
                 <Link href="/projects" className="underline">
-                  項目 → 應收
-                </Link>{' '}
-                登記。
+                  項目
+                </Link>
+                。
               </p>
             </>
           ) : (

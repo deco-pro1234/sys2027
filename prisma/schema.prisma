@@ -440,6 +440,11 @@ model LedgerEntry {
   category    String?
   note        String?
   projectId   String?
+  /**
+   * 收入且掛項目時：勾選＝沖減應收，並按到期日 FIFO 寫入各期 Payment／paidAmount。
+   * 分類「應收收款」入帳自動 true。勿與同一筆「登記收款」重複。
+   */
+  reducesReceivable Boolean @default(false)
   createdById String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
@@ -450,6 +455,7 @@ model LedgerEntry {
 
   @@index([projectId, date])
   @@index([type, date])
+  @@index([projectId, reducesReceivable])
 }
 
 /** 項目工作排程（set／拆／演出等）— 與報價加項分開，負責何時何地做什麼 */

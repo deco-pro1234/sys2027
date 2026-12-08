@@ -282,7 +282,13 @@ export default function ProjectFinanceReportDocument({
               {data.ledger.map((e) => (
                 <tr key={e.id}>
                   <td>{e.dateLabel}</td>
-                  <td>{e.type === 'INCOME' ? '收入' : '支出'}</td>
+                  <td>
+                    {e.type === 'INCOME'
+                      ? e.reducesReceivable
+                        ? '收入（沖減應收）'
+                        : '收入'
+                      : '支出'}
+                  </td>
                   <td>{e.category || '—'}</td>
                   <td>{e.note || '—'}</td>
                   <td className="right">{money(e.amount)}</td>
@@ -292,8 +298,12 @@ export default function ProjectFinanceReportDocument({
           </table>
         )}
         <div className="sum">
-          <span>Ledger 收入</span>
+          <span>Ledger 收入（含沖減應收）</span>
           <span>{money(data.ledgerIncome)}</span>
+        </div>
+        <div className="sum">
+          <span>Ledger 其他收入（盈虧用）</span>
+          <span>{money(data.ledgerOtherIncome)}</span>
         </div>
         <div className="sum">
           <span>Ledger 支出</span>

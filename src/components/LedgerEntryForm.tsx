@@ -1,12 +1,13 @@
 'use client'
 
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { createLedgerEntry } from '@/app/actions/finance'
 import {
   LedgerPendingAttachments,
   uploadLedgerAttachments,
 } from '@/components/LedgerAttachmentFields'
+import { RECEIVABLE_INCOME_CATEGORY } from '@/lib/ledger-categories'
 
 export type LedgerProjectOption = { id: string; code: string; title: string }
 
@@ -38,6 +39,7 @@ export default function LedgerEntryForm({
   const [type, setType] = useState<'INCOME' | 'EXPENSE'>('EXPENSE')
   const [category, setCategory] = useState('')
   const [linkProject, setLinkProject] = useState(Boolean(defaultProjectId) || lockProject)
+  const [reducesReceivable, setReducesReceivable] = useState(false)
   const [attachments, setAttachments] = useState<
     Array<{ key: string; file: File; displayName: string }>
   >([])
@@ -47,9 +49,20 @@ export default function LedgerEntryForm({
     [type, incomeCategories, expenseCategories]
   )
 
+  const projectLinked = lockProject || linkProject
+  const showReduce =
+    type === 'INCOME' && projectLinked
+
+  useEffect(() => {
+    if (type === 'INCOME' && category === RECEIVABLE_INCOME_CATEGORY) {
+      setReducesReceivable(true)
+    }
+  }, [type, category])
+
   function onTypeChange(next: 'INCOME' | 'EXPENSE') {
     setType(next)
     setCategory('')
+    setReducesReceivable(false)
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -62,6 +75,7 @@ export default function LedgerEntryForm({
       fd.set('type', type)
       fd.set('category', category)
       fd.set('linkProject', linkProject || lockProject ? '1' : '0')
+      fd.set('reducesReceivable', showReduce && reducesReceivable ? '1' : '0')
       setStatus('儲存入帳…')
       const entryId = await createLedgerEntry(fd)
       if (attachments.length > 0) {
@@ -71,6 +85,7 @@ export default function LedgerEntryForm({
       setType('EXPENSE')
       setCategory('')
       setLinkProject(Boolean(defaultProjectId) || lockProject)
+      setReducesReceivable(false)
       setAttachments([])
       setStatus('')
       router.refresh()
@@ -96,7 +111,7 @@ export default function LedgerEntryForm({
             className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
           >
             <option value="EXPENSE">支出</option>
-            <option value="INCOME">其他收入</option>
+            <option value="INCOME">收入</option>
           </select>
         </label>
         <label className="block">
@@ -174,6 +189,23 @@ export default function LedgerEntryForm({
         <input type="hidden" name="projectId" value={defaultProjectId} />
       )}
 
+      {showReduce ? (
+        <label className="flex items-start gap-2 rounded-xl border border-zinc-200 bg-white p-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={reducesReceivable}
+            onChange={(e) => setReducesReceivable(e.target.checked)}
+          />
+          <span>
+            沖減項目應收（先進先出）
+            <span className="mt-0.5 block text-xs text-zinc-500">
+              由最早到期期數起自動計入已收。分類「{RECEIVABLE_INCOME_CATEGORY}」會自動勾選。勿與同一筆「登記收款」重複。
+            </span>
+          </span>
+        </label>
+      ) : null}
+
       <label className="block">
         <span className="mb-1 block text-xs text-zinc-500">備註</span>
         <input name="note" className="w-full rounded-xl border border-zinc-200 px-3 py-2.5" />
@@ -187,8 +219,8 @@ export default function LedgerEntryForm({
 
       <p className="text-xs text-zinc-500">
         {lockProject
-          ? '已關聯本項目，入帳即納入本項目結算，無需再勾選。客戶期數收款請用「登記收款」，勿用「其他收入」重錄。'
-          : '勾選關聯項目＝納入該項目結算；不勾＝公司恆常。客戶期數收款請到項目「登記收款」。'}{' '}
+          ? '已關聯本項目。客戶款可選收入＋「沖減項目應收」，或用「登記收款」指定某一期。'
+          : '勾選關聯項目＝納入該項目結算；沖減應收會按到期日由早到晚扣期數。'}{' '}
         附件同工作施工圖（PDF／圖→WebP），可自訂名稱。
       </p>
 

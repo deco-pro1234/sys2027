@@ -128,17 +128,21 @@ Greenfield 工程作業系統，主線：
 **不要做：**
 
 - 建立系統假項目（如「公司開支」）當 overhead 容器 → 污染項目列表、狀態、排程、WA、封存邏輯
-- 把客戶期數收款再寫一筆 Ledger `INCOME`（會與 `Payment`／應收已付雙重計算）
+- 把同一筆客戶款又「登記收款」又勾「沖減應收」（會雙重寫 Payment）
+- 把「沖減應收」收入再計一次進項目盈虧（報告已用 paidAmount，並排除 reducesReceivable）
 - 只要求公司線填分類、項目線不填 → 項目支出無法按類分析
 
-**金額閉環（兩條線分開）：**
+**金額閉環：**
 
 ```text
-A. 應收收款：Receivable ← Payment（更新 paidAmount／status）
-   → 項目「已收」；財務報告以應收已收為主收入口徑
+A. 應收已收：Receivable.paidAmount（及 status）
+   來源 1：項目「登記收款」→ 指定某一期 Payment
+   來源 2：Ledger 收入＋reducesReceivable（分類「應收收款」自動）
+           → FIFO 由最早到期期數寫 Payment／paidAmount
+   → 財務按項目：餘款 = 應收合計 − 已收；各期「已收」由此推算
 
-B. 收支 Ledger（每筆都有 category）：
-   · 項目線：category + projectId
+B. 其他 Ledger（每筆都有 category）：
+   · 項目線：category + projectId（不勾沖減應收＝其他收入／支出）
    · 公司恆常：category + projectId 空
 ```
 
@@ -148,7 +152,7 @@ B. 收支 Ledger（每筆都有 category）：
 2. `/projects/[id]`：**保留入帳**；已鎖定本項目，用戶不用再勾關聯即可直接入帳（等同已關聯）
 3. 凡有 `projectId` 的收支一律進該項目結算範圍（財務報告／盈虧）
 4. 分類：收入／支出兩套清單，公司設定可改
-5. 財務「應收款預算」→ **登記收款**（Payment）；Ledger「其他收入」≠ 客戶期數收款
+5. 財務「應收款預算」→ **按項目餘款**；客戶款可用「登記收款」或 Ledger「沖減應收／應收收款」（FIFO）
 
 **實作順序（減少返工）：**
 
