@@ -15,6 +15,7 @@ function contactPreviewLines(fields: Record<string, unknown>) {
 
 export const createContactSkill: WhatsAppSkill = {
   intent: 'create_contact',
+  pillar: 'upload',
   capability: CONTACT_CAPABILITY,
   label: '新建聯絡人',
   helpText: [

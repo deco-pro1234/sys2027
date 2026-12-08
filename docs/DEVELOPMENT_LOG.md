@@ -19,7 +19,19 @@
 
 ## 2026-12-08
 
+### WhatsApp 三板塊開發骨架（無 AI 優先）
+
+產品面只從三板塊擴技能（`src/lib/whatsapp/pillars.ts`；每 skill 必標 `pillar`）：
+
+1. **提醒** — 應收／逾期催收（已上線）；群組排程 digest 由 cron（規劃：聊天觸發預覽）
+2. **拉取** — 應收／逾期／付款通知（已上線）；**項目清單**、**報價清單**（新增）；規劃：項目財務報表摘要
+3. **上傳** — 聯絡人／登記收款／項目日誌（已上線）；規劃：Ledger 收支、新建報價、新建工作行、新建後加單
+
+規則：拉取即時回；提醒／上傳先摘要再「確認」。無 `OPENAI_*` 時 heuristic 必須可用。幫助訊息按三板塊分組並列出「規劃中」。
+
 ### WhatsApp Gateway 專案 deco1（2026-12-08）
+
+
 
 - Gateway project id／`WA_PROJECT_ID`＝`deco1`（name `deco_pro1`；切換 `轉#deco1`）
 - inboundWebhookUrl **必須**係公開 `https://sys2027.up.railway.app/api/whatsapp/inbound`（唔可用 `127.0.0.1`）

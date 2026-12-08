@@ -38,6 +38,7 @@ async function resolveProject(raw: string) {
 
 export const paymentNoticeSkill: WhatsAppSkill = {
   intent: 'payment_notice',
+  pillar: 'pull',
   capability: 'viewReceivables',
   label: '付款通知／PDF 連結',
   requiresConfirm: false,

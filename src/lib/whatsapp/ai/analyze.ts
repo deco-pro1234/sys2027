@@ -8,6 +8,8 @@ const VALID_INTENTS: WhatsAppIntent[] = [
   'query_overdue',
   'payment_notice',
   'remind_receivables',
+  'list_projects',
+  'list_quotes',
   'help',
   'unknown',
 ]
@@ -76,7 +78,9 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     /^(help|幫助|說明|使用說明|指令|menu)\s*$/i.test(t) ||
     /^(help|幫助|說明|點做|怎樣|怎麼|教我)/i.test(t) ||
     /我想新建聯絡人\s*$/i.test(t) ||
-    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期/.test(t)
+    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期|怎樣查項目|怎樣查報價/.test(
+      t
+    )
 
   const wantsOverdue =
     /逾期|過期未付|過期未收|逾期未收|overdue/i.test(t) &&
@@ -93,6 +97,14 @@ function heuristicAnalyze(text: string): AnalyzeResult {
   const wantsRemind =
     /發送?\s*(收款|應收|逾期)?\s*提醒|催收提醒|自動提醒|remind\s*(receivable|payment)?/i.test(t) ||
     (/提醒/.test(t) && /(應收|逾期|收款|財務)/.test(t))
+
+  const wantsListProjects =
+    /項目清單|項目列表|查項目|列出項目|進行中項目|list\s*projects?/i.test(t) ||
+    (/^(項目|projects?)\s*$/i.test(t) && t.length < 12)
+
+  const wantsListQuotes =
+    /報價清單|報價列表|查報價|列出報價|最近報價|list\s*quotes?/i.test(t) ||
+    (/^(報價|quotes?)\s*$/i.test(t) && t.length < 12)
 
   const wantsContact =
     /新建\s*聯絡人|新增\s*聯絡人|加\s*聯絡人|create\s*contact|新聯絡人/i.test(t) ||
@@ -112,6 +124,8 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     else if (wantsReceivablesQuery) focus = 'query_receivables'
     else if (wantsPaymentNotice) focus = 'payment_notice'
     else if (wantsRemind) focus = 'remind_receivables'
+    else if (wantsListProjects) focus = 'list_projects'
+    else if (wantsListQuotes) focus = 'list_quotes'
     else if (wantsPayment) focus = 'record_payment'
     else if (wantsUpdate) focus = 'add_project_update'
     // Keep intent=help so we show skill helpText instead of running the query.
@@ -173,6 +187,26 @@ function heuristicAnalyze(text: string): AnalyzeResult {
       fields: monthFields,
       missing: [],
       notes: 'heuristic_receivables',
+    }
+  }
+
+  if (wantsListProjects) {
+    return {
+      intent: 'list_projects',
+      confidence: 0.9,
+      fields: {},
+      missing: [],
+      notes: 'heuristic_list_projects',
+    }
+  }
+
+  if (wantsListQuotes) {
+    return {
+      intent: 'list_quotes',
+      confidence: 0.9,
+      fields: {},
+      missing: [],
+      notes: 'heuristic_list_quotes',
     }
   }
 
@@ -267,7 +301,7 @@ async function llmAnalyze(text: string): Promise<AnalyzeResult | null> {
   const model = process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'gpt-4o-mini'
 
   const system = `你是工程作業系統的 WhatsApp 指令解析器。只輸出 JSON，不要 markdown。
-意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | remind_receivables | help | unknown
+意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | remind_receivables | list_projects | list_quotes | help | unknown
 create_contact fields: name, companyName, title, phone, email, address, taxId, note
 record_payment fields: projectCode, amount, receivableLabel(期數可選), paidAt(YYYY-MM-DD可選), method, note
 add_project_update fields: projectCode, body

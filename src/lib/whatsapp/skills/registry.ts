@@ -1,5 +1,6 @@
 import { can } from '@/lib/roles'
 import type { SessionUser } from '@/lib/auth'
+import type { WhatsAppPillar } from '@/lib/whatsapp/pillars'
 import { createContactSkill } from './create-contact'
 import { queryReceivablesSkill } from './query-receivables'
 import { queryOverdueSkill } from './query-overdue'
@@ -7,14 +8,18 @@ import { paymentNoticeSkill } from './payment-notice'
 import { remindReceivablesSkill } from './remind-receivables'
 import { recordPaymentSkill } from './record-payment'
 import { addProjectUpdateSkill } from './add-project-update'
+import { listProjectsSkill } from './list-projects'
+import { listQuotesSkill } from './list-quotes'
 import type { WhatsAppIntent, WhatsAppSkill } from './types'
 
 const skills: WhatsAppSkill[] = [
-  createContactSkill,
+  remindReceivablesSkill,
   queryReceivablesSkill,
   queryOverdueSkill,
   paymentNoticeSkill,
-  remindReceivablesSkill,
+  listProjectsSkill,
+  listQuotesSkill,
+  createContactSkill,
   recordPaymentSkill,
   addProjectUpdateSkill,
 ]
@@ -25,4 +30,11 @@ export function getSkill(intent: WhatsAppIntent): WhatsAppSkill | null {
 
 export function listSkillsForActor(actor: SessionUser) {
   return skills.filter((s) => !s.capability || can(actor, s.capability))
+}
+
+export function listSkillsByPillar(
+  actor: SessionUser,
+  pillar: WhatsAppPillar
+): WhatsAppSkill[] {
+  return listSkillsForActor(actor).filter((s) => s.pillar === pillar)
 }

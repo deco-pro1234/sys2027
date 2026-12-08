@@ -34,6 +34,7 @@ function openRemaining(amount: number, paidAmount: number) {
 
 export const recordPaymentSkill: WhatsAppSkill = {
   intent: 'record_payment',
+  pillar: 'upload',
   capability: 'manageFinance',
   label: '登記收款',
   helpText: [

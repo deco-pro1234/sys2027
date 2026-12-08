@@ -22,6 +22,7 @@ function resolveYearMonth(fields: Record<string, unknown>) {
 
 export const queryReceivablesSkill: WhatsAppSkill = {
   intent: 'query_receivables',
+  pillar: 'pull',
   capability: 'viewFinance',
   label: '查本月／下月應收',
   requiresConfirm: false,

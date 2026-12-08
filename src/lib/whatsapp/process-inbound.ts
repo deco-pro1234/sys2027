@@ -75,8 +75,9 @@ async function handleCancel(address: string, eventId: string) {
 
 /**
  * After HMAC + dedupe store: resolve actor (whitelist + role),
- * run AI/heuristic intent, enforce capability.
- * Queries reply immediately; writes still use confirm-before-write.
+ * run heuristic (optional LLM) intent, enforce capability.
+ * Three pillars: remind / pull / upload — pulls reply immediately;
+ * remind + upload still use confirm-before-write.
  */
 export async function processInboundEvent(payload: InboundPayload) {
   const eventId = String(payload.eventId || '')
