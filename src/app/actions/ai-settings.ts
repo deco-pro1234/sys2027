@@ -6,13 +6,17 @@ import { requireSession } from '@/lib/auth'
 import { requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
 import { invalidateAiModelOverridesCache } from '@/lib/ai/config'
-import { AI_TEXT_MODEL_OPTIONS, AI_VISION_MODEL_OPTIONS } from '@/lib/ai/models'
+import {
+  AI_TEXT_MODEL_OPTIONS,
+  AI_VISION_MODEL_OPTIONS,
+  resolveAiModelId,
+} from '@/lib/ai/models'
 
 const ALLOWED_TEXT = new Set(AI_TEXT_MODEL_OPTIONS.map((o) => o.id))
 const ALLOWED_VISION = new Set(AI_VISION_MODEL_OPTIONS.map((o) => o.id))
 
 function pickModel(raw: FormDataEntryValue | null, allowed: Set<string>) {
-  const s = String(raw || '').trim()
+  const s = resolveAiModelId(String(raw || '').trim())
   if (!s || s === '__env__') return null
   // Allow curated list, or custom OpenRouter id (provider/model).
   if (allowed.has(s)) return s.slice(0, 120)

@@ -19,6 +19,12 @@
 
 ## 2026-12-09
 
+### OpenRouter Vision 模型下架對應（2026-12-09）
+
+- `google/gemini-2.5-flash` 喺 OpenRouter 已無 provider → HTTP 404
+- 預設改 `google/gemini-2.5-flash-lite`；`AI_MODEL_ALIASES` 自動映射舊 id（含公司覆寫／env）
+- 設定頁／`.env.example`／Railway 文件同步更新
+
 ### 報價 AI 草稿：WhatsApp／活動工程優化（A–D）（2026-12-09）
 
 - **A** 失敗回傳模型／HTTP 細節；逾時加長；自動再試 1 次；截圖較高畫質
@@ -36,7 +42,7 @@
 
 ### OpenRouter／設定頁 AI 模型（2026-12-09）
 
-- Env：`OPENAI_BASE_URL=https://openrouter.ai/api/v1`；預設文字 `openai/gpt-4o-mini`、Vision `google/gemini-2.5-flash`
+- Env：`OPENAI_BASE_URL=https://openrouter.ai/api/v1`；預設文字 `openai/gpt-4o-mini`、Vision `google/gemini-2.5-flash-lite`（原 2.5-flash 已下架）
 - 設定 → **AI**：顯示接駁狀態；下拉覆寫文字／Vision（存 `CompanyProfile.aiTextModel`／`aiVisionModel`）；**API key 只在 env**
 - `src/lib/ai/config.ts` 讀公司覆寫（30s cache）→ OCR／WA／週檢討
 
