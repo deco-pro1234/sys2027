@@ -118,10 +118,11 @@ export default function AiSettingsForm({
 {`OPENAI_API_KEY=sk-or-v1-…
 OPENAI_BASE_URL=https://openrouter.ai/api/v1
 OPENAI_MODEL=openai/gpt-4o-mini
-OPENAI_VISION_MODEL=google/gemini-2.5-flash`}
+OPENAI_VISION_MODEL=google/gemini-2.5-flash-lite`}
         </pre>
         <p className="mt-2 text-xs text-zinc-500">
-          Key 只放主機環境變數；呢度只選模型。建議：文字＝gpt-4o-mini；OCR／報價拆圖＝Gemini Flash。
+          Key 只放主機環境變數；呢度只選模型。建議：文字＝gpt-4o-mini；OCR／報價拆圖＝Gemini
+          2.5 Flash Lite（舊 id google/gemini-2.5-flash 已喺 OpenRouter 下架，系統會自動對應）。
         </p>
       </div>
 
@@ -188,7 +189,7 @@ OPENAI_VISION_MODEL=google/gemini-2.5-flash`}
                 setCustomVision(e.target.value)
                 setVisionModel('__custom__')
               }}
-              placeholder="例如 google/gemini-2.5-flash"
+              placeholder="例如 google/gemini-2.5-flash-lite"
               className="mt-2 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
             />
           ) : null}

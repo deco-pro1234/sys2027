@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { DEFAULT_AI_VISION_MODEL, resolveAiModelId } from '@/lib/ai/models'
 
 /** Shared OpenAI-compatible settings (OpenRouter / OpenAI). API key = env only. */
 
@@ -25,17 +26,19 @@ export function aiBaseUrl() {
 }
 
 function envTextModel() {
-  return (process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'openai/gpt-4o-mini').trim()
+  return resolveAiModelId(
+    process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'openai/gpt-4o-mini'
+  )
 }
 
 function envVisionModel() {
-  return (
+  return resolveAiModelId(
     process.env.OPENAI_VISION_MODEL ||
-    process.env.WA_AI_VISION_MODEL ||
-    process.env.OPENAI_MODEL ||
-    process.env.WA_AI_MODEL ||
-    'google/gemini-2.5-flash'
-  ).trim()
+      process.env.WA_AI_VISION_MODEL ||
+      process.env.OPENAI_MODEL ||
+      process.env.WA_AI_MODEL ||
+      DEFAULT_AI_VISION_MODEL
+  )
 }
 
 export async function loadAiModelOverrides(force = false): Promise<ModelOverrides> {
@@ -67,11 +70,11 @@ export function invalidateAiModelOverridesCache() {
 
 /** Sync read of last-loaded overrides + env (call loadAiModelOverrides first in request). */
 export function aiTextModel() {
-  return overridesCache?.text || envTextModel()
+  return resolveAiModelId(overridesCache?.text || envTextModel())
 }
 
 export function aiVisionModel() {
-  return overridesCache?.vision || envVisionModel()
+  return resolveAiModelId(overridesCache?.vision || envVisionModel())
 }
 
 export async function resolveAiTextModel() {
@@ -98,13 +101,15 @@ export function aiProviderLabel() {
 /** Status payload for ADMIN settings (never includes the key). */
 export async function getAiSettingsStatus() {
   const overrides = await loadAiModelOverrides(true)
+  const textRaw = overrides.text || envTextModel()
+  const visionRaw = overrides.vision || envVisionModel()
   return {
     enabled: aiEnabled(),
     provider: aiProviderLabel(),
     baseUrl: aiBaseUrl(),
     keyConfigured: aiEnabled(),
-    textModel: overrides.text || envTextModel(),
-    visionModel: overrides.vision || envVisionModel(),
+    textModel: resolveAiModelId(textRaw),
+    visionModel: resolveAiModelId(visionRaw),
     textModelSource: overrides.text ? ('company' as const) : ('env' as const),
     visionModelSource: overrides.vision ? ('company' as const) : ('env' as const),
     envTextDefault: envTextModel(),
