@@ -275,15 +275,3 @@ export default function FinanceCategorySettingsForm({
   )
 }
 
-/** Build initial lists from DB (custom or defaults). */
-export function resolveInitialCategoryLists(
-  incomeRaw: string | null | undefined,
-  expenseRaw: string | null | undefined
-) {
-  const income = parseCategoryLines(incomeRaw)
-  const expense = parseCategoryLines(expenseRaw)
-  return {
-    income: income.length > 0 ? income : [...DEFAULT_LEDGER_INCOME_CATEGORIES],
-    expense: expense.length > 0 ? expense : [...DEFAULT_LEDGER_EXPENSE_CATEGORIES],
-  }
-}
