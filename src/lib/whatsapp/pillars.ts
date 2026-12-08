@@ -16,7 +16,7 @@ export const WHATSAPP_PILLAR_LABELS: Record<
   },
   pull: {
     title: '② 拉取',
-    blurb: '報表與清單即時回覆（無需確認）：應收、項目、報價、付款通知、項目財務報告等。',
+    blurb: '報表與清單即時回覆（無需確認）：應收、項目、報價、付款通知、項目／綜合財務報告等。',
   },
   upload: {
     title: '③ 上傳',

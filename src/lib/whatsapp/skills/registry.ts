@@ -11,6 +11,7 @@ import { addProjectUpdateSkill } from './add-project-update'
 import { listProjectsSkill } from './list-projects'
 import { listQuotesSkill } from './list-quotes'
 import { projectFinanceReportSkill } from './project-finance-report'
+import { companyFinanceReportSkill } from './company-finance-report'
 import type { WhatsAppIntent, WhatsAppSkill } from './types'
 
 const skills: WhatsAppSkill[] = [
@@ -19,6 +20,7 @@ const skills: WhatsAppSkill[] = [
   queryOverdueSkill,
   paymentNoticeSkill,
   projectFinanceReportSkill,
+  companyFinanceReportSkill,
   listProjectsSkill,
   listQuotesSkill,
   createContactSkill,

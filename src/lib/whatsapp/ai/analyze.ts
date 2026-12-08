@@ -8,6 +8,7 @@ const VALID_INTENTS: WhatsAppIntent[] = [
   'query_overdue',
   'payment_notice',
   'project_finance_report',
+  'company_finance_report',
   'remind_receivables',
   'list_projects',
   'list_quotes',
@@ -57,6 +58,20 @@ function extractMonthFields(text: string): { month?: string; monthOffset?: numbe
   return { monthOffset: 0 }
 }
 
+/** Period for company finance report: month (default) or whole year. */
+function extractCompanyPeriodFields(text: string): Record<string, unknown> {
+  if (
+    (/(20\d{2})\s*年/.test(text) || /全年|整年|本年|今年|this\s*year/i.test(text)) &&
+    !/\d{1,2}\s*月/.test(text) &&
+    !/本月|上月|下月|這個月|今個月/i.test(text)
+  ) {
+    const y = text.match(/(20\d{2})\s*年/)
+    if (y) return { mode: 'year', year: Number(y[1]) }
+    return { mode: 'year' }
+  }
+  return { mode: 'month', ...extractMonthFields(text) }
+}
+
 function extractProjectKey(text: string): string {
   const labeled = lineField(text, ['項目編號', '項目', '編號', 'project', 'code'])
   if (labeled) {
@@ -83,7 +98,7 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     /^(help|幫助|說明|使用說明|指令|menu)\s*$/i.test(t) ||
     /^(help|幫助|說明|點做|怎樣|怎麼|教我)/i.test(t) ||
     /我想新建聯絡人\s*$/i.test(t) ||
-    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期|怎樣查項目|怎樣查報價|怎樣財務報告|怎樣查盈虧/.test(
+    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期|怎樣查項目|怎樣查報價|怎樣財務報告|怎樣查盈虧|怎樣綜合財務|怎樣公司財務/.test(
       t
     )
 
@@ -99,11 +114,21 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     /付款通知|payment\s*notice|催款通知|應收通知/i.test(t) ||
     (/生成|下載|pdf/i.test(t) && /付款|應收|通知/i.test(t))
 
-  const wantsFinanceReport =
-    /財務報告|財務報表|項目財務|項目盈虧|盈虧報告|finance\s*report|project\s*(pnl|finance)/i.test(
+  const projectCodeForFinance = extractProjectKey(t)
+  const wantsCompanyFinanceReport =
+    /綜合財務|公司財務|全公司|全部收支|公司盈虧|綜合盈虧|公司報表|綜合報表|company\s*(finance|pnl|report)|overall\s*finance/i.test(
       t
     ) ||
-    (/盈虧|毛利|現金盈虧/i.test(t) && /項目|查|報告|報表/i.test(t))
+    ((/財務報告|財務報表|盈虧報告/i.test(t) ||
+      (/盈虧|毛利/i.test(t) && /報告|報表|查/i.test(t))) &&
+      !projectCodeForFinance &&
+      !/項目/.test(t))
+
+  const wantsProjectFinanceReport =
+    /項目財務|項目盈虧|項目財務報告|項目財務報表|project\s*(pnl|finance)/i.test(t) ||
+    ((/財務報告|財務報表|盈虧報告|finance\s*report/i.test(t) ||
+      (/盈虧|毛利|現金盈虧/i.test(t) && /報告|報表|查/i.test(t))) &&
+      Boolean(projectCodeForFinance))
 
   const wantsRemind =
     /發送?\s*(收款|應收|逾期|應付)?\s*提醒|催收提醒|自動提醒|應付應收日報|remind\s*(receivable|payment)?/i.test(
@@ -135,7 +160,8 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     else if (wantsOverdue) focus = 'query_overdue'
     else if (wantsReceivablesQuery) focus = 'query_receivables'
     else if (wantsPaymentNotice) focus = 'payment_notice'
-    else if (wantsFinanceReport) focus = 'project_finance_report'
+    else if (wantsProjectFinanceReport) focus = 'project_finance_report'
+    else if (wantsCompanyFinanceReport) focus = 'company_finance_report'
     else if (wantsRemind) focus = 'remind_receivables'
     else if (wantsListProjects) focus = 'list_projects'
     else if (wantsListQuotes) focus = 'list_quotes'
@@ -192,14 +218,24 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     }
   }
 
-  if (wantsFinanceReport) {
-    const projectCode = extractProjectKey(t)
+  if (wantsProjectFinanceReport) {
+    const projectCode = projectCodeForFinance
     return {
       intent: 'project_finance_report',
       confidence: projectCode ? 0.9 : 0.6,
       fields: { projectCode },
       missing: projectCode ? [] : ['projectCode'],
-      notes: 'heuristic_finance_report',
+      notes: 'heuristic_project_finance_report',
+    }
+  }
+
+  if (wantsCompanyFinanceReport) {
+    return {
+      intent: 'company_finance_report',
+      confidence: 0.9,
+      fields: extractCompanyPeriodFields(t),
+      missing: [],
+      notes: 'heuristic_company_finance_report',
     }
   }
 
@@ -325,16 +361,18 @@ async function llmAnalyze(text: string): Promise<AnalyzeResult | null> {
   const model = process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'gpt-4o-mini'
 
   const system = `你是工程作業系統的 WhatsApp 指令解析器。只輸出 JSON，不要 markdown。
-意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | remind_receivables | list_projects | list_quotes | help | unknown
+意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | company_finance_report | remind_receivables | list_projects | list_quotes | help | unknown
 create_contact fields: name, companyName, title, phone, email, address, taxId, note
 record_payment fields: projectCode, amount, receivableLabel(期數可選), paidAt(YYYY-MM-DD可選), method, note
 add_project_update fields: projectCode, body
 query_receivables fields: month (YYYY-MM) 或 monthOffset (0本月/1下月/-1上月)
 payment_notice fields: projectCode
-project_finance_report fields: projectCode（項目財務報告／盈虧摘要）
+project_finance_report fields: projectCode（單一項目財務／盈虧）
+company_finance_report fields: mode(month|year)、month(YYYY-MM) 或 monthOffset、year（綜合／公司全部收支）
 remind_receivables / query_overdue: fields 可空
 若用戶只想知道怎麼做、資料不足，intent 可仍為該功能但 missing 列出缺欄，或 intent=help。
-「查應收／逾期／付款通知／財務報告／催收提醒」優先於「入帳／登記收款」。
+「查應收／逾期／付款通知／項目財務／綜合財務／催收提醒」優先於「入帳／登記收款」。
+有項目編號的財務報告 → project_finance_report；綜合／公司／無編號財務報表 → company_finance_report。
 電話／email 請去掉多餘空白。粵語備註保留原文。`
 
   const controller = new AbortController()

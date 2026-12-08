@@ -13,6 +13,7 @@ export type WhatsAppIntent =
   | 'list_projects'
   | 'list_quotes'
   | 'project_finance_report'
+  | 'company_finance_report'
   | 'help'
   | 'unknown'
 
