@@ -48,6 +48,14 @@
 | 提醒預留 | WHATSAPP／EMAIL（Resend）渠道欄位；尚未真正寄出 |
 | 工作附件 | PDF／圖 → WebP；單項工作 PDF（含附件） |
 
+## Payment Notice（Phase 3／4 之間）✅
+
+| 項目 | 內容 |
+|------|------|
+| 應付日期 | 確認報價時各期帶 dueDate；項目內可改 |
+| 付款通知 PDF | 已到期未付 + 未到期餘數；中英條款；N 工作日 |
+| 公司預設 | `defaultPaymentNoticeTerms`、`paymentNoticeWorkingDays` |
+
 ## Phase 4 — 收款＋收支總結 ⬜ Next
 
 - 對應應收登記收款（Payment）
