@@ -5,6 +5,10 @@ export type WhatsAppIntent =
   | 'create_contact'
   | 'record_payment'
   | 'add_project_update'
+  | 'query_receivables'
+  | 'query_overdue'
+  | 'payment_notice'
+  | 'remind_receivables'
   | 'help'
   | 'unknown'
 
@@ -21,9 +25,17 @@ export type AnalyzeResult = {
 
 export type SkillPreview = {
   ok: true
+  immediate?: false
   intent: WhatsAppIntent
   payload: Record<string, unknown>
   previewText: string
+}
+
+/** Read-only / query skills: reply immediately, no confirm step. */
+export type SkillImmediate = {
+  ok: true
+  immediate: true
+  replyText: string
 }
 
 export type SkillNeedInfo = {
@@ -32,7 +44,7 @@ export type SkillNeedInfo = {
   replyText: string
 }
 
-export type SkillPrepareResult = SkillPreview | SkillNeedInfo
+export type SkillPrepareResult = SkillPreview | SkillImmediate | SkillNeedInfo
 
 export type SkillExecuteResult = {
   ok: boolean
@@ -45,6 +57,8 @@ export type WhatsAppSkill = {
   capability: Capability | null
   label: string
   helpText: string
+  /** Default true for writes; set false for queries */
+  requiresConfirm?: boolean
   prepare: (actor: SessionUser, analysis: AnalyzeResult) => Promise<SkillPrepareResult>
   execute: (actor: SessionUser, payload: Record<string, unknown>) => Promise<SkillExecuteResult>
 }

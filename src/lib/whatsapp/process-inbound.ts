@@ -10,7 +10,8 @@ import {
   setPendingAction,
 } from '@/lib/whatsapp/pending'
 import { analyzeWhatsAppText } from '@/lib/whatsapp/ai/analyze'
-import { buildHelpReply, getSkill } from '@/lib/whatsapp/skills/registry'
+import { getSkill } from '@/lib/whatsapp/skills/registry'
+import { buildHelpReply } from '@/lib/whatsapp/help-guide'
 import type { SessionUser } from '@/lib/auth'
 
 export type InboundPayload = {
@@ -74,7 +75,8 @@ async function handleCancel(address: string, eventId: string) {
 
 /**
  * After HMAC + dedupe store: resolve actor (whitelist + role),
- * run AI/heuristic intent, enforce capability, confirm-before-write.
+ * run AI/heuristic intent, enforce capability.
+ * Queries reply immediately; writes still use confirm-before-write.
  */
 export async function processInboundEvent(payload: InboundPayload) {
   const eventId = String(payload.eventId || '')
@@ -95,7 +97,7 @@ export async function processInboundEvent(payload: InboundPayload) {
 
   const { actor, address } = resolved
   if (!text) {
-    await reply(address, buildHelpReply(actor), eventId)
+    await reply(address, buildHelpReply(actor, undefined, { phoneDigits: address }), eventId)
     return { handled: true, reason: 'empty_text_help' }
   }
 
@@ -112,18 +114,34 @@ export async function processInboundEvent(payload: InboundPayload) {
   const analysis = await analyzeWhatsAppText(text)
 
   if (analysis.intent === 'help' || analysis.intent === 'unknown') {
-    await reply(address, buildHelpReply(actor, analysis.intent === 'unknown' ? undefined : 'help'), eventId)
+    const focusRaw = analysis.fields?.focusIntent
+    const focus =
+      analysis.intent === 'unknown'
+        ? undefined
+        : typeof focusRaw === 'string'
+          ? (focusRaw as Parameters<typeof buildHelpReply>[1])
+          : undefined
+    await reply(address, buildHelpReply(actor, focus, { phoneDigits: address }), eventId)
     return { handled: true, reason: analysis.intent }
   }
 
   const skill = getSkill(analysis.intent)
   if (!skill) {
-    await reply(address, buildHelpReply(actor), eventId)
+    await reply(address, buildHelpReply(actor, undefined, { phoneDigits: address }), eventId)
     return { handled: true, reason: 'no_skill' }
   }
 
   if (skill.capability && !can(actor, skill.capability)) {
-    await reply(address, `你的帳號無權使用「${skill.label}」（角色：${actor.role}）。`, eventId)
+    await reply(
+      address,
+      [
+        `你的帳號無權使用「${skill.label}」。`,
+        `角色：${actor.role}`,
+        '',
+        '回「幫助」查看你可用的指令說明。',
+      ].join('\n'),
+      eventId
+    )
     return { handled: true, reason: 'forbidden' }
   }
 
@@ -131,6 +149,11 @@ export async function processInboundEvent(payload: InboundPayload) {
   if (!prepared.ok) {
     await reply(address, prepared.replyText, eventId)
     return { handled: true, reason: prepared.kind }
+  }
+
+  if (prepared.immediate === true) {
+    await reply(address, prepared.replyText, eventId)
+    return { handled: true, reason: 'immediate' }
   }
 
   await setPendingAction({
