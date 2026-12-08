@@ -95,8 +95,9 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     (/生成|下載|pdf/i.test(t) && /付款|應收|通知/i.test(t))
 
   const wantsRemind =
-    /發送?\s*(收款|應收|逾期)?\s*提醒|催收提醒|自動提醒|remind\s*(receivable|payment)?/i.test(t) ||
-    (/提醒/.test(t) && /(應收|逾期|收款|財務)/.test(t))
+    /發送?\s*(收款|應收|逾期|應付)?\s*提醒|催收提醒|自動提醒|應付應收日報|remind\s*(receivable|payment)?/i.test(
+      t
+    ) || (/提醒/.test(t) && /(應收|逾期|收款|應付|財務)/.test(t))
 
   const wantsListProjects =
     /項目清單|項目列表|查項目|列出項目|進行中項目|list\s*projects?/i.test(t) ||
