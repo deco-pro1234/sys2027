@@ -1,6 +1,6 @@
 import type { SessionUser } from '@/lib/auth'
 import { ROLE_LABELS, can } from '@/lib/roles'
-import { getSkill } from '@/lib/whatsapp/skills/registry'
+import { getSkill, listSkillsByPillar } from '@/lib/whatsapp/skills/registry'
 import type { WhatsAppIntent } from '@/lib/whatsapp/skills/types'
 import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
 
@@ -40,7 +40,7 @@ export function buildRoleHelpGuide(
           '',
           `你的帳號無權使用「${skill.label}」。`,
           '',
-          '回「拉取」或「上傳」查看操作清單。',
+          '回「P」／「拉取」或「U」／「上傳」查看操作清單。',
         ].join('\n')
       )
     }
@@ -50,7 +50,7 @@ export function buildRoleHelpGuide(
         [
           `你好 ${actor.name}。`,
           '',
-          '請直接回「拉取」或「報表」，系統會列出操作提示。',
+          '請直接回「P」或「拉取」，系統會列出短代號（P1、P2…）。',
         ].join('\n')
       )
     }
@@ -59,17 +59,18 @@ export function buildRoleHelpGuide(
         [
           `你好 ${actor.name}。`,
           '',
-          '請直接回「上傳」，系統會列出操作提示。',
+          '請直接回「U」或「上傳」，系統會列出短代號（U1、U2…）。',
         ].join('\n')
       )
     }
 
+    const code = skill.shortCodes?.[0]
     return truncateWhatsAppText(
       [
-        `【${skill.label}】`,
+        code ? `【${code} ${skill.label}】` : `【${skill.label}】`,
         skill.helpText,
         '',
-        '或回「拉取」／「上傳」查看操作清單。',
+        '或回「P」／「U」查看操作清單。',
       ].join('\n')
     )
   }
@@ -78,17 +79,26 @@ export function buildRoleHelpGuide(
     ? `核對號碼：${maskPhone(opts.phoneDigits)}`
     : null
 
+  const remindSkills = listSkillsByPillar(actor, 'remind')
+  const remindLines = remindSkills
+    .map((s) => {
+      const code = s.shortCodes?.[0]
+      return code ? `· ${code}　${s.label}` : `· ${s.label}`
+    })
+    .slice(0, 3)
+
   return truncateWhatsAppText(
     [
       `你好 ${actor.name}`,
       `角色：${ROLE_LABELS[actor.role]}`,
       phoneLine,
       '',
-      '發送關鍵字即可取得操作提示：',
-      '· 拉取（或「報表」）→ 報表／報價／付款通知／排程等清單',
-      '· 上傳 → 入帳／聯絡人／日誌等清單',
+      '發送短代號即可（中文全名仍可用）：',
+      '· P（或「拉取」）→ 報表／PDF 清單（P1–P8）',
+      '· U（或「上傳」）→ 入帳／聯絡人／日誌（U1–U4）',
+      ...(remindLines.length ? ['', '提醒：', ...remindLines] : []),
       '',
-      '回「幫助」可再看此提示。',
+      '回「H」可再看此提示。',
     ]
       .filter((x): x is string => Boolean(x))
       .join('\n')

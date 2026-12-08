@@ -6,10 +6,11 @@ export const uploadMenuSkill: WhatsAppSkill = {
   pillar: 'upload',
   capability: null,
   label: '上傳清單',
+  shortCodes: ['U', '上傳'],
   requiresConfirm: false,
   helpText: [
-    '回「上傳」或「上傳清單」即可取得你可用的上傳指令。',
-    '例如再回「收支入帳」取得網頁入帳連結。',
+    '回「U」或「上傳」即可取得你可用的上傳指令。',
+    '清單內每項有短代號（如 U1、U2）；回代號即可，例如「U1」開收支入帳連結。',
   ].join('\n'),
 
   async prepare(actor) {

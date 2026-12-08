@@ -32,9 +32,11 @@ export const projectFinanceReportSkill: WhatsAppSkill = {
   pillar: 'pull',
   capability: 'viewFinance',
   label: '項目財務報告 PDF',
+  shortCodes: ['P2'],
   requiresConfirm: false,
   helpText: [
-    '【項目財務報告】例：',
+    '【項目財務報告】短代號 P2。例：',
+    '· P2 P-2026-001',
     '· 財務報告 P-2026-001',
     '· 項目盈虧 P-xxx',
     '',

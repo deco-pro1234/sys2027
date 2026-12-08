@@ -16,11 +16,11 @@ export const WHATSAPP_PILLAR_LABELS: Record<
   },
   pull: {
     title: '② 拉取',
-    blurb: '先回「拉取」或「報表」睇清單；再回指令名稱，優先發 PDF／列印頁連結。',
+    blurb: '先回「P」或「拉取」睇清單；再回短代號（P1–P8），優先發 PDF／列印頁連結。',
   },
   upload: {
     title: '③ 上傳',
-    blurb: '先回「上傳」睇清單。收支入帳發網頁連結填寫；聯絡人／收款／日誌仍可 WhatsApp 摘要後確認寫入。',
+    blurb: '先回「U」或「上傳」睇清單；再回短代號（U1–U4）。收支入帳發網頁連結；聯絡人／收款／日誌仍可 WhatsApp 摘要後確認寫入。',
   },
 }
 

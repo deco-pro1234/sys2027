@@ -6,10 +6,10 @@ import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
 import { PLANNED_WHATSAPP_SKILLS, WHATSAPP_PILLAR_LABELS } from '@/lib/whatsapp/pillars'
 
 const MENU_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
-  open_ledger_entry: ['收支入帳'],
-  create_contact: ['新建聯絡人'],
-  record_payment: ['登記收款'],
-  add_project_update: ['項目更新 P-xxx 內容…'],
+  open_ledger_entry: ['U1'],
+  create_contact: ['U2', 'U2＋公司／聯絡人／電話'],
+  record_payment: ['U3', 'U3＋項目／金額'],
+  add_project_update: ['U4 P-xxx 內容…'],
 }
 
 function actorCanUseUploadSkill(actor: SessionUser, skill: WhatsAppSkill) {
@@ -19,7 +19,7 @@ function actorCanUseUploadSkill(actor: SessionUser, skill: WhatsAppSkill) {
   return true
 }
 
-/** Reply when user sends bare「上傳」— list commands they can type next. */
+/** Reply when user sends bare「上傳」／U — list commands they can type next. */
 export function buildUploadMenuReply(actor: SessionUser) {
   const meta = WHATSAPP_PILLAR_LABELS.upload
   const skills = listSkillsByPillar(actor, 'upload').filter((s) =>
@@ -34,15 +34,16 @@ export function buildUploadMenuReply(actor: SessionUser) {
     '',
     meta.blurb,
     '',
-    '請回下列指令名稱：',
+    '請回短代號：',
   ]
 
   if (!skills.length) {
     lines.push('', '（暫無你可用的上傳指令）')
   } else {
     for (const skill of skills) {
+      const code = skill.shortCodes?.[0]
       lines.push('')
-      lines.push(`▸ ${skill.label}`)
+      lines.push(code ? `▸ ${code}　${skill.label}` : `▸ ${skill.label}`)
       const examples = MENU_EXAMPLES[skill.intent] || []
       for (const e of examples) lines.push(`  例：${e}`)
       if (skill.intent === 'open_ledger_entry') {
@@ -60,7 +61,7 @@ export function buildUploadMenuReply(actor: SessionUser) {
     }
   }
 
-  lines.push('', '回「幫助」查看提醒／拉取／上傳完整說明。')
+  lines.push('', '回「H」或「幫助」查看提示。')
 
   return truncateWhatsAppText(lines.join('\n'))
 }

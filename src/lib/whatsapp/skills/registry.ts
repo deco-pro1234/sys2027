@@ -40,6 +40,11 @@ export function getSkill(intent: WhatsAppIntent): WhatsAppSkill | null {
   return skills.find((s) => s.intent === intent) ?? null
 }
 
+/** All registered skills (no capability filter) — used for short-code lookup. */
+export function listAllSkills(): WhatsAppSkill[] {
+  return skills.slice()
+}
+
 export function listSkillsForActor(actor: SessionUser) {
   return skills.filter((s) => !s.capability || can(actor, s.capability))
 }

@@ -1,3 +1,4 @@
+import { matchShortCodeIntent } from '@/lib/whatsapp/short-codes'
 import type { AnalyzeResult, WhatsAppIntent } from '../skills/types'
 
 const VALID_INTENTS: WhatsAppIntent[] = [
@@ -448,6 +449,7 @@ async function llmAnalyze(text: string): Promise<AnalyzeResult | null> {
 
   const system = `你是工程作業系統的 WhatsApp 指令解析器。只輸出 JSON，不要 markdown。
 意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | company_finance_report | open_schedule | pull_menu | upload_menu | open_ledger_entry | remind_receivables | list_projects | list_quotes | help | unknown
+短代號（優先）：P=pull_menu；P1=company_finance_report；P2=project_finance_report；P3=list_quotes；P4=payment_notice；P5=open_schedule；P6=query_receivables；P7=query_overdue；P8=list_projects；U=upload_menu；U1=open_ledger_entry；U2=create_contact；U3=record_payment；U4=add_project_update；R1=remind_receivables；H=help。代號後可附參數（如 P2 P-2026-001、P1 本月、U4 P-xxx 內容）。
 create_contact fields: name, companyName, title, phone, email, address, taxId, note
 record_payment fields: projectCode, amount, receivableLabel(期數可選), paidAt(YYYY-MM-DD可選), method, note
 add_project_update fields: projectCode, body
@@ -506,12 +508,34 @@ pull_menu / upload_menu / open_ledger_entry / remind_receivables / query_overdue
   }
 }
 
-/** Prefer LLM when configured; always fall back to heuristics. */
+function helpFromShortCode(text: string): AnalyzeResult | null {
+  const t = text.trim()
+  if (/^(H|幫助|\?)\s*$/i.test(t)) {
+    return {
+      intent: 'help',
+      confidence: 0.98,
+      fields: {},
+      missing: [],
+      notes: 'short_code:H',
+    }
+  }
+  return null
+}
+
+/** Short codes first (deterministic); then LLM if configured; else heuristics. */
 export async function analyzeWhatsAppText(text: string): Promise<AnalyzeResult> {
+  const coded = matchShortCodeIntent(text) || helpFromShortCode(text)
+  if (coded) return coded
   const llm = await llmAnalyze(text)
   if (llm) return llm
   return heuristicAnalyze(text)
 }
 
 /** Exported for unit tests without LLM. */
-export const __test = { heuristicAnalyze, extractMonthFields, extractProjectKey }
+export const __test = {
+  heuristicAnalyze,
+  extractMonthFields,
+  extractProjectKey,
+  matchShortCodeIntent,
+  helpFromShortCode,
+}

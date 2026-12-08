@@ -67,6 +67,11 @@ export type WhatsAppSkill = {
   /** Capability checked before prepare/execute — same matrix as web UI */
   capability: Capability | null
   label: string
+  /**
+   * Short codes users can type instead of the full Chinese command.
+   * First entry is the canonical code shown in menus (e.g. P1, U1).
+   */
+  shortCodes?: string[]
   helpText: string
   /** Default true for writes; set false for queries */
   requiresConfirm?: boolean
