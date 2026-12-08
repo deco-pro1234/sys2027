@@ -99,26 +99,47 @@ export default function FinanceReceivablesMonth({
               <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
                 <div>
                   <Link
-                    href={`/projects/${r.project.id}`}
+                    href={`/projects/${r.project.id}?tab=receivables`}
                     className="font-medium text-zinc-900 underline"
                   >
                     {r.project.code} · {r.project.title}
                   </Link>
                   <div className="mt-0.5 text-xs text-zinc-500">
-                    {r.label} · 應付 {r.dueDateLabel} · {r.status}
+                    <Link
+                      href={`/projects/${r.project.id}?tab=receivables`}
+                      className="text-zinc-600 underline"
+                    >
+                      {r.label}
+                    </Link>
+                    {' · '}應付 {r.dueDateLabel} · {r.status}
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="font-semibold">{formatHkd(r.remaining)}</div>
+                  <div className="font-semibold">
+                    <Link
+                      href={`/projects/${r.project.id}?tab=receivables`}
+                      className="text-zinc-900"
+                    >
+                      {formatHkd(r.remaining)}
+                    </Link>
+                  </div>
                   <div className="text-[10px] text-zinc-400">
                     已付 {formatHkd(r.paidAmount)}／{formatHkd(r.amount)}
                   </div>
-                  <Link
-                    href={`/projects/${r.project.id}/payment-notice/print`}
-                    className="text-[10px] font-semibold text-zinc-700 underline"
-                  >
-                    付款通知
-                  </Link>
+                  <div className="mt-0.5 flex flex-col items-end gap-0.5">
+                    <Link
+                      href={`/projects/${r.project.id}?tab=receivables`}
+                      className="text-[10px] font-semibold text-zinc-800 underline"
+                    >
+                      應收帳／入帳
+                    </Link>
+                    <Link
+                      href={`/projects/${r.project.id}/payment-notice/print`}
+                      className="text-[10px] font-semibold text-zinc-700 underline"
+                    >
+                      付款通知
+                    </Link>
+                  </div>
                 </div>
               </li>
             ))}
@@ -136,15 +157,38 @@ export default function FinanceReceivablesMonth({
               <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
                 <div>
                   <Link
-                    href={`/projects/${r.project.id}`}
+                    href={`/projects/${r.project.id}?tab=receivables`}
                     className="font-medium text-zinc-900 underline"
                   >
                     {r.project.code}
                   </Link>
-                  <span className="text-zinc-600"> · {r.label}</span>
+                  <span className="text-zinc-600">
+                    {' · '}
+                    <Link
+                      href={`/projects/${r.project.id}?tab=receivables`}
+                      className="underline"
+                    >
+                      {r.label}
+                    </Link>
+                  </span>
                   <div className="text-xs text-zinc-500">應付 {r.dueDateLabel}</div>
                 </div>
-                <div className="font-semibold text-amber-950">{formatHkd(r.remaining)}</div>
+                <div className="text-right">
+                  <Link
+                    href={`/projects/${r.project.id}?tab=receivables`}
+                    className="font-semibold text-amber-950"
+                  >
+                    {formatHkd(r.remaining)}
+                  </Link>
+                  <div>
+                    <Link
+                      href={`/projects/${r.project.id}?tab=receivables`}
+                      className="text-[10px] font-semibold text-zinc-700 underline"
+                    >
+                      應收帳／入帳
+                    </Link>
+                  </div>
+                </div>
               </li>
             ))}
           </ul>
