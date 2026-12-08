@@ -53,6 +53,8 @@ export default async function FinanceContactArPage({
       <CustomerArPanel
         data={data}
         statementHref={`/finance/accounts/contact/${id}/statement/print`}
+        paymentNoticeHref={`/finance/accounts/contact/${id}/payment-notice/print`}
+        reconciliationHref={`/finance/accounts/contact/${id}/reconciliation/print`}
         collectHref={canCollect ? '#collect' : undefined}
       />
 

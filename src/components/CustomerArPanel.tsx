@@ -6,11 +6,15 @@ import { companyNameKey } from '@/lib/customer-ar'
 export default function CustomerArPanel({
   data,
   statementHref,
+  paymentNoticeHref,
+  reconciliationHref,
   collectHref,
   showContacts = false,
 }: {
   data: CustomerArStatement
   statementHref: string
+  paymentNoticeHref?: string
+  reconciliationHref?: string
   collectHref?: string
   showContacts?: boolean
 }) {
@@ -28,6 +32,22 @@ export default function CustomerArPanel({
               className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white"
             >
               整筆收款分拆
+            </Link>
+          ) : null}
+          {paymentNoticeHref ? (
+            <Link
+              href={paymentNoticeHref}
+              className="rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-800"
+            >
+              付款通知 PDF
+            </Link>
+          ) : null}
+          {reconciliationHref ? (
+            <Link
+              href={reconciliationHref}
+              className="rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-800"
+            >
+              歷史對帳 PDF
             </Link>
           ) : null}
           <Link
