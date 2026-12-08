@@ -10,7 +10,14 @@ import {
   categoryImpliesReducesReceivable,
   parseLedgerCategoryForType,
 } from '@/lib/ledger-categories'
-import { applyCollectionToReceivablesFifo } from '@/lib/receivable-allocation'
+import {
+  applyCollectionAcrossProjects,
+  applyCollectionToReceivablesFifo,
+} from '@/lib/receivable-allocation'
+import {
+  displayCompanyName,
+  normalizeCompanyName,
+} from '@/lib/customer-ar'
 import type { LedgerType, ReceivableStatus } from '@prisma/client'
 
 /** Parse YYYY-MM-DD as Hong Kong calendar day start. */
@@ -36,10 +43,32 @@ function receivableStatusAfterPaid(amount: number, paidAmount: number): Receivab
 
 function revalidateFinancePaths(projectId?: string | null) {
   revalidatePath('/finance')
+  revalidatePath('/finance/accounts')
   if (projectId) {
     revalidatePath(`/projects/${projectId}`)
     revalidatePath(`/projects/${projectId}/payment-notice/print`)
     revalidatePath(`/projects/${projectId}/finance-report/print`)
+  }
+}
+
+function revalidateCustomerArPaths(opts: {
+  customerId?: string | null
+  companyName?: string | null
+  projectIds?: string[]
+}) {
+  revalidatePath('/finance')
+  revalidatePath('/finance/accounts')
+  if (opts.customerId) {
+    revalidatePath(`/finance/accounts/contact/${opts.customerId}`)
+    revalidatePath(`/contacts/${opts.customerId}`)
+  }
+  if (opts.companyName) {
+    revalidatePath(
+      `/finance/accounts/company/${encodeURIComponent(normalizeCompanyName(opts.companyName))}`
+    )
+  }
+  for (const projectId of opts.projectIds || []) {
+    revalidateFinancePaths(projectId)
   }
 }
 
@@ -131,6 +160,131 @@ export async function recordPayment(projectId: string, receivableId: string, for
   })
 
   revalidateFinancePaths(projectId)
+}
+
+/**
+ * Record one customer lump-sum payment and split across projects/installments.
+ * Form fields:
+ * - amount, paidAt, method, note
+ * - payerCustomerId OR payerCompanyName
+ * - projectId (repeat) — projects in scope
+ * - mode: fifo | manual
+ * - receivableId + splitAmount (repeat) when manual
+ */
+export async function createPaymentBatch(formData: FormData) {
+  const session = await requireSession()
+  requireCapability(session, 'manageFinance')
+
+  const amount = roundMoney(Number(formData.get('amount')))
+  if (!(amount > 0)) throw new Error('收款金額須大於 0')
+
+  const paidAt = requireHkDateInput(String(formData.get('paidAt') || ''))
+  const method = String(formData.get('method') || '').trim() || null
+  const note = String(formData.get('note') || '').trim() || null
+  const mode = String(formData.get('mode') || 'fifo').trim().toLowerCase()
+
+  const payerCustomerId = String(formData.get('payerCustomerId') || '').trim() || null
+  const payerCompanyRaw = String(formData.get('payerCompanyName') || '').trim()
+  const payerCompanyName = displayCompanyName(payerCompanyRaw)
+
+  if (!payerCustomerId && !payerCompanyName) {
+    throw new Error('請指定付款聯絡人或公司名稱')
+  }
+
+  if (payerCustomerId) {
+    const c = await prisma.customer.findUnique({
+      where: { id: payerCustomerId },
+      select: { id: true },
+    })
+    if (!c) throw new Error('聯絡人不存在')
+  }
+
+  const projectIds = formData
+    .getAll('projectId')
+    .map((v) => String(v || '').trim())
+    .filter(Boolean)
+  if (projectIds.length === 0) throw new Error('請選擇至少一個項目')
+
+  const projects = await prisma.project.findMany({
+    where: { id: { in: projectIds } },
+    select: { id: true, code: true, customerId: true },
+  })
+  if (projects.length !== projectIds.length) throw new Error('部分項目不存在')
+
+  const receivableIds = formData.getAll('receivableId').map((v) => String(v || '').trim())
+  const splitAmounts = formData.getAll('splitAmount').map((v) => Number(v))
+  const manual: Array<{ receivableId: string; amount: number }> = []
+  if (mode === 'manual') {
+    for (let i = 0; i < receivableIds.length; i++) {
+      const rid = receivableIds[i]
+      const amt = roundMoney(splitAmounts[i] || 0)
+      if (!rid || !(amt > 0)) continue
+      manual.push({ receivableId: rid, amount: amt })
+    }
+    const manualSum = roundMoney(manual.reduce((s, m) => s + m.amount, 0))
+    if (Math.abs(manualSum - amount) > 0.009) {
+      throw new Error(`分拆合計 $${manualSum.toFixed(2)} 須等於收款 $${amount.toFixed(2)}`)
+    }
+  }
+
+  const batchId = await prisma.$transaction(async (tx) => {
+    const batch = await tx.paymentBatch.create({
+      data: {
+        amount,
+        paidAt,
+        method,
+        note,
+        payerCustomerId,
+        payerCompanyName,
+        recordedById: session.userId,
+      },
+    })
+
+    const { leftover } = await applyCollectionAcrossProjects(tx, {
+      projectIds,
+      amount,
+      paidAt,
+      method,
+      note,
+      recordedById: session.userId,
+      batchId: batch.id,
+      manual: mode === 'manual' ? manual : undefined,
+      applyRemainderFifo: mode !== 'manual',
+    })
+
+    if (leftover > 0.009) {
+      throw new Error(
+        `分拆後尚餘 $${leftover.toFixed(2)} 無法入帳（超過所選項目未收合計）。請調低金額或改人手分拆。`
+      )
+    }
+
+    return batch.id
+  })
+
+  await writeAudit({
+    entityType: 'PaymentBatch',
+    entityId: batchId,
+    projectId: projectIds[0] || null,
+    action: 'CREATE',
+    summary: `客戶整筆收款 $${amount.toFixed(2)}（${mode === 'manual' ? '人手' : 'FIFO'} 分拆 ${projectIds.length} 項目）`,
+    actorId: session.userId,
+    payload: {
+      amount,
+      paidAt: paidAt.toISOString(),
+      payerCustomerId,
+      payerCompanyName,
+      projectIds,
+      mode,
+    },
+  })
+
+  revalidateCustomerArPaths({
+    customerId: payerCustomerId,
+    companyName: payerCompanyName,
+    projectIds,
+  })
+
+  return batchId
 }
 
 /**

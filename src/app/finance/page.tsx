@@ -141,9 +141,19 @@ export default async function FinancePage({
         <h1 className="text-xl font-semibold text-zinc-900">財務</h1>
         <p className="mt-1 text-sm text-zinc-500">
           {canViewFinance
-            ? 'Ledger 收支（分類＋可選項目）與按項目應收餘款；客戶款可用「應收收款／沖減應收」（FIFO）或項目「登記收款」。'
+            ? 'Ledger 收支、按項目應收、客戶／公司名稱應收查詢與整筆分拆收款。'
             : 'Ledger 收支入帳（分類＋可選項目）。應收款預算僅財務／管理員可見。'}
         </p>
+        {canViewFinance ? (
+          <p className="mt-2">
+            <Link
+              href="/finance/accounts"
+              className="text-sm font-semibold text-zinc-800 underline"
+            >
+              客戶應收查詢（聯絡人／公司名稱）
+            </Link>
+          </p>
+        ) : null}
       </div>
 
       {dbError ? (

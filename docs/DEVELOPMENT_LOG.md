@@ -19,6 +19,14 @@
 
 ## 2026-12-08
 
+### 客戶應收：聯絡人／公司名稱查帳＋整筆分拆（2026-12-08）
+
+- 「公司」＝聯絡人 `Customer.companyName`（非本公司 CompanyProfile）
+- `/finance/accounts` 搜尋聯絡人／公司名稱 → 整體應收／已收／尚欠＋項目下鑽
+- 對帳單 PDF：聯絡人／公司名稱
+- `PaymentBatch`：一筆實收跨多項目 FIFO 或人手分拆期數；`Payment.batchId`
+- migration `20261208140000_payment_batch`
+
 ### 應收「已收」定案：FIFO 扣期數（2026-12-08）
 
 - 財務預算改為**按項目**看餘款（應收合計 − 已收），不逐期列預算主畫面
