@@ -1,112 +1,65 @@
 import { randomUUID } from 'crypto'
 import { prisma } from '@/lib/prisma'
-import { sendTextMessage } from '@/lib/whatsapp/gateway'
 import { resolveProjectOpsRoute } from '@/lib/whatsapp/ops-routing'
 import { hkParts } from '@/lib/schedule-hub'
 import { scheduleKindLabel } from '@/lib/schedule'
 import { appPath } from '@/lib/app-url'
+import { dispatchWhatsAppReminder, type DigestDispatchResult } from './dispatch-whatsapp'
 
-export type ScheduleDigestResult = {
-  key: string
-  status: 'already' | 'sent' | 'failed' | 'skipped'
-  error?: string
+/** Default: remind from calendar day of start through 5 days before (inclusive window = today … today+5). */
+export const SCHEDULE_PREVIEW_DAYS = 5
+
+export type ScheduleDigestResult = DigestDispatchResult
+
+function dayKeyFromDate(d: Date) {
+  const hp = hkParts(d)
+  return `${hp.year}-${String(hp.month).padStart(2, '0')}-${String(hp.day).padStart(2, '0')}`
 }
 
-function dayWindow(now: Date) {
-  const hp = hkParts(now)
-  const dayKey = `${hp.year}-${String(hp.month).padStart(2, '0')}-${String(hp.day).padStart(2, '0')}`
-  const start = new Date(`${dayKey}T00:00:00+08:00`)
-  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000)
-  const nextStart = end
-  const nextEnd = new Date(end.getTime() + 24 * 60 * 60 * 1000)
-  const nextHp = hkParts(nextStart)
-  const nextKey = `${nextHp.year}-${String(nextHp.month).padStart(2, '0')}-${String(nextHp.day).padStart(2, '0')}`
-  return { dayKey, start, end, nextStart, nextEnd, nextKey }
+function hkDayStart(dayKey: string) {
+  return new Date(`${dayKey}T00:00:00+08:00`)
 }
 
-async function dispatchGroup(opts: {
-  idempotencyKey: string
-  targetAddress: string
-  text: string
-  projectId: string
-  scheduleItemId?: string
-}): Promise<ScheduleDigestResult> {
-  const existing = await prisma.reminderDispatchLog.findUnique({
-    where: { idempotencyKey: opts.idempotencyKey },
-  })
-  if (existing) return { key: opts.idempotencyKey, status: 'already' }
+function previewWindow(now: Date, previewDays = SCHEDULE_PREVIEW_DAYS) {
+  const dayKey = dayKeyFromDate(now)
+  const start = hkDayStart(dayKey)
+  const endExclusive = new Date(start.getTime() + (previewDays + 1) * 24 * 60 * 60 * 1000)
+  const endKey = dayKeyFromDate(new Date(endExclusive.getTime() - 60_000))
+  return { dayKey, start, endExclusive, endKey, previewDays }
+}
 
-  const log = await prisma.reminderDispatchLog.create({
-    data: {
-      idempotencyKey: opts.idempotencyKey,
-      eventType: 'SCHEDULE_DUE',
-      targetAddress: opts.targetAddress,
-      text: opts.text,
-      status: 'QUEUED',
-      projectId: opts.projectId,
-      scheduleItemId: opts.scheduleItemId ?? null,
-      channel: 'WHATSAPP',
-      provider: 'whatsapp_gateway',
-    },
-  })
-
-  try {
-    if (!process.env.WA_PROJECT_TOKEN) {
-      await prisma.reminderDispatchLog.update({
-        where: { id: log.id },
-        data: { status: 'SKIPPED', error: 'WA_PROJECT_TOKEN missing' },
-      })
-      return { key: opts.idempotencyKey, status: 'skipped', error: 'WA_PROJECT_TOKEN missing' }
-    }
-    const sent = await sendTextMessage({
-      to: opts.targetAddress,
-      text: opts.text,
-      idempotencyKey: opts.idempotencyKey,
-      priority: 'system',
-    })
-    const messageId =
-      sent.json && typeof sent.json === 'object' && 'id' in sent.json
-        ? String((sent.json as { id: string }).id)
-        : null
-    await prisma.reminderDispatchLog.update({
-      where: { id: log.id },
-      data: {
-        status: sent.ok ? 'SENT' : 'FAILED',
-        gatewayMessageId: messageId,
-        error: sent.ok ? null : JSON.stringify(sent.json),
-      },
-    })
-    return { key: opts.idempotencyKey, status: sent.ok ? 'sent' : 'failed' }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'send_failed'
-    await prisma.reminderDispatchLog.update({
-      where: { id: log.id },
-      data: { status: 'FAILED', error: message },
-    })
-    return { key: opts.idempotencyKey, status: 'failed', error: message }
-  }
+function formatItemLine(item: { startsAt: Date; kind: string; title: string; location: string | null }) {
+  const t = hkParts(item.startsAt)
+  const hm = `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`
+  return `· ${hm} ${scheduleKindLabel(item.kind)} ${item.title}${item.location ? ` @ ${item.location}` : ''}`
 }
 
 /**
- * Daily ops digest: schedule items starting today or tomorrow,
- * routed to project WhatsApp group (fallback: company default group).
+ * Daily group ops digest: incomplete schedule items starting within the next N days
+ * (default 5 = D-5 工作預告), routed to project WhatsApp group (fallback: company default).
+ *
+ * Not yet covered here (later phases): event-driven 排程變更 / 日誌更新 notifications.
  */
-export async function runScheduleDigestPass(opts?: { forceDigestKey?: string }) {
+export async function runScheduleDigestPass(opts?: {
+  forceDigestKey?: string
+  previewDays?: number
+}) {
   const now = new Date()
-  const { dayKey, start, end, nextStart, nextEnd, nextKey } = dayWindow(now)
+  const previewDays = opts?.previewDays ?? SCHEDULE_PREVIEW_DAYS
+  const { dayKey, start, endExclusive, endKey } = previewWindow(now, previewDays)
   const digestSuffix = opts?.forceDigestKey || dayKey
 
   const items = await prisma.scheduleItem.findMany({
     where: {
       completedAt: null,
-      startsAt: { gte: start, lt: nextEnd },
+      startsAt: { gte: start, lt: endExclusive },
       project: { status: { in: ['ACTIVE', 'ON_HOLD'] } },
     },
     include: {
       project: { select: { id: true, code: true, title: true } },
     },
     orderBy: { startsAt: 'asc' },
-    take: 200,
+    take: 400,
   })
 
   const byProject = new Map<string, typeof items>()
@@ -129,40 +82,32 @@ export async function runScheduleDigestPass(opts?: { forceDigestKey?: string }) 
     }
     routed += 1
 
-    const todayItems = projectItems.filter((i) => i.startsAt >= start && i.startsAt < end)
-    const tomorrowItems = projectItems.filter((i) => i.startsAt >= nextStart && i.startsAt < nextEnd)
+    const byDay = new Map<string, typeof projectItems>()
+    for (const item of projectItems) {
+      const key = dayKeyFromDate(item.startsAt)
+      const list = byDay.get(key) || []
+      list.push(item)
+      byDay.set(key, list)
+    }
 
     const lines: string[] = [
       route.kind === 'default_group'
-        ? `【排程提醒 · ${route.projectCode} ${route.projectTitle}】`
-        : `【排程提醒】`,
+        ? `【工作預告 D-${previewDays} · ${route.projectCode} ${route.projectTitle}】`
+        : `【工作預告 D-${previewDays}】`,
       route.kind === 'project_group' ? `${route.projectCode} ${route.projectTitle}` : null,
+      `範圍：${dayKey} ～ ${endKey}（未完成工作）`,
       '',
     ].filter((x): x is string => Boolean(x))
 
-    if (todayItems.length) {
-      lines.push(`今日（${dayKey}）`)
-      for (const item of todayItems.slice(0, 12)) {
-        const t = hkParts(item.startsAt)
-        const hm = `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`
-        lines.push(
-          `· ${hm} ${scheduleKindLabel(item.kind)} ${item.title}${item.location ? ` @ ${item.location}` : ''}`
-        )
+    const dayKeys = [...byDay.keys()].sort()
+    for (const dk of dayKeys) {
+      const dayItems = byDay.get(dk) || []
+      const label = dk === dayKey ? `今日（${dk}）` : dk
+      lines.push(label)
+      for (const item of dayItems.slice(0, 12)) {
+        lines.push(formatItemLine(item))
       }
-      if (todayItems.length > 12) lines.push(`…另有 ${todayItems.length - 12} 項`)
-      lines.push('')
-    }
-
-    if (tomorrowItems.length) {
-      lines.push(`明日（${nextKey}）`)
-      for (const item of tomorrowItems.slice(0, 12)) {
-        const t = hkParts(item.startsAt)
-        const hm = `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`
-        lines.push(
-          `· ${hm} ${scheduleKindLabel(item.kind)} ${item.title}${item.location ? ` @ ${item.location}` : ''}`
-        )
-      }
-      if (tomorrowItems.length > 12) lines.push(`…另有 ${tomorrowItems.length - 12} 項`)
+      if (dayItems.length > 12) lines.push(`…另有 ${dayItems.length - 12} 項`)
       lines.push('')
     }
 
@@ -170,8 +115,9 @@ export async function runScheduleDigestPass(opts?: { forceDigestKey?: string }) 
     lines.push(`項目：${appPath(`/projects/${projectId}`)}`)
 
     results.push(
-      await dispatchGroup({
-        idempotencyKey: `schedule:digest:${digestSuffix}:${projectId}:${route.address}`,
+      await dispatchWhatsAppReminder({
+        idempotencyKey: `schedule:digest:d${previewDays}:${digestSuffix}:${projectId}:${route.address}`,
+        eventType: 'SCHEDULE_DUE',
         targetAddress: route.address,
         text: lines.filter(Boolean).join('\n'),
         projectId,
@@ -181,6 +127,7 @@ export async function runScheduleDigestPass(opts?: { forceDigestKey?: string }) 
 
   return {
     ok: true as const,
+    previewDays,
     itemCount: items.length,
     projectCount: byProject.size,
     routedProjectCount: routed,
