@@ -1,4 +1,5 @@
 import type { ProjectFinanceReport } from '@/lib/project-finance-report'
+import { formatHkd } from '@/lib/money'
 
 const css = `
 #project-finance-report-root {
@@ -84,7 +85,7 @@ export default function ProjectFinanceReportDocument({
 }: {
   data: ProjectFinanceReport
 }) {
-  const { formatHkd: money } = data
+  const money = (n: number | null | undefined) => formatHkd(Number(n) || 0)
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: css }} />
