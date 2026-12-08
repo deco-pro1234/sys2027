@@ -101,10 +101,56 @@ Greenfield 工程作業系統，主線：
 建議範圍：
 
 1. 項目／財務頁：**登記收款**（對應 Receivable／Payment）⬜
-2. 收支 Ledger 入帳 UI（收入／支出、掛項目）⬜
+2. 收支 Ledger 入帳 UI（**雙歸屬**：項目／公司恆常）⬜ — 見下方「Ledger 歸屬設計」
 3. 項目財務總結報告 PDF：應收／已收／未收／支出／粗利估算 ✅（`/projects/[id]/finance-report/print`；支出需先有 Ledger）
 4. 應收狀態與逾期展示；與 cron 提醒銜接（月視圖＋付款通知已有）
 5. （可選）`SCHEDULE_DUE` cron 真正出站＋ Resend email
+
+#### Ledger 歸屬設計（2026-12-08 決策備忘 — 開工必讀）
+
+**產品意圖：** 每一筆收入／支出都必須有明確歸屬——要嘛掛某個**項目**（計入該單盈虧），要嘛歸**公司恆常／其他**（租金、行政、薪金、雜項等，不進項目 P&amp;L）。
+
+**建議模型（優於「建一個假項目叫公司開支」）：**
+
+| 歸屬 | 資料 | 進哪份報告 |
+|------|------|------------|
+| 項目 | `LedgerEntry.projectId` **必填** | 該項目財務報告／項目盈虧 |
+| 公司恆常 | `projectId = null`，`category`（或日後 `companyBucket`）**必填** | 財務總覽「公司開支」區；**不**進項目毛利 |
+
+現有 schema 已支援：`projectId` 可空、`category` 可選。Phase 4 UI／server **強制二選一**，禁止「未歸屬」入帳。
+
+**不要做：**
+
+- 建立系統假項目（如「公司開支」）當 overhead 容器 → 污染項目列表、狀態、排程、WA、封存邏輯
+- 把客戶期數收款再寫一筆 Ledger `INCOME`（會與 `Payment`／應收已付雙重計算）
+
+**金額閉環（兩條線分開）：**
+
+```text
+A. 應收收款：Receivable ← Payment（更新 paidAmount／status）
+   → 項目「已收」；財務報告以應收已收為主收入口徑
+
+B. 收支 Ledger：
+   · 項目支出／雜項收入 → projectId 必填
+   · 公司恆常支出／非項目收入 → projectId 空 + category 必填
+```
+
+**UI 建議（雙入口、同一 action）：**
+
+1. `/finance`：入帳表單先選「項目／公司恆常」→ 再選項目或公司類別
+2. `/projects/[id]`：入帳預填該項目（可改為公司恆常）
+3. 公司類別 v1 用固定清單即可（租金、水電、薪金、行政、市場、交通、其他）；之後再做成可設定表
+4. 財務頁拆兩塊摘要：項目相關 Ledger 合計｜公司恆常合計；項目報告只讀 `projectId = 本項目`
+
+**實作順序（減少返工）：**
+
+1. `createLedgerEntry`／`listLedger…` server actions（校驗歸屬規則）＋審計
+2. Web 表單雙入口
+3. `/finance` 列表篩選：全部／只項目／只公司＋按月
+4. `recordPayment`（應收線）與 Ledger **分開**；WA `record_payment` 先接應收收款
+5. 項目財務報告維持只聚合掛項目的 Ledger（已符合）
+
+**可選後續（非 v1 必要）：** `enum LedgerAttribution { PROJECT COMPANY }` 顯式欄位；公司類別改 `CompanyLedgerCategory` 表；跨項目分攤一筆支出（進階，先不做）。
 
 ### Phase 5（計劃 — 部分已做）
 
@@ -159,10 +205,10 @@ Greenfield 工程作業系統，主線：
 
 ## 6. 建議下一步（優先序）
 
-1. **Phase 4**：收款＋Ledger UI（Web 先打通金額閉環）
+1. **Phase 4**：按「Ledger 歸屬設計」做收款＋雙歸屬入帳（Web 先打通；假項目方案已否決）
 2. **WhatsApp 營運打通**：填 token／webhook、白名單真機測「新建聯絡人」
 3. **排程提醒**：`SCHEDULE_DUE` → WhatsApp；EMAIL → Resend（env 已預留）
-4. **WA 固定指令後備**＋技能：項目更新 → 入帳（接 Phase 4）
+4. **WA 固定指令後備**＋技能：項目更新 → 應收收款（接 Phase 4 `recordPayment`）
 
 ---
 
