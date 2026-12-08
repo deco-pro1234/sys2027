@@ -8,6 +8,12 @@ import { formatHkDate } from '@/lib/working-days'
 import { resolveLedgerCategories } from '@/lib/ledger-categories'
 import FinanceReceivablesMonth from '@/components/FinanceReceivablesMonth'
 import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
+import FinancePayablesPanel from '@/components/FinancePayablesPanel'
+import {
+  listOpenPayables,
+  sumOpenPayables,
+  type OpenPayableRow,
+} from '@/lib/accounts-payable'
 import {
   hkMonthRange,
   listProjectReceivableBudgets,
@@ -46,6 +52,8 @@ export default async function FinancePage({
   let companyExpense = 0
   let arBilled = 0
   let arCollected = 0
+  let openPayableTotal = 0
+  let openPayables: OpenPayableRow[] = []
   let dbError = ''
   let dueInMonthProjects: FinanceProjectReceivableBudget[] = []
   let overdueProjects: FinanceProjectReceivableBudget[] = []
@@ -183,6 +191,11 @@ export default async function FinancePage({
       overdueProjects = budgets.overdueProjects
       dueInMonthTotal = budgets.dueInMonthTotal
       overdueTotal = budgets.overdueTotal
+      openPayables = await listOpenPayables()
+      openPayableTotal = await sumOpenPayables()
+    } else if (canLedger) {
+      openPayables = await listOpenPayables({ createdById: session.userId })
+      openPayableTotal = await sumOpenPayables({ createdById: session.userId })
     }
   } catch (error) {
     dbError = error instanceof Error ? error.message : 'database_unavailable'
@@ -253,7 +266,7 @@ export default async function FinancePage({
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-2xl border border-zinc-200 bg-white p-5">
                   <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
                     Ledger 總收入
@@ -266,6 +279,7 @@ export default async function FinancePage({
                     Ledger 總支出
                   </div>
                   <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(expense)}</div>
+                  <p className="mt-1 text-[11px] text-zinc-500">含未付應付款（已計盈虧）</p>
                 </div>
                 <div className="rounded-2xl border border-zinc-200 bg-white p-5">
                   <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
@@ -273,6 +287,14 @@ export default async function FinancePage({
                   </div>
                   <div className="mt-2 text-xl font-semibold text-zinc-900">
                     {formatHkd(income - expense)}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    應付未付
+                  </div>
+                  <div className="mt-2 text-xl font-semibold text-zinc-900">
+                    {formatHkd(openPayableTotal)}
                   </div>
                 </div>
               </div>
@@ -299,6 +321,15 @@ export default async function FinancePage({
             companyExpense={companyExpense}
             showSummaryCards={canViewFinance}
           />
+
+          {canLedger || canViewFinance ? (
+            <FinancePayablesPanel
+              items={openPayables}
+              total={openPayableTotal}
+              canManage={canManage}
+              title={canViewFinance ? '應付款（未付）' : '我建立的應付款（未付）'}
+            />
+          ) : null}
 
           {canViewFinance ? (
             <>

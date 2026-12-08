@@ -16,7 +16,9 @@ import ProjectScheduleSection from '@/components/ProjectScheduleSection'
 import ProjectChangeOrderSection from '@/components/ProjectChangeOrderSection'
 import ProjectReceivablesSection from '@/components/ProjectReceivablesSection'
 import ProjectLedgerSection from '@/components/ProjectLedgerSection'
+import FinancePayablesPanel from '@/components/FinancePayablesPanel'
 import ProjectLogSection from '@/components/ProjectLogSection'
+import { listOpenPayables, sumOpenPayables } from '@/lib/accounts-payable'
 import ProjectBillingProgress, { sumQuoteLines } from '@/components/ProjectBillingProgress'
 import ProjectStatusPanel from '@/components/ProjectStatusPanel'
 import { formatHkDate } from '@/lib/working-days'
@@ -126,6 +128,33 @@ export default async function ProjectDetailPage({
     receivables: project.receivables,
     changeOrders: project.changeOrders,
   })
+  const projectPayables =
+    canLedger || canSeePnl
+      ? await listOpenPayables({ projectId: project.id })
+      : []
+  const projectPayableTotal =
+    canLedger || canSeePnl ? await sumOpenPayables({ projectId: project.id }) : 0
+
+  const ledgerEntries = project.ledgerEntries
+  function mapLedgerRow(e: (typeof ledgerEntries)[number]) {
+    return {
+      id: e.id,
+      type: e.type,
+      dateLabel: formatHkDate(e.date),
+      amount: e.amount,
+      category: e.category,
+      note: e.note,
+      isPayable: e.isPayable,
+      payablePaidAtLabel: e.payablePaidAt ? formatHkDate(e.payablePaidAt) : null,
+      attachments: e.attachments.map((a) => ({
+        id: a.id,
+        fileUrl: a.fileUrl,
+        fileName: a.fileName,
+        sourceName: a.sourceName,
+        size: a.size,
+      })),
+    }
+  }
 
   const allowedTabs: ProjectDetailTab[] = ['overview', 'work']
   if (canManageChangeOrders) allowedTabs.push('changes')
@@ -330,31 +359,37 @@ export default async function ProjectDetailPage({
           ) : null}
 
           {canLedger && !canSeePnl ? (
-            <ProjectLedgerSection
-              projectId={project.id}
-              projectCode={project.code}
-              projectTitle={project.title}
-              canManage={canLedger}
-              incomeCategories={incomeCategories}
-              expenseCategories={expenseCategories}
-              entries={project.ledgerEntries
-                .filter((e) => e.createdById === session.userId)
-                .map((e) => ({
-                  id: e.id,
-                  type: e.type,
-                  dateLabel: formatHkDate(e.date),
-                  amount: e.amount,
-                  category: e.category,
-                  note: e.note,
-                  attachments: e.attachments.map((a) => ({
-                    id: a.id,
-                    fileUrl: a.fileUrl,
-                    fileName: a.fileName,
-                    sourceName: a.sourceName,
-                    size: a.size,
-                  })),
-                }))}
-            />
+            <>
+              <ProjectLedgerSection
+                projectId={project.id}
+                projectCode={project.code}
+                projectTitle={project.title}
+                canManage={canLedger}
+                incomeCategories={incomeCategories}
+                expenseCategories={expenseCategories}
+                entries={project.ledgerEntries
+                  .filter((e) => e.createdById === session.userId)
+                  .map(mapLedgerRow)}
+              />
+              <FinancePayablesPanel
+                items={projectPayables.filter((p) =>
+                  project.ledgerEntries.some(
+                    (e) => e.id === p.id && e.createdById === session.userId
+                  )
+                )}
+                total={roundMoney(
+                  projectPayables
+                    .filter((p) =>
+                      project.ledgerEntries.some(
+                        (e) => e.id === p.id && e.createdById === session.userId
+                      )
+                    )
+                    .reduce((s, p) => s + p.amount, 0)
+                )}
+                canManage={canLedger}
+                title="本項目應付款（未付）"
+              />
+            </>
           ) : null}
 
           <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
@@ -434,29 +469,23 @@ export default async function ProjectDetailPage({
       {activeTab === 'receivables' && canSeeReceivables ? (
         <div className="space-y-4">
           {canSeePnl ? (
-            <ProjectLedgerSection
-              projectId={project.id}
-              projectCode={project.code}
-              projectTitle={project.title}
-              canManage={canLedger}
-              incomeCategories={incomeCategories}
-              expenseCategories={expenseCategories}
-              entries={project.ledgerEntries.map((e) => ({
-                id: e.id,
-                type: e.type,
-                dateLabel: formatHkDate(e.date),
-                amount: e.amount,
-                category: e.category,
-                note: e.note,
-                attachments: e.attachments.map((a) => ({
-                  id: a.id,
-                  fileUrl: a.fileUrl,
-                  fileName: a.fileName,
-                  sourceName: a.sourceName,
-                  size: a.size,
-                })),
-              }))}
-            />
+            <>
+              <ProjectLedgerSection
+                projectId={project.id}
+                projectCode={project.code}
+                projectTitle={project.title}
+                canManage={canLedger}
+                incomeCategories={incomeCategories}
+                expenseCategories={expenseCategories}
+                entries={project.ledgerEntries.map(mapLedgerRow)}
+              />
+              <FinancePayablesPanel
+                items={projectPayables}
+                total={projectPayableTotal}
+                canManage={canLedger}
+                title="本項目應付款（未付）"
+              />
+            </>
           ) : null}
           <ProjectReceivablesSection
             projectId={project.id}

@@ -132,6 +132,10 @@ export default function ProjectFinanceReportDocument({
             <div className="v">{money(data.ledgerExpense)}</div>
           </div>
           <div className="card">
+            <div className="l">其中應付未付</div>
+            <div className="v">{money(data.openPayableTotal)}</div>
+          </div>
+          <div className="card">
             <div className="l">現金盈虧估算（已確認收入−支出）</div>
             <div className="v">{money(data.cashProfit)}</div>
           </div>
@@ -288,7 +292,11 @@ export default function ProjectFinanceReportDocument({
                       ? e.reducesReceivable
                         ? '收入（沖減應收）'
                         : '收入'
-                      : '支出'}
+                      : e.payableOpen
+                        ? '支出（應付未付）'
+                        : e.isPayable
+                          ? '支出（應付已付）'
+                          : '支出'}
                   </td>
                   <td>{e.category || '—'}</td>
                   <td>{e.note || '—'}</td>

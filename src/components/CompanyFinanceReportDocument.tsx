@@ -91,7 +91,7 @@ export default function CompanyFinanceReportDocument({
           </div>
         </div>
 
-        <h2>應收概況（截至列印，非僅本期間）</h2>
+        <h2>應收／應付概況（截至列印，非僅本期間）</h2>
         <div className="cards">
           <div className="card">
             <div className="l">應收合計</div>
@@ -104,6 +104,12 @@ export default function CompanyFinanceReportDocument({
           <div className="card">
             <div className="l">未收合計</div>
             <div className="v">{formatHkd(data.arOutstanding)}</div>
+          </div>
+        </div>
+        <div className="cards">
+          <div className="card">
+            <div className="l">應付未付合計</div>
+            <div className="v">{formatHkd(data.openPayableTotal)}</div>
           </div>
         </div>
 

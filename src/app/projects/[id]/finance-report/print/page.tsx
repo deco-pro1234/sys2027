@@ -92,6 +92,8 @@ export default async function ProjectFinanceReportPrintPage({
       category: e.category,
       note: e.note,
       reducesReceivable: e.reducesReceivable,
+      isPayable: e.isPayable,
+      payablePaidAt: e.payablePaidAt,
     })),
   })
 

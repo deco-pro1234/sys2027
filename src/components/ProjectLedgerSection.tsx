@@ -15,6 +15,8 @@ export type ProjectLedgerRow = {
   amount: number
   category: string | null
   note: string | null
+  isPayable?: boolean
+  payablePaidAtLabel?: string | null
   attachments: LedgerAttachmentView[]
 }
 
@@ -74,6 +76,14 @@ export default function ProjectLedgerSection({
                 <div>
                   <div className="font-medium text-zinc-900">
                     {e.type === 'INCOME' ? '收入' : '支出'} · {e.category || '—'}
+                    {e.isPayable && !e.payablePaidAtLabel ? (
+                      <span className="ml-2 text-xs font-semibold text-amber-800">應付款</span>
+                    ) : null}
+                    {e.isPayable && e.payablePaidAtLabel ? (
+                      <span className="ml-2 text-xs font-semibold text-zinc-500">
+                        已付 {e.payablePaidAtLabel}
+                      </span>
+                    ) : null}
                   </div>
                   <div className="mt-0.5 text-xs text-zinc-500">
                     {e.dateLabel}

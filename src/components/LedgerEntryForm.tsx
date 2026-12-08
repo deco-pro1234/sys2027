@@ -40,6 +40,7 @@ export default function LedgerEntryForm({
   const [category, setCategory] = useState('')
   const [linkProject, setLinkProject] = useState(Boolean(defaultProjectId) || lockProject)
   const [reducesReceivable, setReducesReceivable] = useState(false)
+  const [isPayable, setIsPayable] = useState(false)
   const [attachments, setAttachments] = useState<
     Array<{ key: string; file: File; displayName: string }>
   >([])
@@ -50,8 +51,8 @@ export default function LedgerEntryForm({
   )
 
   const projectLinked = lockProject || linkProject
-  const showReduce =
-    type === 'INCOME' && projectLinked
+  const showReduce = type === 'INCOME' && projectLinked
+  const showPayable = type === 'EXPENSE'
 
   useEffect(() => {
     if (type === 'INCOME' && category === RECEIVABLE_INCOME_CATEGORY) {
@@ -63,6 +64,7 @@ export default function LedgerEntryForm({
     setType(next)
     setCategory('')
     setReducesReceivable(false)
+    setIsPayable(false)
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -76,6 +78,7 @@ export default function LedgerEntryForm({
       fd.set('category', category)
       fd.set('linkProject', linkProject || lockProject ? '1' : '0')
       fd.set('reducesReceivable', showReduce && reducesReceivable ? '1' : '0')
+      fd.set('isPayable', showPayable && isPayable ? '1' : '0')
       setStatus('儲存入帳…')
       const entryId = await createLedgerEntry(fd)
       if (attachments.length > 0) {
@@ -86,6 +89,7 @@ export default function LedgerEntryForm({
       setCategory('')
       setLinkProject(Boolean(defaultProjectId) || lockProject)
       setReducesReceivable(false)
+      setIsPayable(false)
       setAttachments([])
       setStatus('')
       router.refresh()
@@ -204,6 +208,35 @@ export default function LedgerEntryForm({
             </span>
           </span>
         </label>
+      ) : null}
+
+      {showPayable ? (
+        <div className="space-y-2 rounded-xl border border-zinc-200 bg-white p-3">
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={isPayable}
+              onChange={(e) => setIsPayable(e.target.checked)}
+            />
+            <span>
+              標記為應付款
+              <span className="mt-0.5 block text-xs text-zinc-500">
+                仍計入項目／公司盈虧；會列入應付清單，付清後上傳憑證並標為已付才移除。
+              </span>
+            </span>
+          </label>
+          {isPayable ? (
+            <label className="block text-sm">
+              <span className="mb-1 block text-xs text-zinc-500">應付到期日（可選）</span>
+              <input
+                name="payableDueDate"
+                type="date"
+                className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+              />
+            </label>
+          ) : null}
+        </div>
       ) : null}
 
       <label className="block">

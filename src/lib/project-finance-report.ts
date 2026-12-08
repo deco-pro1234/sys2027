@@ -47,6 +47,8 @@ export type FinanceReportLedger = {
   category: string | null
   note: string | null
   reducesReceivable?: boolean
+  isPayable?: boolean
+  payableOpen?: boolean
 }
 
 export function buildProjectFinanceReport(opts: {
@@ -87,6 +89,8 @@ export function buildProjectFinanceReport(opts: {
     note: string | null
     /** When true, this income already landed in receivable paidAmount via FIFO. */
     reducesReceivable?: boolean
+    isPayable?: boolean
+    payablePaidAt?: Date | null
   }>
   issuedAt?: Date
 }) {
@@ -135,6 +139,8 @@ export function buildProjectFinanceReport(opts: {
     category: e.category,
     note: e.note,
     reducesReceivable: Boolean(e.reducesReceivable),
+    isPayable: Boolean(e.isPayable),
+    payableOpen: Boolean(e.isPayable && !e.payablePaidAt),
   }))
   /** Other income only — AR collections live on receivable paidAmount (FIFO / 登記收款). */
   const ledgerOtherIncome = roundMoney(
@@ -147,6 +153,9 @@ export function buildProjectFinanceReport(opts: {
   )
   const ledgerExpense = roundMoney(
     ledger.filter((e) => e.type === 'EXPENSE').reduce((s, e) => s + e.amount, 0)
+  )
+  const openPayableTotal = roundMoney(
+    ledger.filter((e) => e.payableOpen).reduce((s, e) => s + e.amount, 0)
   )
 
   const revenueRecognized = roundMoney(receivableCollected + ledgerOtherIncome)
@@ -177,6 +186,7 @@ export function buildProjectFinanceReport(opts: {
     ledgerIncome,
     ledgerOtherIncome,
     ledgerExpense,
+    openPayableTotal,
     revenueRecognized,
     grossEstimate,
     cashProfit,
