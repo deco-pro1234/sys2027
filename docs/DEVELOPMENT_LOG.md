@@ -19,6 +19,11 @@
 
 ## 2026-12-09
 
+### Vision 支援 Qwen3 VL（2026-12-09）
+
+- OpenRouter 無 `qwen/qwen3-vl-32b-instruct`；用 `qwen/qwen3-vl-30b-a3b-instruct`（alias 對應）
+- 預設 Vision 改 Qwen3 VL 30B-A3B；設定頁加入 8B／72B；403 仍 fallback GPT
+
 ### Vision ToS 403 後備（2026-12-09）
 
 - Google via OpenRouter 對 WhatsApp 截圖回「Terms Of Service」HTTP 403

@@ -7,13 +7,16 @@ export type AiModelOption = {
 }
 
 /**
- * OpenRouter retires model ids; map legacy company/env picks to a live substitute.
+ * OpenRouter retires / renames model ids; map legacy or common typos to a live id.
  * Keep keys exact (no trailing tags).
  */
 export const AI_MODEL_ALIASES: Record<string, string> = {
   'google/gemini-2.5-flash': 'google/gemini-2.5-flash-lite',
   'google/gemini-2.0-flash': 'google/gemini-2.5-flash-lite',
   'google/gemini-2.5-pro': 'google/gemini-2.5-pro-preview',
+  // OpenRouter 無 qwen3-vl-32b；最接近 30B-A3B instruct
+  'qwen/qwen3-vl-32b-instruct': 'qwen/qwen3-vl-30b-a3b-instruct',
+  'qwen/qwen3-vl-32b': 'qwen/qwen3-vl-30b-a3b-instruct',
 }
 
 export function resolveAiModelId(raw: string): string {
@@ -59,9 +62,24 @@ export const AI_TEXT_MODEL_OPTIONS: AiModelOption[] = [
 /** Vision: ledger OCR + quote scope OCR. */
 export const AI_VISION_MODEL_OPTIONS: AiModelOption[] = [
   {
+    id: 'qwen/qwen3-vl-30b-a3b-instruct',
+    label: 'Qwen3 VL 30B-A3B',
+    note: '圖像理解強；OpenRouter 對應「32B」級 VL（無獨立 32b id）',
+  },
+  {
+    id: 'qwen/qwen3-vl-8b-instruct',
+    label: 'Qwen3 VL 8B',
+    note: '較平快的 Qwen Vision',
+  },
+  {
+    id: 'qwen/qwen2.5-vl-72b-instruct',
+    label: 'Qwen2.5 VL 72B',
+    note: '大圖／複雜截圖升級',
+  },
+  {
     id: 'openai/gpt-4o-mini',
     label: 'OpenAI GPT-4o mini',
-    note: 'OCR 首選（OpenRouter 較少 ToS 擋商業截圖）',
+    note: '穩陣後備；ToS 較少擋商業截圖',
   },
   {
     id: 'openai/gpt-4o',
@@ -79,11 +97,6 @@ export const AI_VISION_MODEL_OPTIONS: AiModelOption[] = [
     note: '較新 Vision Flash',
   },
   {
-    id: 'google/gemini-2.5-pro-preview',
-    label: 'Google Gemini 2.5 Pro Preview',
-    note: '難單升級',
-  },
-  {
     id: 'gpt-4o-mini',
     label: 'gpt-4o-mini（官方 OpenAI 名）',
     note: 'BASE_URL 指 api.openai.com 時用',
@@ -92,9 +105,9 @@ export const AI_VISION_MODEL_OPTIONS: AiModelOption[] = [
 
 /**
  * Default Vision when env／公司未覆寫。
- * Prefer OpenAI via OpenRouter — Google Flash 常對 WhatsApp 截圖回 ToS 403。
+ * Qwen3 VL on OpenRouter（30B-A3B ≈ 用戶常用嘅 32B 級）；403 時仍 fallback GPT。
  */
-export const DEFAULT_AI_VISION_MODEL = 'openai/gpt-4o-mini'
+export const DEFAULT_AI_VISION_MODEL = 'qwen/qwen3-vl-30b-a3b-instruct'
 
 /** Used when primary Vision hits 403 / provider policy. */
 export const AI_VISION_FALLBACK_MODEL = 'openai/gpt-4o-mini'
