@@ -59,11 +59,11 @@
 | 公司預設 | `defaultPaymentNoticeTerms`、`paymentNoticeWorkingDays` |
 | 財務按月應收 | `/finance` 查本月／下月到期尚欠（同一 Receivable） |
 
-## Phase 4 — 收款＋收支總結 ⬜ Next
+## Phase 4 — 收款＋收支總結 🟡
 
-- 對應應收登記收款（Payment）
-- Ledger 收入／支出 UI
-- 項目財務總結（應收／已收／未收／支出）
+- 對應應收登記收款（Payment）⬜
+- Ledger 收入／支出 UI ⬜
+- 項目財務報告 PDF（合約／應收／Ledger／盈虧）✅ `/projects/[id]/finance-report/print`
 
 ## Phase 5 — WhatsApp 催收＋AI 指令 🟡
 

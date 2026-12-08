@@ -19,6 +19,12 @@
 
 ## 2026-12-08
 
+### 項目財務報告 PDF
+
+- `/projects/[id]/finance-report/print`：單項目完整財務清單（報價、已確認後加、應收／收款、Ledger、盈虧摘要）
+- 概覽「產生財務報告」＋應收 tab「財務報告」；可下載 PDF／列印
+- `src/lib/project-finance-report.ts`；支出／完整入帳仍待 Phase 4 UI
+
 ### 項目狀態／封存（無硬刪）
 
 - 列表篩選：進行中（預設）／已完成／已取消／全部
@@ -166,7 +172,7 @@
 
 ## 下次開工建議 checklist
 
-- [ ] Phase 4：`recordPayment`／Ledger form＋項目財務卡  
+- [ ] Phase 4：`recordPayment`／Ledger form（項目財務報告 PDF 已可先用）  
 - [ ] 把 WA `record_payment` stub 接到同一 action  
 - [ ] 真機測 WA inbound（需 `WA_PROJECT_TOKEN`、`WA_INBOUND_WEBHOOK_SECRET`）  
 - [ ] 可選：WA「說明／固定格式」指令選單（唔靠 AI）  
