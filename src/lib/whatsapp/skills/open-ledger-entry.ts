@@ -12,12 +12,13 @@ export const openLedgerEntrySkill: WhatsAppSkill = {
   pillar: 'upload',
   capability: null,
   label: '收支入帳（網頁）',
+  shortCodes: ['U1'],
   requiresConfirm: false,
   helpText: [
-    '【收支入帳】回「收支入帳」即可取得網頁連結。',
+    '【收支入帳】短代號 U1。回「U1」或「收支入帳」即可取得網頁連結。',
     '請在網頁填寫收入／支出並儲存；WhatsApp 不會代為輸入帳目。',
     '',
-    '先回「上傳」可查看全部上傳指令清單。',
+    '先回「U」／「上傳」可查看全部上傳指令清單。',
   ].join('\n'),
 
   async prepare(actor) {

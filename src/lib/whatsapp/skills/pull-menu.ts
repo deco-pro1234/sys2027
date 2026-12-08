@@ -6,10 +6,11 @@ export const pullMenuSkill: WhatsAppSkill = {
   pillar: 'pull',
   capability: null,
   label: '拉取清單',
+  shortCodes: ['P', '拉取', '報表'],
   requiresConfirm: false,
   helpText: [
-    '回「拉取」、「報表」或「拉取清單」即可取得你可用的拉取指令。',
-    '再回清單內的指令名稱（例如「綜合財務報表」「報價單 Q-xxx」）取得 PDF 連結。',
+    '回「P」、「拉取」或「報表」即可取得你可用的拉取指令。',
+    '清單內每項有短代號（如 P1、P2）；回代號＋參數即可，例如「P1」「P2 P-2026-001」。',
   ].join('\n'),
 
   async prepare(actor) {
