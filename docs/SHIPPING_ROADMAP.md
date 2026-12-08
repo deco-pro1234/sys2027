@@ -61,9 +61,13 @@
 
 ## Phase 4 — 收款＋收支總結 🟡
 
-- 對應應收登記收款（Payment）⬜
-- Ledger 收入／支出 UI ⬜
+- 對應應收登記收款（Payment）⬜ — 與 Ledger 分開，避免雙重收入
+- Ledger 收入／支出 UI（**雙歸屬**）⬜
+  - 項目：`projectId` 必填 → 進項目財務報告
+  - 公司恆常：`projectId` null + `category` 必填 → 只進財務總覽，不進項目 P&amp;L
+  - **不要**建假「公司開支」項目
 - 項目財務報告 PDF（合約／應收／Ledger／盈虧）✅ `/projects/[id]/finance-report/print`
+- 詳見 [`DEVELOPMENT_REPORT.md`](./DEVELOPMENT_REPORT.md) §4「Ledger 歸屬設計」
 
 ## Phase 5 — WhatsApp 催收＋AI 指令 🟡
 
