@@ -108,21 +108,27 @@ Greenfield 工程作業系統，主線：
 
 #### Ledger 歸屬設計（2026-12-08 決策備忘 — 開工必讀）
 
-**產品意圖：** 每一筆收入／支出都必須有明確歸屬——要嘛掛某個**項目**（計入該單盈虧），要嘛歸**公司恆常／其他**（租金、行政、薪金、雜項等，不進項目 P&amp;L）。
+**產品意圖：** 每一筆收入／支出都必須有**分類（category）**；若屬某單項目成本／雜項，再**連帶關聯一個項目**（`projectId`）。無項目關聯者＝公司恆常／其他開支，不進項目 P&amp;L。
 
-**建議模型（優於「建一個假項目叫公司開支」）：**
+**建議模型（分類為主、項目為可選關聯）：**
 
-| 歸屬 | 資料 | 進哪份報告 |
-|------|------|------------|
-| 項目 | `LedgerEntry.projectId` **必填** | 該項目財務報告／項目盈虧 |
-| 公司恆常 | `projectId = null`，`category`（或日後 `companyBucket`）**必填** | 財務總覽「公司開支」區；**不**進項目毛利 |
+| 維度 | 規則 | 說明 |
+|------|------|------|
+| **分類** `category` | **每筆必填** | 材料、運輸、外判、租金、薪金、行政…（項目線與公司線共用同一分類體系） |
+| **項目關聯** `projectId` | 可空 | 有值 → 計入該項目財務報告；空 → 公司恆常，只進財務總覽 |
 
-現有 schema 已支援：`projectId` 可空、`category` 可選。Phase 4 UI／server **強制二選一**，禁止「未歸屬」入帳。
+| 歸屬結果 | 資料 | 進哪份報告 |
+|----------|------|------------|
+| 項目線 | `category` 必填 + `projectId` 必填 | 該項目財務報告／項目盈虧（可按分類下鑽） |
+| 公司恆常 | `category` 必填 + `projectId = null` | 財務總覽「公司開支」；**不**進項目毛利 |
+
+現有 schema 已支援：`projectId` 可空、`category` 可選。Phase 4 UI／server：**`category` 一律必填**；「是否掛項目」二選一，禁止未分類、禁止假項目容器。
 
 **不要做：**
 
 - 建立系統假項目（如「公司開支」）當 overhead 容器 → 污染項目列表、狀態、排程、WA、封存邏輯
 - 把客戶期數收款再寫一筆 Ledger `INCOME`（會與 `Payment`／應收已付雙重計算）
+- 只要求公司線填分類、項目線不填 → 項目支出無法按類分析
 
 **金額閉環（兩條線分開）：**
 
@@ -130,27 +136,27 @@ Greenfield 工程作業系統，主線：
 A. 應收收款：Receivable ← Payment（更新 paidAmount／status）
    → 項目「已收」；財務報告以應收已收為主收入口徑
 
-B. 收支 Ledger：
-   · 項目支出／雜項收入 → projectId 必填
-   · 公司恆常支出／非項目收入 → projectId 空 + category 必填
+B. 收支 Ledger（每筆都有 category）：
+   · 項目線：category + projectId
+   · 公司恆常：category + projectId 空
 ```
 
 **UI 建議（雙入口、同一 action）：**
 
-1. `/finance`：入帳表單先選「項目／公司恆常」→ 再選項目或公司類別
-2. `/projects/[id]`：入帳預填該項目（可改為公司恆常）
-3. 公司類別 v1 用固定清單即可（租金、水電、薪金、行政、市場、交通、其他）；之後再做成可設定表
-4. 財務頁拆兩塊摘要：項目相關 Ledger 合計｜公司恆常合計；項目報告只讀 `projectId = 本項目`
+1. `/finance`：先選分類 → 再選「掛項目／公司恆常」；掛項目時再選哪個項目
+2. `/projects/[id]`：預填該 `projectId`，仍**必選分類**（可改為不掛項目＝公司恆常）
+3. 分類 v1 用固定共用清單（例如：材料、外判、運輸、器材、租金、水電、薪金、行政、市場、交通、其他）；之後再做成可設定表
+4. 財務頁：可按分類合計，並拆「有項目／無項目」；項目報告只讀 `projectId = 本項目`，並可按分類小計
 
 **實作順序（減少返工）：**
 
-1. `createLedgerEntry`／`listLedger…` server actions（校驗歸屬規則）＋審計
-2. Web 表單雙入口
-3. `/finance` 列表篩選：全部／只項目／只公司＋按月
+1. `createLedgerEntry`／`listLedger…`（校驗：`category` 必填；項目線另要 `projectId`）＋審計
+2. Web 表單雙入口（分類控件共用）
+3. `/finance` 列表篩選：全部／只項目／只公司＋按月＋按分類
 4. `recordPayment`（應收線）與 Ledger **分開**；WA `record_payment` 先接應收收款
-5. 項目財務報告維持只聚合掛項目的 Ledger（已符合）
+5. 項目財務報告維持只聚合掛項目的 Ledger；報告內按 `category` 分組（實作時可加）
 
-**可選後續（非 v1 必要）：** `enum LedgerAttribution { PROJECT COMPANY }` 顯式欄位；公司類別改 `CompanyLedgerCategory` 表；跨項目分攤一筆支出（進階，先不做）。
+**可選後續（非 v1 必要）：** `enum LedgerAttribution { PROJECT COMPANY }`；分類改 `LedgerCategory` 設定表；跨項目分攤一筆支出（進階，先不做）。
 
 ### Phase 5（計劃 — 部分已做）
 
