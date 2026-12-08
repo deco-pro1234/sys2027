@@ -61,26 +61,3 @@ export function getSkill(intent: WhatsAppIntent): WhatsAppSkill | null {
 export function listSkillsForActor(actor: SessionUser) {
   return skills.filter((s) => !s.capability || can(actor, s.capability))
 }
-
-export function buildHelpReply(actor: SessionUser, focus?: WhatsAppIntent) {
-  if (focus && focus !== 'help' && focus !== 'unknown') {
-    const skill = getSkill(focus)
-    if (skill) {
-      if (skill.capability && !can(actor, skill.capability)) {
-        return `你的帳號無權使用「${skill.label}」。`
-      }
-      return skill.helpText
-    }
-  }
-
-  const available = listSkillsForActor(actor)
-  const lines = [
-    `你好 ${actor.name}（${actor.role}）。可用 WhatsApp 指令：`,
-    ...available.map((s) => `· ${s.label}`),
-    '',
-    '直接用自然語言說明要做什麼。',
-    '查詢類即時回覆；寫入／發送提醒會先給摘要，回「確認」才執行。',
-    '想看某項說明，可傳「怎樣查應收」「怎樣付款通知」等。',
-  ]
-  return lines.join('\n')
-}

@@ -42,6 +42,7 @@
 - 意圖：`query_receivables`、`query_overdue`、`payment_notice`、`remind_receivables`
 - 查詢／付款通知即時回覆；提醒需「確認」；PDF 以 `APP_BASE_URL` 網頁連結（Gateway 僅文字）
 - Cron `/api/cron/reminders`：即將到期＋逾期摘要 → 財務／管理員白名單
+- 「幫助」：以白名單電話對應用戶角色，只回該角色可用指令說明（`help-guide.ts`）
 
 ### 付款通知 Payment Notice
 

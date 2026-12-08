@@ -73,6 +73,7 @@ function heuristicAnalyze(text: string): AnalyzeResult {
   const lower = t.toLowerCase()
 
   const wantsHelp =
+    /^(help|幫助|說明|使用說明|指令|menu)\s*$/i.test(t) ||
     /^(help|幫助|說明|點做|怎樣|怎麼|教我)/i.test(t) ||
     /我想新建聯絡人\s*$/i.test(t) ||
     /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期/.test(t)
