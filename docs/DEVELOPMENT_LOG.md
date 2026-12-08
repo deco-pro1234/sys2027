@@ -32,6 +32,11 @@
 - 使用者不可見來源報價／訂單號／後加單／應收金額；新增工作受開關＋ server 檢查
 - migration `20261208093000_updater_can_create_schedule`
 
+### 財務：按月應收款預算
+
+- `/finance?month=YYYY-MM`：本月／上月／下月到期尚欠＋月初前已逾期
+- 與項目 `Receivable.dueDate`、付款通知同一資料源
+
 ### 付款通知 Payment Notice
 
 - 項目應收：各期應付日期可改；確認報價時各期自動帶應付日（+7、+37…）
