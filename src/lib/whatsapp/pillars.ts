@@ -16,7 +16,7 @@ export const WHATSAPP_PILLAR_LABELS: Record<
   },
   pull: {
     title: '② 拉取',
-    blurb: '報表與清單即時回覆（無需確認）：應收、項目、報價、付款通知等。',
+    blurb: '先回「拉取」或「報表」睇清單；再回指令名稱，優先發 PDF／列印頁連結。',
   },
   upload: {
     title: '③ 上傳',
@@ -43,14 +43,9 @@ export const PLANNED_WHATSAPP_SKILLS: PlannedWhatsAppSkill[] = [
     note: '開發中：應付應收／財務變動日報已上線',
   },
   {
-    pillar: 'pull',
-    label: '項目財務報表摘要',
-    note: '開發中：對齊網頁項目財務報告',
-  },
-  {
     pillar: 'upload',
     label: '收支入帳（Ledger）',
-    note: '開發中：收入／支出＋分類＋可選項目',
+    note: '開發中：傾向發網頁入帳連結',
   },
   {
     pillar: 'upload',
