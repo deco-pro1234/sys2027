@@ -15,14 +15,22 @@ export const DEFAULT_LEDGER_EXPENSE_CATEGORIES = [
   '其他',
 ] as const
 
-/** Default income categories (non-AR ledger income only). */
+/** Default income categories. 「應收收款」可沖減項目應收餘款。 */
 export const DEFAULT_LEDGER_INCOME_CATEGORIES = [
+  '應收收款',
   '雜項收入',
   '利息',
   '資助／津貼',
   '退款',
   '其他收入',
 ] as const
+
+/** Category that implies reducesReceivable when linked to a project. */
+export const RECEIVABLE_INCOME_CATEGORY = '應收收款'
+
+export function categoryImpliesReducesReceivable(category: string) {
+  return category.trim() === RECEIVABLE_INCOME_CATEGORY
+}
 
 /** @deprecated use type-specific defaults; kept for older call sites */
 export const LEDGER_CATEGORIES = DEFAULT_LEDGER_EXPENSE_CATEGORIES

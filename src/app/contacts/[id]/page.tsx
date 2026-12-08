@@ -5,6 +5,12 @@ import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { deleteContact, updateContact } from '@/app/actions/contacts'
 import ContactForm from '@/components/ContactForm'
+import {
+  companyNameKey,
+  displayCompanyName,
+  loadContactArStatement,
+} from '@/lib/customer-ar'
+import { formatHkd } from '@/lib/money'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,6 +31,10 @@ export default async function ContactDetailPage({
     },
   })
   if (!contact) notFound()
+
+  const canViewAr = can(session, 'viewFinance')
+  const ar = canViewAr ? await loadContactArStatement(id) : null
+  const companyDisplay = displayCompanyName(contact.companyName)
 
   async function save(formData: FormData) {
     'use server'
@@ -62,6 +72,35 @@ export default async function ContactDetailPage({
           note: contact.note,
         }}
       />
+
+      {ar ? (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
+          <h2 className="text-sm font-semibold text-zinc-900">應收摘要</h2>
+          <p className="mt-1 text-zinc-600">
+            應收 {formatHkd(ar.billed)} · 已收 {formatHkd(ar.collected)} · 尚欠{' '}
+            {formatHkd(ar.remaining)}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-3 text-xs font-semibold">
+            <Link href={`/finance/accounts/contact/${id}`} className="underline">
+              財務詳情／分拆收款
+            </Link>
+            <Link
+              href={`/finance/accounts/contact/${id}/statement/print`}
+              className="underline"
+            >
+              對帳單 PDF
+            </Link>
+            {companyDisplay ? (
+              <Link
+                href={`/finance/accounts/company/${companyNameKey(companyDisplay)}`}
+                className="underline"
+              >
+                同公司名稱彙總
+              </Link>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       {contact.quotes.length > 0 ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4">

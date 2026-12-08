@@ -119,6 +119,7 @@ model User {
   auditEvents       AuditEvent[]
   ledgerEntries     LedgerEntry[]
   paymentsRecorded  Payment[]
+  paymentBatches    PaymentBatch[]
   changeOrders      ChangeOrder[]        @relation("ChangeOrderCreator")
 }
 
@@ -136,9 +137,10 @@ model Customer {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  quotes   Quote[]
-  orders   Order[]
-  projects Project[]
+  quotes         Quote[]
+  orders         Order[]
+  projects       Project[]
+  paymentBatches PaymentBatch[]
 
   @@index([companyName])
   @@index([name])
@@ -418,6 +420,30 @@ model Receivable {
   @@index([projectId, status, dueDate])
 }
 
+/**
+ * 一筆客戶實收（可跨多項目分拆）。各期 Payment 以 batchId 回指。
+ * 付款方：payerCustomerId（聯絡人）或 payerCompanyName（聯絡人資料內公司名稱）。
+ */
+model PaymentBatch {
+  id                String   @id @default(uuid())
+  amount            Float
+  paidAt            DateTime
+  method            String?
+  note              String?
+  payerCustomerId   String?
+  payerCompanyName  String?
+  recordedById      String?
+  createdAt         DateTime @default(now())
+
+  payerCustomer Customer? @relation(fields: [payerCustomerId], references: [id], onDelete: SetNull)
+  recordedBy    User?     @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  payments      Payment[]
+
+  @@index([paidAt])
+  @@index([payerCustomerId])
+  @@index([payerCompanyName])
+}
+
 model Payment {
   id           String   @id @default(uuid())
   receivableId String
@@ -426,10 +452,14 @@ model Payment {
   method       String?
   note         String?
   recordedById String?
+  batchId      String?
   createdAt    DateTime @default(now())
 
-  receivable Receivable @relation(fields: [receivableId], references: [id], onDelete: Cascade)
-  recordedBy User?      @relation(fields: [recordedById], references: [id])
+  receivable Receivable   @relation(fields: [receivableId], references: [id], onDelete: Cascade)
+  recordedBy User?        @relation(fields: [recordedById], references: [id])
+  batch      PaymentBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([batchId])
 }
 
 model LedgerEntry {
@@ -440,6 +470,11 @@ model LedgerEntry {
   category    String?
   note        String?
   projectId   String?
+  /**
+   * 收入且掛項目時：勾選＝沖減應收，並按到期日 FIFO 寫入各期 Payment／paidAmount。
+   * 分類「應收收款」入帳自動 true。勿與同一筆「登記收款」重複。
+   */
+  reducesReceivable Boolean @default(false)
   createdById String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
@@ -450,6 +485,7 @@ model LedgerEntry {
 
   @@index([projectId, date])
   @@index([type, date])
+  @@index([projectId, reducesReceivable])
 }
 
 /** 項目工作排程（set／拆／演出等）— 與報價加項分開，負責何時何地做什麼 */
