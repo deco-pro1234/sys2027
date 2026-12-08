@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/auth'
-import { can, requireCapability } from '@/lib/roles'
+import { can, canCreateScheduleItem, requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
 import { resolveOwnerId } from '@/lib/staff'
 import { parseHkDatetimeLocal, scheduleKindLabel, SCHEDULE_KINDS } from '@/lib/schedule'
@@ -105,6 +105,15 @@ export async function updateProjectOwner(projectId: string, formData: FormData) 
 export async function addProjectScheduleItem(projectId: string, formData: FormData) {
   const session = await requireSession()
   requireCapability(session, 'updateProjectLog')
+
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  if (
+    !canCreateScheduleItem(session, {
+      updaterCanCreateScheduleItems: company?.updaterCanCreateScheduleItems ?? true,
+    })
+  ) {
+    throw new Error('此角色未開放「新增工作行」（可於用戶設定開關）')
+  }
 
   const project = await prisma.project.findUnique({ where: { id: projectId } })
   if (!project) throw new Error('項目不存在')

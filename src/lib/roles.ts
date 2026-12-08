@@ -5,7 +5,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: '管理員',
   FINANCE: '財務',
   QUOTER: '出報價',
-  UPDATER: '項目日誌',
+  UPDATER: '使用者',
 }
 
 /**
@@ -13,7 +13,8 @@ export const ROLE_LABELS: Record<UserRole, string> = {
  * - 管理員：全部
  * - 財務：除公司／用戶設定及 WhatsApp，其餘全部開放
  * - 出報價：除公司／用戶設定、收款、財務、WhatsApp，其餘全部開放
- * - 項目日誌：僅可為項目新增更新內容
+ * - 使用者：項目工作板塊檢視／更新；不可見報價／金額／後加單；
+ *   可否「新增工作行」由公司設定 updaterCanCreateScheduleItems 開關（預設開）
  */
 const CAPABILITIES = {
   manageUsers: ['ADMIN'],
@@ -32,7 +33,7 @@ const CAPABILITIES = {
   acceptQuotes: ['ADMIN', 'FINANCE', 'QUOTER'],
   viewQuotes: ['ADMIN', 'FINANCE', 'QUOTER'],
 
-  /** 項目：日誌角色可看項目並寫更新；其餘角色也可 */
+  /** 項目：使用者可看項目並更新工作／日誌；其餘角色也可 */
   viewProjects: ['ADMIN', 'FINANCE', 'QUOTER', 'UPDATER'],
   updateProjectLog: ['ADMIN', 'FINANCE', 'QUOTER', 'UPDATER'],
 } as const
@@ -48,6 +49,21 @@ export function requireCapability(user: SessionUser, capability: Capability) {
   if (!can(user, capability)) {
     throw new Error('權限不足')
   }
+}
+
+/**
+ * 可否新增工作排程行。
+ * ADMIN／FINANCE／QUOTER：有 updateProjectLog 即可。
+ * 使用者(UPDATER)：另受公司設定 updaterCanCreateScheduleItems 控制。
+ */
+export function canCreateScheduleItem(
+  user: SessionUser | null | undefined,
+  opts: { updaterCanCreateScheduleItems: boolean }
+) {
+  if (!can(user, 'updateProjectLog')) return false
+  if (!user) return false
+  if (user.role !== 'UPDATER') return true
+  return Boolean(opts.updaterCanCreateScheduleItems)
 }
 
 export function navLinksFor(user: SessionUser | null) {

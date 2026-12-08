@@ -47,7 +47,7 @@ Default seed admin: `admin@example.com` / `changeme123` (or `SEED_ADMIN_PASSWORD
 | ADMIN | 全部權限 |
 | FINANCE | 除公司／用戶設定及 WhatsApp，其餘全部開放 |
 | QUOTER | 除公司／用戶設定、收款、財務、WhatsApp，其餘全部開放 |
-| UPDATER | 僅可為項目新增更新內容 |
+| UPDATER（顯示名：使用者） | 項目工作檢視／更新；無報價／金額／後加單；新增工作行可由用戶設定開關 |
 
 ## WhatsApp Gateway
 
