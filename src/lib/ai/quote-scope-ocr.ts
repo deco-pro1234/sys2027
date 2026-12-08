@@ -5,6 +5,10 @@ import {
   resolveAiTextModel,
   resolveAiVisionModel,
 } from '@/lib/ai/config'
+import {
+  isProviderPolicyError,
+  visionModelFallbackChain,
+} from '@/lib/ai/models'
 
 export type QuoteScopeLineDraft = {
   description: string
@@ -146,6 +150,8 @@ async function chatJson(input: {
       >
   timeoutMs: number
   attempt?: number
+  /** Extra models to try on 403 / provider policy (Vision). */
+  fallbackModels?: string[]
 }): Promise<{ ok: true; parsed: Record<string, unknown> } | QuoteScopeOcrFailure> {
   const apiKey = aiApiKey()
   if (!apiKey) {
@@ -192,6 +198,17 @@ async function chatJson(input: {
       if (attempt < 2 && (res.status >= 500 || res.status === 429)) {
         await new Promise((r) => setTimeout(r, 800))
         return chatJson({ ...input, attempt: attempt + 1 })
+      }
+      const nextModels = (input.fallbackModels || []).filter((m) => m && m !== input.model)
+      if (nextModels.length && isProviderPolicyError(res.status, detail)) {
+        const [next, ...rest] = nextModels
+        await new Promise((r) => setTimeout(r, 400))
+        return chatJson({
+          ...input,
+          model: next,
+          fallbackModels: rest,
+          attempt: 1,
+        })
       }
       return fail
     }
@@ -250,9 +267,10 @@ async function transcribeImages(dataUrls: string[]): Promise<
   { ok: true; text: string; warnings: string[] } | QuoteScopeOcrFailure
 > {
   const visionModel = await resolveAiVisionModel()
-  const system = `你是香港工程／活動製作文件抄錄器。只輸出 JSON：
+  const [primary, ...fallbacks] = visionModelFallbackChain(visionModel)
+  const system = `你是香港活動製作／舞台／展覽工程公司的「商業報價草稿」抄錄器。輸入是客戶工程範圍清單或通訊截圖，用途僅限內部報價單起草。只輸出 JSON：
 {"text":"完整抄錄的繁中／英文原文（保留日期、尺寸、括號價錢、粵語口語）","warnings":["看不清之處"]}
-規則：盡量逐字抄 WhatsApp／清單內容；多圖按順序合併，用空行分隔；不要改寫成正式報價；不要虛構看不清的字。`
+規則：盡量逐字抄錄工程項目、數量、尺寸、價錢；多圖按順序合併，用空行分隔；不要改寫成正式報價；不要虛構看不清的字；不要輸出與工程無關的閒聊。`
 
   const userContent: Array<
     | { type: 'text'; text: string }
@@ -260,7 +278,7 @@ async function transcribeImages(dataUrls: string[]): Promise<
   > = [
     {
       type: 'text',
-      text: `請抄錄以下 ${dataUrls.length} 張客戶文件／WhatsApp 截圖全文。`,
+      text: `以下是 ${dataUrls.length} 張商業工程範圍文件／通訊截圖。請只抄錄與報價明細有關的文字（項目、尺寸、日期、價錢）。`,
     },
     ...dataUrls.map((url) => ({
       type: 'image_url' as const,
@@ -269,10 +287,11 @@ async function transcribeImages(dataUrls: string[]): Promise<
   ]
 
   const result = await chatJson({
-    model: visionModel,
+    model: primary,
     system,
     userContent,
     timeoutMs: VISION_TIMEOUT_MS,
+    fallbackModels: fallbacks,
   })
   if (!result.ok) return result
 
@@ -333,15 +352,16 @@ export async function extractQuoteScope(input: {
     if (!ocr.ok) {
       // Fallback: single-shot vision structure (older path) before giving up.
       const visionModel = await resolveAiVisionModel()
+      const [primary, ...fallbacks] = visionModelFallbackChain(visionModel)
       const fallback = await chatJson({
-        model: visionModel,
+        model: primary,
         system: DOMAIN_SYSTEM,
         userContent: [
           {
             type: 'text',
             text: pasted
-              ? `用戶另貼文字：\n${pasted.slice(0, 4000)}\n\n請拆解以下 ${dataUrls.length} 頁為報價明細草稿。`
-              : `請拆解以下 ${dataUrls.length} 頁客戶文件／WhatsApp 截圖為報價明細草稿。`,
+              ? `用戶另貼文字（商業報價草稿）：\n${pasted.slice(0, 4000)}\n\n請拆解以下 ${dataUrls.length} 頁工程範圍為報價明細草稿。`
+              : `請拆解以下 ${dataUrls.length} 頁商業工程範圍文件／通訊截圖為報價明細草稿。`,
           },
           ...dataUrls.map((url) => ({
             type: 'image_url' as const,
@@ -349,6 +369,7 @@ export async function extractQuoteScope(input: {
           })),
         ],
         timeoutMs: VISION_TIMEOUT_MS,
+        fallbackModels: fallbacks,
       })
       if (!fallback.ok) {
         return {
