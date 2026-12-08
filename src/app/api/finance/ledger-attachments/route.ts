@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
-import { can } from '@/lib/roles'
+import { canCreateLedger } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { writeAudit } from '@/lib/audit'
 import { bufferToWebp, imageDataUrl } from '@/lib/media/server-webp'
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   try {
     const session = await getSession().catch(() => null)
     if (!session) return bad('未登入', 401)
-    if (!can(session, 'manageFinance')) return bad('權限不足', 403)
+    if (!canCreateLedger(session)) return bad('權限不足：未獲准輸入帳目', 403)
 
     const contentType = request.headers.get('content-type') || ''
     if (!contentType.includes('application/json')) {

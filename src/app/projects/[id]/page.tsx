@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { can, canCreateScheduleItem } from '@/lib/roles'
+import { can, canCreateLedger, canCreateScheduleItem } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd, roundMoney } from '@/lib/money'
 import { listStaffOptions } from '@/lib/staff'
@@ -95,6 +95,7 @@ export default async function ProjectDetailPage({
   const canUpdate = can(session, 'updateProjectLog')
   const canSeeFinance = can(session, 'viewReceivables')
   const canManageFinance = can(session, 'manageFinance')
+  const canLedger = canCreateLedger(session)
   const canSeeQuotes = can(session, 'viewQuotes')
   const canManageChangeOrders = can(session, 'manageQuotes')
   const canChangeOwner = ['ADMIN', 'FINANCE', 'QUOTER'].includes(session.role)
@@ -309,6 +310,32 @@ export default async function ProjectDetailPage({
             </section>
           ) : null}
 
+          {canLedger && !canSeeFinance ? (
+            <ProjectLedgerSection
+              projectId={project.id}
+              projectCode={project.code}
+              projectTitle={project.title}
+              canManage={canLedger}
+              incomeCategories={incomeCategories}
+              expenseCategories={expenseCategories}
+              entries={project.ledgerEntries.map((e) => ({
+                id: e.id,
+                type: e.type,
+                dateLabel: formatHkDate(e.date),
+                amount: e.amount,
+                category: e.category,
+                note: e.note,
+                attachments: e.attachments.map((a) => ({
+                  id: a.id,
+                  fileUrl: a.fileUrl,
+                  fileName: a.fileName,
+                  sourceName: a.sourceName,
+                  size: a.size,
+                })),
+              }))}
+            />
+          ) : null}
+
           <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
             <h2 className="text-sm font-semibold text-zinc-900">本頁分類</h2>
             <p className="mt-2 text-xs text-zinc-500">
@@ -385,29 +412,31 @@ export default async function ProjectDetailPage({
 
       {activeTab === 'receivables' && canSeeFinance ? (
         <div className="space-y-4">
-          <ProjectLedgerSection
-            projectId={project.id}
-            projectCode={project.code}
-            projectTitle={project.title}
-            canManage={canManageFinance}
-            incomeCategories={incomeCategories}
-            expenseCategories={expenseCategories}
-            entries={project.ledgerEntries.map((e) => ({
-              id: e.id,
-              type: e.type,
-              dateLabel: formatHkDate(e.date),
-              amount: e.amount,
-              category: e.category,
-              note: e.note,
-              attachments: e.attachments.map((a) => ({
-                id: a.id,
-                fileUrl: a.fileUrl,
-                fileName: a.fileName,
-                sourceName: a.sourceName,
-                size: a.size,
-              })),
-            }))}
-          />
+          {canLedger || canSeeFinance ? (
+            <ProjectLedgerSection
+              projectId={project.id}
+              projectCode={project.code}
+              projectTitle={project.title}
+              canManage={canLedger}
+              incomeCategories={incomeCategories}
+              expenseCategories={expenseCategories}
+              entries={project.ledgerEntries.map((e) => ({
+                id: e.id,
+                type: e.type,
+                dateLabel: formatHkDate(e.date),
+                amount: e.amount,
+                category: e.category,
+                note: e.note,
+                attachments: e.attachments.map((a) => ({
+                  id: a.id,
+                  fileUrl: a.fileUrl,
+                  fileName: a.fileName,
+                  sourceName: a.sourceName,
+                  size: a.size,
+                })),
+              }))}
+            />
+          ) : null}
           <ProjectReceivablesSection
             projectId={project.id}
             canManage={canManageFinance}

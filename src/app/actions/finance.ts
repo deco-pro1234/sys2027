@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/auth'
-import { requireCapability } from '@/lib/roles'
+import { requireCanCreateLedger, requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
 import { roundMoney } from '@/lib/money'
 import { parseLedgerCategoryForType } from '@/lib/ledger-categories'
@@ -135,7 +135,7 @@ export async function recordPayment(projectId: string, receivableId: string, for
  */
 export async function createLedgerEntry(formData: FormData) {
   const session = await requireSession()
-  requireCapability(session, 'manageFinance')
+  requireCanCreateLedger(session)
 
   const typeRaw = String(formData.get('type') || '').trim().toUpperCase()
   if (typeRaw !== 'INCOME' && typeRaw !== 'EXPENSE') throw new Error('請選擇收入或支出')
@@ -191,7 +191,7 @@ export async function createLedgerEntry(formData: FormData) {
 
 export async function deleteLedgerAttachment(ledgerEntryId: string, attachmentId: string) {
   const session = await requireSession()
-  requireCapability(session, 'manageFinance')
+  requireCanCreateLedger(session)
 
   const existing = await prisma.attachment.findFirst({
     where: { id: attachmentId, ledgerEntryId },

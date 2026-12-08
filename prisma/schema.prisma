@@ -102,6 +102,11 @@ model User {
   passwordHash String
   role         UserRole @default(UPDATER)
   phoneDigits  String? // 852… without +
+  /**
+   * 可否 Ledger 收支入帳（與角色無關；預設開）。
+   * 管理員可於用戶設定逐人關閉。應收「登記收款」仍只限財務／管理員。
+   */
+  canCreateLedgerEntries Boolean @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

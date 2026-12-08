@@ -66,6 +66,10 @@ export default async function UsersSettingsPage() {
             <strong>使用者</strong>
             ：項目工作板塊檢視／更新；不可見報價、金額、後加單；新增工作行可由下方開關控制
           </li>
+          <li>
+            <strong>收支入帳</strong>
+            ：與角色無關，預設全開；可於每位用戶勾選「可輸入帳目」。應收「登記收款」仍只限管理員／財務
+          </li>
         </ul>
       </div>
 
@@ -136,6 +140,10 @@ export default async function UsersSettingsPage() {
         <label className="flex items-start gap-2 text-sm text-zinc-700">
           <input type="checkbox" name="waWhitelist" defaultChecked className="mt-1" />
           <span>有電話時加入 WhatsApp 白名單（系統通知／催收可傳至此號碼）</span>
+        </label>
+        <label className="flex items-start gap-2 text-sm text-zinc-700">
+          <input type="checkbox" name="canCreateLedgerEntries" defaultChecked className="mt-1" />
+          <span>可輸入帳目（Ledger 收支入帳）</span>
         </label>
         <button
           type="submit"
@@ -214,6 +222,15 @@ export default async function UsersSettingsPage() {
                     className="mt-1"
                   />
                   <span>加入 WhatsApp 白名單</span>
+                </label>
+                <label className="flex items-start gap-2 text-sm text-zinc-700">
+                  <input
+                    type="checkbox"
+                    name="canCreateLedgerEntries"
+                    defaultChecked={user.canCreateLedgerEntries}
+                    className="mt-1"
+                  />
+                  <span>可輸入帳目（Ledger 收支入帳）</span>
                 </label>
                 <button
                   type="submit"
