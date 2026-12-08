@@ -117,6 +117,29 @@ export default async function WhatsAppSettingsPage() {
   const fromUsers = targets.filter((t) => t.kind === 'USER' && t.userId)
   const manual = targets.filter((t) => !(t.kind === 'USER' && t.userId))
 
+  const testPresets: Array<{ kind: 'group' | 'dm'; label: string; value: string }> = []
+  const seenPreset = new Set<string>()
+  function pushPreset(kind: 'group' | 'dm', label: string, value: string) {
+    const v = value.trim()
+    if (!v || seenPreset.has(`${kind}:${v}`)) return
+    seenPreset.add(`${kind}:${v}`)
+    testPresets.push({ kind, label, value: v })
+  }
+  if (defaultGroupJid) pushPreset('group', `大眾群 · ${defaultGroupJid}`, defaultGroupJid)
+  for (const p of projectGroups) {
+    if (p.whatsappGroupJid) {
+      pushPreset('group', `${p.code} · ${p.whatsappGroupJid}`, p.whatsappGroupJid)
+    }
+  }
+  for (const t of targets) {
+    if (t.kind === 'GROUP' && t.enabled) {
+      pushPreset('group', `${t.label || '群組'} · ${t.address}`, t.address)
+    }
+    if (t.kind === 'USER' && t.enabled) {
+      pushPreset('dm', `${t.label || '用戶'} · ${t.address}`, t.address)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -245,7 +268,7 @@ export default async function WhatsAppSettingsPage() {
         inboundStats={inboundStats}
       />
 
-      <WhatsAppOpsPanel />
+      <WhatsAppOpsPanel testPresets={testPresets} />
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-5">
         <h2 className="text-sm font-semibold text-zinc-900">來自用戶的白名單</h2>
