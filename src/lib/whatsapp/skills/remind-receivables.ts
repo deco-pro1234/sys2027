@@ -8,6 +8,7 @@ import type { WhatsAppSkill } from './types'
 
 export const remindReceivablesSkill: WhatsAppSkill = {
   intent: 'remind_receivables',
+  pillar: 'remind',
   capability: 'manageFinance',
   label: '發送應收／逾期提醒',
   requiresConfirm: true,

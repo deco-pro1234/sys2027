@@ -1,9 +1,15 @@
 import type { UserRole } from '@prisma/client'
 import type { SessionUser } from '@/lib/auth'
 import { ROLE_LABELS, can } from '@/lib/roles'
-import { getSkill, listSkillsForActor } from '@/lib/whatsapp/skills/registry'
+import { getSkill, listSkillsByPillar } from '@/lib/whatsapp/skills/registry'
 import type { WhatsAppIntent, WhatsAppSkill } from '@/lib/whatsapp/skills/types'
 import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
+import {
+  PLANNED_WHATSAPP_SKILLS,
+  WHATSAPP_PILLAR_LABELS,
+  WHATSAPP_PILLAR_ORDER,
+  type WhatsAppPillar,
+} from '@/lib/whatsapp/pillars'
 
 /** Short examples shown under each skill in the role help card. */
 const SKILL_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
@@ -14,13 +20,15 @@ const SKILL_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
   remind_receivables: ['發送收款提醒', '催收提醒'],
   record_payment: ['登記收款（項目＋金額；可指定期數）'],
   add_project_update: ['項目更新 P-xxx 內容…'],
+  list_projects: ['項目清單', '查項目', '進行中項目'],
+  list_quotes: ['報價清單', '查報價', '最近報價'],
 }
 
 const ROLE_BLURB: Record<UserRole, string> = {
-  ADMIN: '管理員：可用系統內全部已開放的 WhatsApp 指令（含財務查詢、催收、登記收款與項目日誌）。',
-  FINANCE: '財務：可查應收／逾期、付款通知、發送催收提醒、登記收款；可新建聯絡人。不可管理用戶／公司／WhatsApp 設定（請用網頁管理員）。',
-  QUOTER: '出報價：可新建聯絡人、寫入項目日誌。不可查財務應收或發送催收／登記收款。',
-  UPDATER: '項目日誌：可為項目代輸入更新。不可查財務或管理聯絡人。',
+  ADMIN: '管理員：三板塊（提醒／拉取／上傳）內已開放指令皆可用。',
+  FINANCE: '財務：提醒＋拉取財務／清單；上傳可登記收款與新建聯絡人。',
+  QUOTER: '出報價：拉取報價／項目清單與付款通知；上傳可新建聯絡人、項目日誌。',
+  UPDATER: '項目日誌：可拉取項目清單、上傳項目日誌。財務指令請用網頁或財務角色。',
 }
 
 function maskPhone(digits: string) {
@@ -36,6 +44,28 @@ function skillBlock(skill: WhatsAppSkill) {
     lines.push(...examples.map((e) => `  例：${e}`))
   }
   return lines.join('\n')
+}
+
+function pillarSection(actor: SessionUser, pillar: WhatsAppPillar) {
+  const meta = WHATSAPP_PILLAR_LABELS[pillar]
+  const live = listSkillsByPillar(actor, pillar)
+  const planned = PLANNED_WHATSAPP_SKILLS.filter((p) => p.pillar === pillar)
+  const lines = [`—— ${meta.title} ——`, meta.blurb]
+  if (live.length) {
+    for (const skill of live) {
+      lines.push('')
+      lines.push(skillBlock(skill))
+    }
+  } else {
+    lines.push('', '（此板塊暫無你可用的已上線指令）')
+  }
+  if (planned.length) {
+    lines.push('', '· 規劃中：')
+    for (const p of planned) {
+      lines.push(`  · ${p.label}（${p.note}）`)
+    }
+  }
+  return lines
 }
 
 /**
@@ -82,38 +112,31 @@ export function buildRoleHelpGuide(
     )
   }
 
-  const available = listSkillsForActor(actor)
   const phoneLine = opts?.phoneDigits
     ? `核對號碼：${maskPhone(opts.phoneDigits)}`
     : null
 
   const lines = [
-    '【WhatsApp 使用說明】',
+    '【WhatsApp 使用說明｜三板塊】',
     `用戶：${actor.name}`,
     `角色：${ROLE_LABELS[actor.role]}（${actor.role}）`,
     phoneLine,
     '',
     ROLE_BLURB[actor.role],
     '',
-    '—— 你可用的指令 ——',
   ].filter((x): x is string => Boolean(x))
 
-  if (!available.length) {
-    lines.push('（目前沒有已開放指令；請聯絡管理員檢查白名單與角色。）')
-  } else {
-    for (const skill of available) {
-      lines.push('')
-      lines.push(skillBlock(skill))
-    }
+  for (const pillar of WHATSAPP_PILLAR_ORDER) {
+    lines.push(...pillarSection(actor, pillar))
+    lines.push('')
   }
 
   lines.push(
-    '',
     '—— 通用 ——',
     '· 傳「幫助」或「說明」可再看此頁',
-    '· 寫入／發送提醒：系統先給摘要，回「確認」才執行；回「取消」作廢',
-    '· 查詢類（應收／逾期／付款通知）即時回覆，無需確認',
-    '· 想看單項詳情：怎樣查應收／怎樣付款通知／怎樣新建聯絡人'
+    '· 上傳／提醒寫入：系統先給摘要，回「確認」才執行；回「取消」作廢',
+    '· 拉取類即時回覆，無需確認',
+    '· 想看單項詳情：怎樣查應收／怎樣付款通知／怎樣新建聯絡人／怎樣查項目'
   )
 
   return truncateWhatsAppText(lines.join('\n'))

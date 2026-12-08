@@ -1,5 +1,6 @@
 import type { SessionUser } from '@/lib/auth'
 import type { Capability } from '@/lib/roles'
+import type { WhatsAppPillar } from '@/lib/whatsapp/pillars'
 
 export type WhatsAppIntent =
   | 'create_contact'
@@ -9,6 +10,8 @@ export type WhatsAppIntent =
   | 'query_overdue'
   | 'payment_notice'
   | 'remind_receivables'
+  | 'list_projects'
+  | 'list_quotes'
   | 'help'
   | 'unknown'
 
@@ -53,6 +56,8 @@ export type SkillExecuteResult = {
 
 export type WhatsAppSkill = {
   intent: WhatsAppIntent
+  /** One of the three product pillars */
+  pillar: WhatsAppPillar
   /** Capability checked before prepare/execute — same matrix as web UI */
   capability: Capability | null
   label: string

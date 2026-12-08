@@ -6,6 +6,7 @@ import type { WhatsAppSkill } from './types'
 
 export const queryOverdueSkill: WhatsAppSkill = {
   intent: 'query_overdue',
+  pillar: 'pull',
   capability: 'viewFinance',
   label: '查逾期未收',
   requiresConfirm: false,

@@ -28,6 +28,7 @@ async function resolveProject(raw: string) {
 
 export const addProjectUpdateSkill: WhatsAppSkill = {
   intent: 'add_project_update',
+  pillar: 'upload',
   capability: 'updateProjectLog',
   label: '項目日誌更新',
   helpText: [
