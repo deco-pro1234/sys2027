@@ -19,6 +19,12 @@
 
 ## 2026-12-09
 
+### 報價「貼文字拆解」修復（2026-12-09）
+
+- 文字模型加 Qwen／DeepSeek fallback；全敗則本地啟發式（場地／時間／分項）
+- 無 API key 亦可拆貼上文字；UI 即使 0 行仍寫入 title／notes
+- 僅場地時間會產一條摘要草稿＋warnings
+
 ### Vision 支援 Qwen3 VL（2026-12-09）
 
 - 預設 Vision：`qwen/qwen3-vl-30b-a3b-instruct`（OpenRouter）

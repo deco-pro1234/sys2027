@@ -10,6 +10,7 @@ import {
   explainProviderPolicyError,
   isProviderPolicyError,
   quoteOcrVisionChain,
+  textModelFallbackChain,
   TOS_PASTE_HINT,
 } from '@/lib/ai/models'
 
@@ -332,17 +333,110 @@ async function transcribeImages(dataUrls: string[]): Promise<
   return { ok: true, text: text.slice(0, 12000), warnings }
 }
 
-/** Step 2: Text → structured quote lines. */
+/**
+ * No-LLM fallback：場地／時間入 title／notes；有分項就拆行；否則留一條草稿摘要。
+ */
+function heuristicStructureFromText(text: string): Record<string, unknown> {
+  const raw = String(text || '').trim()
+  const warnings: string[] = []
+  const noteParts: string[] = []
+  let title: string | null = null
+
+  const venue = raw.match(/場地\s*[:：]\s*([^\n]+)/)?.[1]?.trim()
+  if (venue) {
+    title = venue.replace(/\s*[（(].*$/, '').trim().slice(0, 120) || venue.slice(0, 120)
+    noteParts.push(`場地：${venue}`)
+  }
+  const team = raw.match(/A\s*Team[^\n]*/i)?.[0]?.trim()
+  if (team) noteParts.push(team)
+
+  for (const [re, label] of [
+    [/Set\s*up\s*時間\s*[:：]?\s*([^\n]+)/i, 'Set up'],
+    [/Move\s*out\s*時間\s*[:：]?\s*([^\n]+)/i, 'Move out'],
+    [/日期\s*[:：]\s*([^\n]+)/i, '日期'],
+  ] as Array<[RegExp, string]>) {
+    const m = raw.match(re)
+    if (m?.[1]) noteParts.push(`${label}：${m[1].trim()}`)
+  }
+
+  const lines: Array<{
+    description: string
+    quantity: number
+    unitPrice: number
+    priceExplicit: boolean
+  }> = []
+  for (const line of raw.split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:\d+[\.、)]\s*|[-*•]\s+)(.+)/)
+    if (!m?.[1]) continue
+    const desc = m[1].trim()
+    if (desc.length < 2) continue
+    if (/^(場地|時間|Set\s*up|Move\s*out|負責)/i.test(desc)) continue
+    lines.push({
+      description: desc.slice(0, 500),
+      quantity: 1,
+      unitPrice: 0,
+      priceExplicit: false,
+    })
+  }
+
+  if (!lines.length) {
+    warnings.push(
+      '文字主要是場地／時間，未見分項工程；已填標題／備註與一條摘要草稿，請人手改明細或補貼項目清單'
+    )
+    const summary = [title || venue, noteParts.filter((p) => /Set up|Move out|日期/.test(p)).join('；')]
+      .filter(Boolean)
+      .join(' — ')
+    if (summary) {
+      lines.push({
+        description: summary.slice(0, 500),
+        quantity: 1,
+        unitPrice: 0,
+        priceExplicit: false,
+      })
+    } else if (raw) {
+      lines.push({
+        description: raw.replace(/\s+/g, ' ').trim().slice(0, 500),
+        quantity: 1,
+        unitPrice: 0,
+        priceExplicit: false,
+      })
+    }
+  }
+
+  if (!title && raw) {
+    const first = raw.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 2)
+    if (first) title = first.slice(0, 120)
+  }
+
+  return {
+    title,
+    notes: noteParts.join('\n').slice(0, 800) || null,
+    lines,
+    warnings,
+  }
+}
+
+/** Step 2: Text → structured quote lines（多模型 fallback；全敗則啟發式）. */
 async function structureFromText(text: string): Promise<
-  { ok: true; parsed: Record<string, unknown> } | QuoteScopeOcrFailure
+  { ok: true; parsed: Record<string, unknown>; via?: string } | QuoteScopeOcrFailure
 > {
   const textModel = await resolveAiTextModel()
-  return chatJson({
-    model: textModel,
+  const [primary, ...fallbacks] = textModelFallbackChain(textModel, aiBaseUrl())
+  const result = await chatJson({
+    model: primary,
     system: DOMAIN_SYSTEM,
-    userContent: `請將以下客戶工程／活動範圍文字拆成報價明細草稿：\n\n${text.slice(0, 12000)}`,
+    userContent: `請將以下客戶工程／活動範圍文字拆成報價明細草稿。若只有場地／時間而無分項，title／notes 仍要填，lines 可空並在 warnings 說明：\n\n${text.slice(0, 12000)}`,
     timeoutMs: TEXT_TIMEOUT_MS,
+    fallbackModels: fallbacks,
   })
+  if (result.ok) return { ...result, via: 'llm' }
+
+  // All text models failed (often OpenRouter account ToS on OpenAI) → local heuristic.
+  return {
+    ok: true,
+    parsed: heuristicStructureFromText(text),
+    via: 'heuristic',
+  }
 }
 
 /**
@@ -353,14 +447,24 @@ export async function extractQuoteScope(input: {
   buffers?: Buffer[]
   text?: string
 }): Promise<QuoteScopeOcrSuccess | QuoteScopeOcrFailure> {
-  if (!aiApiKey()) {
-    return { ok: false, error: '未設定 OPENAI_API_KEY', detail: 'missing_api_key' }
-  }
-
   const pasted = String(input.text || '').trim()
   const pages = (input.buffers || []).slice(0, MAX_PAGES)
   if (!pasted && !pages.length) {
     return { ok: false, error: '請貼上文字或上載圖像／PDF' }
+  }
+
+  // No API key / AI disabled: still parse pasted text locally.
+  if (!aiApiKey()) {
+    if (pasted && !pages.length) {
+      const built = parseLinesPayload(heuristicStructureFromText(pasted))
+      return {
+        ok: true,
+        ...built,
+        warnings: ['未設定 API key，已用本地規則拆解', ...built.warnings].slice(0, 12),
+        transcribedText: null,
+      }
+    }
+    return { ok: false, error: '未設定 OPENAI_API_KEY', detail: 'missing_api_key' }
   }
 
   const warnings: string[] = []
@@ -423,13 +527,17 @@ export async function extractQuoteScope(input: {
   if (!structured.ok) return structured
 
   const built = parseLinesPayload(structured.parsed)
+  const viaWarn =
+    structured.via === 'heuristic'
+      ? ['AI 文字模型不可用，已用本地規則拆解（請核對）']
+      : []
   // Partial success is OK — return lines even if some warnings.
   return {
     ok: true,
     title: built.title,
     notes: built.notes,
     lines: built.lines,
-    warnings: [...warnings, ...built.warnings].slice(0, 12),
+    warnings: [...warnings, ...viaWarn, ...built.warnings].slice(0, 12),
     transcribedText: transcribed,
   }
 }

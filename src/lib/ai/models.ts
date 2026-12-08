@@ -141,6 +141,23 @@ export function quoteOcrVisionChain(primary: string, baseUrl?: string): string[]
   return visionModelFallbackChain(primary, baseUrl)
 }
 
+/** Text structuring for paste-only quote drafts（OpenAI 被擋時改試 Qwen／DeepSeek）. */
+export function textModelFallbackChain(primary: string, baseUrl?: string): string[] {
+  const p = resolveAiModelId(primary, baseUrl)
+  return [
+    ...new Set(
+      [
+        p,
+        'qwen/qwen3-32b',
+        'qwen/qwen-2.5-72b-instruct',
+        'deepseek/deepseek-chat',
+        'openai/gpt-4o-mini',
+        'google/gemini-2.5-flash-lite',
+      ].filter(Boolean)
+    ),
+  ]
+}
+
 export function isProviderPolicyError(status?: number, detail?: string) {
   if (status === 403 || status === 404) return true
   const d = String(detail || '').toLowerCase()

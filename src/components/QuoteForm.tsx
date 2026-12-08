@@ -238,12 +238,32 @@ export default function QuoteForm({
       const warnList = json.warnings || []
       setOcrWarnings(warnList)
 
+      // Always apply title／notes even when lines are empty (e.g. only venue／times).
+      if (json.title?.trim() && !title.trim()) {
+        setTitle(json.title.trim())
+      }
+      if (json.notes?.trim()) {
+        setNotes((prev) => {
+          const add = json.notes!.trim()
+          if (!prev.trim()) return add
+          if (prev.includes(add)) return prev
+          return `${prev.trim()}\n${add}`.slice(0, 800)
+        })
+      }
+
       if (!drafted.length) {
         setOcrStatus('')
+        setOcrSuccessHint(
+          json.title || json.notes
+            ? '已填入標題／備註；未見分項工程，請人手加明細或補貼項目清單'
+            : ''
+        )
         setError(
-          warnList.length
-            ? '未能拆出工程明細（見下方提醒）。可改貼文字再試，或人手輸入。'
-            : '未能拆出工程明細，請貼文字／換截圖或人手輸入'
+          json.title || json.notes
+            ? ''
+            : warnList.length
+              ? '未能拆出工程明細（見下方提醒）。可再補項目清單，或人手輸入。'
+              : '未能拆出工程明細，請補貼項目清單或人手輸入'
         )
         return
       }
@@ -263,18 +283,6 @@ export default function QuoteForm({
           warnList.length ? ` · ${warnList.length} 則提醒` : '',
         ].join('')
       )
-
-      if (json.title?.trim() && !title.trim()) {
-        setTitle(json.title.trim())
-      }
-      if (json.notes?.trim()) {
-        setNotes((prev) => {
-          const add = json.notes!.trim()
-          if (!prev.trim()) return add
-          if (prev.includes(add)) return prev
-          return `${prev.trim()}\n${add}`.slice(0, 800)
-        })
-      }
 
       setOcrStatus('')
     } catch (err) {
