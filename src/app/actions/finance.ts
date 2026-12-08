@@ -339,6 +339,15 @@ export async function createLedgerEntry(formData: FormData) {
     throw new Error('沖減應收必須關聯項目')
   }
 
+  const wantPayable =
+    formData.get('isPayable') === '1' ||
+    formData.get('isPayable') === 'on' ||
+    formData.get('isPayable') === 'true'
+  const isPayable = type === 'EXPENSE' && wantPayable
+  const payableDueDate = isPayable
+    ? parseHkDateInput(String(formData.get('payableDueDate') || ''))
+    : null
+
   const entryId = await prisma.$transaction(async (tx) => {
     const entry = await tx.ledgerEntry.create({
       data: {
@@ -349,6 +358,8 @@ export async function createLedgerEntry(formData: FormData) {
         note,
         projectId,
         reducesReceivable,
+        isPayable,
+        payableDueDate,
         createdById: session.userId,
       },
     })
@@ -380,12 +391,51 @@ export async function createLedgerEntry(formData: FormData) {
     action: 'CREATE',
     summary: `${type === 'INCOME' ? '收入' : '支出'} ${category} $${amount.toFixed(2)}${
       projectId ? '（掛項目）' : '（公司恆常）'
-    }${reducesReceivable ? '／FIFO 沖減應收' : ''}`,
+    }${reducesReceivable ? '／FIFO 沖減應收' : ''}${isPayable ? '／應付款' : ''}`,
     actorId: session.userId,
   })
 
   revalidateFinancePaths(projectId)
   return entryId
+}
+
+/**
+ * Mark an open accounts-payable expense as paid.
+ * Caller should upload payment-proof attachments after this returns (same ledger entry).
+ */
+export async function markLedgerPayablePaid(ledgerEntryId: string, formData: FormData) {
+  const session = await requireSession()
+  requireCanCreateLedger(session)
+
+  const existing = await prisma.ledgerEntry.findUnique({ where: { id: ledgerEntryId } })
+  if (!existing) throw new Error('帳目不存在')
+  if (existing.type !== 'EXPENSE' || !existing.isPayable) {
+    throw new Error('此筆不是應付款支出')
+  }
+  if (existing.payablePaidAt) throw new Error('此筆應付款已標記為已付')
+
+  const paidAt = requireHkDateInput(String(formData.get('paidAt') || ''))
+  const payablePaidNote = String(formData.get('payablePaidNote') || '').trim() || null
+
+  await prisma.ledgerEntry.update({
+    where: { id: ledgerEntryId },
+    data: {
+      payablePaidAt: paidAt,
+      payablePaidNote,
+    },
+  })
+
+  await writeAudit({
+    entityType: 'LedgerEntry',
+    entityId: ledgerEntryId,
+    projectId: existing.projectId,
+    action: 'PAYABLE_PAID',
+    summary: `應付款已付：${existing.category || '支出'} $${existing.amount.toFixed(2)}`,
+    actorId: session.userId,
+    payload: { paidAt: paidAt.toISOString(), payablePaidNote },
+  })
+
+  revalidateFinancePaths(existing.projectId)
 }
 
 export async function deleteLedgerAttachment(ledgerEntryId: string, attachmentId: string) {

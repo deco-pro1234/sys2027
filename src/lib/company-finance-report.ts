@@ -132,6 +132,12 @@ export async function buildCompanyFinanceReport(period: CompanyFinancePeriod) {
   arCollected = roundMoney(arCollected)
   const arOutstanding = roundMoney(Math.max(0, arBilled - arCollected))
 
+  const openPayableAgg = await prisma.ledgerEntry.aggregate({
+    where: { type: 'EXPENSE', isPayable: true, payablePaidAt: null },
+    _sum: { amount: true },
+  })
+  const openPayableTotal = roundMoney(openPayableAgg._sum.amount || 0)
+
   return {
     periodLabel: period.label,
     issuedAtIso: new Date().toISOString(),
@@ -148,6 +154,7 @@ export async function buildCompanyFinanceReport(period: CompanyFinancePeriod) {
     arBilled,
     arCollected,
     arOutstanding,
+    openPayableTotal,
     categories: [...byCategory.entries()]
       .map(([category, v]) => ({
         category,

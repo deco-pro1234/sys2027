@@ -482,6 +482,14 @@ model LedgerEntry {
    * 登記收款／整筆分拆亦會建立 reducesReceivable=true 的 Ledger，令現金帳與應收同步。
    */
   reducesReceivable Boolean @default(false)
+  /**
+   * 支出勾選為應付款：仍計入項目／公司盈虧預測，但列入應付清單直至付清。
+   * payablePaidAt 有值＝已付，自應付清單移除（支出本身保留於 Ledger）。
+   */
+  isPayable       Boolean   @default(false)
+  payableDueDate  DateTime?
+  payablePaidAt   DateTime?
+  payablePaidNote String?
   createdById String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
@@ -495,6 +503,7 @@ model LedgerEntry {
   @@index([projectId, date])
   @@index([type, date])
   @@index([projectId, reducesReceivable])
+  @@index([isPayable, payablePaidAt])
 }
 
 /** 項目工作排程（set／拆／演出等）— 與報價加項分開，負責何時何地做什麼 */
