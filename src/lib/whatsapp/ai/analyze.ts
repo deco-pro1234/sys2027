@@ -4,6 +4,10 @@ const VALID_INTENTS: WhatsAppIntent[] = [
   'create_contact',
   'record_payment',
   'add_project_update',
+  'query_receivables',
+  'query_overdue',
+  'payment_notice',
+  'remind_receivables',
   'help',
   'unknown',
 ]
@@ -39,32 +43,135 @@ function lineField(text: string, labels: string[]) {
   return ''
 }
 
+function extractMonthFields(text: string): { month?: string; monthOffset?: number } {
+  const ym = text.match(/(20\d{2})\s*[-/年]\s*(\d{1,2})\s*月?/)
+  if (ym) {
+    return { month: `${ym[1]}-${String(Number(ym[2])).padStart(2, '0')}` }
+  }
+  if (/下下?個?月|next\s*month/i.test(text)) return { monthOffset: 1 }
+  if (/上個?月|last\s*month|prev/i.test(text)) return { monthOffset: -1 }
+  if (/本月|這個月|今個月|this\s*month/i.test(text)) return { monthOffset: 0 }
+  return { monthOffset: 0 }
+}
+
+function extractProjectKey(text: string): string {
+  const labeled = lineField(text, ['項目編號', '項目', '編號', 'project', 'code'])
+  if (labeled) return labeled.replace(/^(付款通知|生成|查詢)\s*/i, '').trim()
+
+  const afterNotice = text.match(
+    /(?:付款通知|payment\s*notice|生成\s*付款通知|下載\s*付款通知)\s*[:：]?\s*([A-Za-z0-9][\w\-./]*)/i
+  )
+  if (afterNotice?.[1]) return afterNotice[1].trim()
+
+  const codeLike = text.match(/\b([A-Z]{1,5}-?\d{2,}[\w\-]*)\b/)
+  if (codeLike?.[1]) return codeLike[1]
+  return ''
+}
+
 function heuristicAnalyze(text: string): AnalyzeResult {
   const t = text.trim()
   const lower = t.toLowerCase()
+
+  const wantsHelp =
+    /^(help|幫助|說明|點做|怎樣|怎麼|教我)/i.test(t) ||
+    /我想新建聯絡人\s*$/i.test(t) ||
+    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期/.test(t)
+
+  const wantsOverdue =
+    /逾期|過期未付|過期未收|逾期未收|overdue/i.test(t) &&
+    /應收|未收|未付|款|查|列表|有幾|多少|催/i.test(t)
+
+  const wantsReceivablesQuery =
+    /應收|到期應收|應收款|receivable|ar\b/i.test(t) &&
+    /(本月|下月|上月|這個月|查|查詢|預算|有幾|多少|列表|20\d{2})/i.test(t)
+
+  const wantsPaymentNotice =
+    /付款通知|payment\s*notice|催款通知|應收通知/i.test(t) ||
+    (/生成|下載|pdf/i.test(t) && /付款|應收|通知/i.test(t))
+
+  const wantsRemind =
+    /發送?\s*(收款|應收|逾期)?\s*提醒|催收提醒|自動提醒|remind\s*(receivable|payment)?/i.test(t) ||
+    (/提醒/.test(t) && /(應收|逾期|收款|財務)/.test(t))
 
   const wantsContact =
     /新建\s*聯絡人|新增\s*聯絡人|加\s*聯絡人|create\s*contact|新聯絡人/i.test(t) ||
     (/聯絡人/.test(t) && /(公司|電話|email|電郵|備註)/i.test(t))
 
-  const wantsPayment = /入帳|記帳|收款|付款記錄|record\s*payment/i.test(t)
+  const wantsPayment = /入帳|記帳|record\s*payment|登記收款|記一筆收/i.test(t)
   const wantsUpdate = /項目更新|代輸入|寫日誌|project\s*update/i.test(t)
-  const wantsHelp =
-    /^(help|幫助|說明|點做|怎樣|怎麼|教我)/i.test(t) ||
-    /我想新建聯絡人\s*$/i.test(t) ||
-    /怎樣新建|如何新建|點新建/.test(t)
 
   const hasContactFields = Boolean(
     lineField(t, ['聯絡人', '姓名']) || lineField(t, ['公司名', '公司名稱', '公司'])
   )
 
   if (wantsHelp && !hasContactFields) {
+    let focus: WhatsAppIntent = 'help'
+    if (wantsContact) focus = 'create_contact'
+    else if (wantsOverdue) focus = 'query_overdue'
+    else if (wantsReceivablesQuery) focus = 'query_receivables'
+    else if (wantsPaymentNotice) focus = 'payment_notice'
+    else if (wantsRemind) focus = 'remind_receivables'
+    else if (wantsPayment) focus = 'record_payment'
+    else if (wantsUpdate) focus = 'add_project_update'
+    // Keep intent=help so we show skill helpText instead of running the query.
+    if (focus !== 'help' && focus !== 'create_contact') {
+      return {
+        intent: 'help',
+        confidence: 0.7,
+        fields: { focusIntent: focus },
+        missing: [],
+        notes: 'heuristic_help',
+      }
+    }
     return {
-      intent: wantsContact ? 'create_contact' : wantsPayment ? 'record_payment' : wantsUpdate ? 'add_project_update' : 'help',
+      intent: focus,
       confidence: 0.7,
       fields: {},
       missing: wantsContact ? ['name'] : [],
       notes: 'heuristic_help',
+    }
+  }
+
+  // Finance queries before generic "收款" / payment recording.
+  if (wantsOverdue) {
+    return {
+      intent: 'query_overdue',
+      confidence: 0.9,
+      fields: {},
+      missing: [],
+      notes: 'heuristic_overdue',
+    }
+  }
+
+  if (wantsRemind) {
+    return {
+      intent: 'remind_receivables',
+      confidence: 0.85,
+      fields: {},
+      missing: [],
+      notes: 'heuristic_remind',
+    }
+  }
+
+  if (wantsPaymentNotice) {
+    const projectCode = extractProjectKey(t)
+    return {
+      intent: 'payment_notice',
+      confidence: projectCode ? 0.9 : 0.6,
+      fields: { projectCode },
+      missing: projectCode ? [] : ['projectCode'],
+      notes: 'heuristic_payment_notice',
+    }
+  }
+
+  if (wantsReceivablesQuery) {
+    const monthFields = extractMonthFields(t)
+    return {
+      intent: 'query_receivables',
+      confidence: 0.9,
+      fields: monthFields,
+      missing: [],
+      notes: 'heuristic_receivables',
     }
   }
 
@@ -129,9 +236,13 @@ async function llmAnalyze(text: string): Promise<AnalyzeResult | null> {
   const model = process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'gpt-4o-mini'
 
   const system = `你是工程作業系統的 WhatsApp 指令解析器。只輸出 JSON，不要 markdown。
-意圖 intent 只能是: create_contact | record_payment | add_project_update | help | unknown
+意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | remind_receivables | help | unknown
 create_contact fields: name, companyName, title, phone, email, address, taxId, note
+query_receivables fields: month (YYYY-MM) 或 monthOffset (0本月/1下月/-1上月)
+payment_notice fields: projectCode
+remind_receivables / query_overdue: fields 可空
 若用戶只想知道怎麼做、資料不足，intent 可仍為該功能但 missing 列出缺欄，或 intent=help。
+「查應收／逾期／付款通知／催收提醒」優先於「入帳」。
 電話／email 請去掉多餘空白。粵語備註保留原文。`
 
   const controller = new AbortController()
@@ -182,3 +293,6 @@ export async function analyzeWhatsAppText(text: string): Promise<AnalyzeResult> 
   if (llm) return llm
   return heuristicAnalyze(text)
 }
+
+/** Exported for unit tests without LLM. */
+export const __test = { heuristicAnalyze, extractMonthFields, extractProjectKey }

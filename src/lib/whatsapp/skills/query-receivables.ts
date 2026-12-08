@@ -1,0 +1,63 @@
+import { can } from '@/lib/roles'
+import {
+  hkMonthRange,
+  listReceivablesDueInRange,
+  monthLabel,
+  parseMonthParam,
+  shiftMonth,
+  sumRemaining,
+  hkParts,
+} from '@/lib/finance-receivables'
+import { formatReceivableLines } from '@/lib/whatsapp/format-receivables-text'
+import type { AnalyzeResult, WhatsAppSkill } from './types'
+
+function resolveYearMonth(fields: Record<string, unknown>) {
+  if (typeof fields.month === 'string' && /^\d{4}-\d{2}$/.test(fields.month)) {
+    return parseMonthParam(fields.month)
+  }
+  const offset = Number(fields.monthOffset ?? 0)
+  const base = hkParts(new Date())
+  return shiftMonth(base.year, base.month, Number.isFinite(offset) ? offset : 0)
+}
+
+export const queryReceivablesSkill: WhatsAppSkill = {
+  intent: 'query_receivables',
+  capability: 'viewFinance',
+  label: '查本月／下月應收',
+  requiresConfirm: false,
+  helpText: [
+    '【查應收款】例：',
+    '· 本月應收',
+    '· 下月應收',
+    '· 上月應收',
+    '· 查應收 2026-04',
+    '',
+    '回覆該月到期尚欠（與財務頁同一資料）。',
+  ].join('\n'),
+
+  async prepare(actor, analysis: AnalyzeResult) {
+    if (!can(actor, 'viewFinance')) {
+      return {
+        ok: false,
+        kind: 'forbidden',
+        replyText: '你的帳號無權查詢應收款（需要財務／管理員）。',
+      }
+    }
+
+    const { year, month } = resolveYearMonth(analysis.fields)
+    const { from, to } = hkMonthRange(year, month)
+    const rows = await listReceivablesDueInRange(from, to)
+    const total = sumRemaining(rows)
+    const replyText = formatReceivableLines(rows, {
+      title: `${monthLabel(year, month)}到期應收`,
+      total,
+      emptyLabel: '此月沒有尚欠的到期應收。',
+    })
+
+    return { ok: true, immediate: true, replyText }
+  },
+
+  async execute() {
+    return { ok: false, replyText: '查詢無需確認。' }
+  },
+}

@@ -1,6 +1,10 @@
 import { can } from '@/lib/roles'
 import type { SessionUser } from '@/lib/auth'
 import { createContactSkill } from './create-contact'
+import { queryReceivablesSkill } from './query-receivables'
+import { queryOverdueSkill } from './query-overdue'
+import { paymentNoticeSkill } from './payment-notice'
+import { remindReceivablesSkill } from './remind-receivables'
 import type { WhatsAppIntent, WhatsAppSkill } from './types'
 
 const STUB_HELP = {
@@ -42,6 +46,10 @@ function stubSkill(
 
 const skills: WhatsAppSkill[] = [
   createContactSkill,
+  queryReceivablesSkill,
+  queryOverdueSkill,
+  paymentNoticeSkill,
+  remindReceivablesSkill,
   stubSkill('record_payment', 'manageFinance', '入帳'),
   stubSkill('add_project_update', 'updateProjectLog', '項目更新'),
 ]
@@ -70,8 +78,9 @@ export function buildHelpReply(actor: SessionUser, focus?: WhatsAppIntent) {
     `你好 ${actor.name}（${actor.role}）。可用 WhatsApp 指令：`,
     ...available.map((s) => `· ${s.label}`),
     '',
-    '直接用自然語言說明要做什麼；寫入類會先給摘要，回「確認」才執行。',
-    '想看某項說明，可傳「怎樣新建聯絡人」等。',
+    '直接用自然語言說明要做什麼。',
+    '查詢類即時回覆；寫入／發送提醒會先給摘要，回「確認」才執行。',
+    '想看某項說明，可傳「怎樣查應收」「怎樣付款通知」等。',
   ]
   return lines.join('\n')
 }

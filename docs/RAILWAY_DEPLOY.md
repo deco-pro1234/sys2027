@@ -38,6 +38,7 @@
 | `WA_PROJECT_ID` | Gateway 專案 id | `sys2027` |
 | `WA_PROJECT_TOKEN` | 暫可留空，Phase 4 再填 | |
 | `WA_INBOUND_WEBHOOK_SECRET` | 暫可留空 | |
+| `APP_BASE_URL` | 對外網址（WhatsApp 付款通知／財務連結） | `https://sys2027.up.railway.app` |
 
 可選：
 

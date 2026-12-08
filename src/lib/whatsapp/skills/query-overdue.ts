@@ -1,0 +1,45 @@
+import { can } from '@/lib/roles'
+import { hkStartOfDay } from '@/lib/working-days'
+import { listOverdueReceivablesBefore, sumRemaining } from '@/lib/finance-receivables'
+import { formatReceivableLines } from '@/lib/whatsapp/format-receivables-text'
+import type { WhatsAppSkill } from './types'
+
+export const queryOverdueSkill: WhatsAppSkill = {
+  intent: 'query_overdue',
+  capability: 'viewFinance',
+  label: '查逾期未收',
+  requiresConfirm: false,
+  helpText: [
+    '【查逾期未收】例：',
+    '· 逾期應收',
+    '· 逾期未收款',
+    '· 查過期未付',
+    '',
+    '列出到期日已過、尚欠金額 > 0 的期數。',
+  ].join('\n'),
+
+  async prepare(actor) {
+    if (!can(actor, 'viewFinance')) {
+      return {
+        ok: false,
+        kind: 'forbidden',
+        replyText: '你的帳號無權查詢逾期應收（需要財務／管理員）。',
+      }
+    }
+
+    const before = hkStartOfDay(new Date())
+    const rows = await listOverdueReceivablesBefore(before)
+    const total = sumRemaining(rows)
+    const replyText = formatReceivableLines(rows, {
+      title: '逾期未收',
+      total,
+      emptyLabel: '目前沒有逾期未收。',
+    })
+
+    return { ok: true, immediate: true, replyText }
+  },
+
+  async execute() {
+    return { ok: false, replyText: '查詢無需確認。' }
+  },
+}

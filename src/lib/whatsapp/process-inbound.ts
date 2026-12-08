@@ -74,7 +74,8 @@ async function handleCancel(address: string, eventId: string) {
 
 /**
  * After HMAC + dedupe store: resolve actor (whitelist + role),
- * run AI/heuristic intent, enforce capability, confirm-before-write.
+ * run AI/heuristic intent, enforce capability.
+ * Queries reply immediately; writes still use confirm-before-write.
  */
 export async function processInboundEvent(payload: InboundPayload) {
   const eventId = String(payload.eventId || '')
@@ -112,7 +113,14 @@ export async function processInboundEvent(payload: InboundPayload) {
   const analysis = await analyzeWhatsAppText(text)
 
   if (analysis.intent === 'help' || analysis.intent === 'unknown') {
-    await reply(address, buildHelpReply(actor, analysis.intent === 'unknown' ? undefined : 'help'), eventId)
+    const focusRaw = analysis.fields?.focusIntent
+    const focus =
+      analysis.intent === 'unknown'
+        ? undefined
+        : typeof focusRaw === 'string'
+          ? (focusRaw as Parameters<typeof buildHelpReply>[1])
+          : 'help'
+    await reply(address, buildHelpReply(actor, focus), eventId)
     return { handled: true, reason: analysis.intent }
   }
 
@@ -131,6 +139,11 @@ export async function processInboundEvent(payload: InboundPayload) {
   if (!prepared.ok) {
     await reply(address, prepared.replyText, eventId)
     return { handled: true, reason: prepared.kind }
+  }
+
+  if (prepared.immediate === true) {
+    await reply(address, prepared.replyText, eventId)
+    return { handled: true, reason: 'immediate' }
   }
 
   await setPendingAction({

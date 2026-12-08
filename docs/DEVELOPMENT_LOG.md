@@ -37,6 +37,12 @@
 - `/finance?month=YYYY-MM`：本月／上月／下月到期尚欠＋月初前已逾期
 - 與項目 `Receivable.dueDate`、付款通知同一資料源
 
+### WhatsApp：應收查詢／催收／付款通知
+
+- 意圖：`query_receivables`、`query_overdue`、`payment_notice`、`remind_receivables`
+- 查詢／付款通知即時回覆；提醒需「確認」；PDF 以 `APP_BASE_URL` 網頁連結（Gateway 僅文字）
+- Cron `/api/cron/reminders`：即將到期＋逾期摘要 → 財務／管理員白名單
+
 ### 付款通知 Payment Notice
 
 - 項目應收：各期應付日期可改；確認報價時各期自動帶應付日（+7、+37…）
