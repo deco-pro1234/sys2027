@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
-import { runReceivableReminderPass } from '@/lib/reminders/receivable-reminders'
+import { runFinanceArApDigestPass } from '@/lib/reminders/finance-ar-ap-digest'
+import { runFinanceChangesDigestPass } from '@/lib/reminders/finance-changes-digest'
 import { runScheduleDigestPass } from '@/lib/reminders/schedule-digest'
 import { runOpenItemsDigestPass } from '@/lib/reminders/open-items-digest'
 
 /**
- * Cron: receivable due/overdue DMs + schedule D-7 group digests + open-items DMs.
+ * Cron: AR/AP daily DM + finance-changes DM + schedule D-7 group digests + open-items DMs.
  * Protect with CRON_SECRET header: Authorization: Bearer <CRON_SECRET>
  */
 export async function POST(request: Request) {
@@ -14,20 +15,32 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
 
-  const [receivables, schedule, openItems] = await Promise.all([
-    runReceivableReminderPass(),
+  const [arAp, financeChanges, schedule, openItems] = await Promise.all([
+    runFinanceArApDigestPass(),
+    runFinanceChangesDigestPass(),
     runScheduleDigestPass(),
     runOpenItemsDigestPass(),
   ])
 
   return NextResponse.json({
     ok: true,
-    receivables: {
-      dueSoonCount: receivables.dueSoonCount,
-      overdueCount: receivables.overdueCount,
-      targetCount: receivables.targetCount,
-      count: receivables.results.length,
-      results: receivables.results,
+    financeArAp: {
+      dayKey: arAp.dayKey,
+      empty: arAp.empty,
+      counts: arAp.counts,
+      totals: arAp.totals,
+      targetCount: arAp.targetCount,
+      count: arAp.results.length,
+      results: arAp.results,
+    },
+    financeChanges: {
+      dayKey: financeChanges.dayKey,
+      empty: financeChanges.empty,
+      counts: financeChanges.counts,
+      totals: financeChanges.totals,
+      targetCount: financeChanges.targetCount,
+      count: financeChanges.results.length,
+      results: financeChanges.results,
     },
     schedule: {
       previewDays: schedule.previewDays,

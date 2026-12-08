@@ -17,7 +17,7 @@ const SKILL_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
   query_receivables: ['本月應收', '下月應收', '查應收 2026-04'],
   query_overdue: ['逾期未收', '查過期未付'],
   payment_notice: ['付款通知 P-2026-001'],
-  remind_receivables: ['發送收款提醒', '催收提醒'],
+  remind_receivables: ['發送收款提醒', '催收提醒', '應付應收日報'],
   record_payment: ['登記收款（項目＋金額；可指定期數）'],
   add_project_update: ['項目更新 P-xxx 內容…'],
   list_projects: ['項目清單', '查項目', '進行中項目'],
