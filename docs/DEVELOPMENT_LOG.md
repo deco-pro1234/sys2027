@@ -19,6 +19,13 @@
 
 ## 2026-12-08
 
+### Ledger 入帳權限：預設全開＋用戶開關
+
+- `User.canCreateLedgerEntries`（預設 true）；管理員於「用戶」頁逐人勾選
+- 與角色無關；應收「登記收款」仍只限 manageFinance
+- 有開關者可見財務導航（僅入帳；應收預算仍限財務／管理員）
+- migration `20261208120000_user_can_create_ledger`
+
 ### 財務應收 → 項目應收 tab；Ledger 置頂
 
 - 財務「應收款預算」點項目／期數 → `/projects/[id]?tab=receivables`

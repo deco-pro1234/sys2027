@@ -15,6 +15,8 @@ export const ROLE_LABELS: Record<UserRole, string> = {
  * - 出報價：除公司／用戶設定、收款、財務、WhatsApp，其餘全部開放
  * - 使用者：項目工作板塊檢視／更新；不可見報價／金額／後加單；
  *   可否「新增工作行」由公司設定 updaterCanCreateScheduleItems 開關（預設開）
+ * - Ledger「收支入帳」：與角色無關，預設全開；管理員於用戶頁逐人勾選 canCreateLedgerEntries
+ * - 應收「登記收款」仍只限 manageFinance（管理員／財務）
  */
 const CAPABILITIES = {
   manageUsers: ['ADMIN'],
@@ -66,6 +68,18 @@ export function canCreateScheduleItem(
   return Boolean(opts.updaterCanCreateScheduleItems)
 }
 
+/** Ledger 收支入帳（非應收收款）。預設開；管理員可於用戶設定關閉。 */
+export function canCreateLedger(user: SessionUser | null | undefined) {
+  if (!user) return false
+  return Boolean(user.canCreateLedgerEntries)
+}
+
+export function requireCanCreateLedger(user: SessionUser) {
+  if (!canCreateLedger(user)) {
+    throw new Error('權限不足：未獲准輸入帳目')
+  }
+}
+
 export function navLinksFor(user: SessionUser | null) {
   const all = [
     { href: '/', label: '總覽', cap: null as Capability | null },
@@ -79,5 +93,9 @@ export function navLinksFor(user: SessionUser | null) {
     { href: '/settings/users', label: '用戶', cap: 'manageUsers' as Capability | null },
     { href: '/settings/whatsapp', label: 'WhatsApp', cap: 'manageWhatsApp' as Capability | null },
   ]
-  return all.filter((item) => !item.cap || can(user, item.cap))
+  return all.filter((item) => {
+    if (!item.cap) return true
+    if (item.href === '/finance' && canCreateLedger(user)) return true
+    return can(user, item.cap)
+  })
 }

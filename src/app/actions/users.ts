@@ -84,9 +84,14 @@ export async function createUser(formData: FormData) {
     throw new Error('電話格式不正確（請用 852xxxxxxxx 或 8 位本地號碼）')
   }
 
+  const canCreateLedgerEntries =
+    formData.get('canCreateLedgerEntries') === 'on' ||
+    formData.get('canCreateLedgerEntries') === '1' ||
+    formData.get('canCreateLedgerEntries') === 'true'
+
   const passwordHash = await hashPassword(password)
   const user = await prisma.user.create({
-    data: { email, name, role, passwordHash, phoneDigits },
+    data: { email, name, role, passwordHash, phoneDigits, canCreateLedgerEntries },
   })
 
   await syncUserWhatsAppTarget({
@@ -125,9 +130,14 @@ export async function updateUserProfile(userId: string, formData: FormData) {
     throw new Error('不可移除自己的管理員身分')
   }
 
+  const canCreateLedgerEntries =
+    formData.get('canCreateLedgerEntries') === 'on' ||
+    formData.get('canCreateLedgerEntries') === '1' ||
+    formData.get('canCreateLedgerEntries') === 'true'
+
   const user = await prisma.user.update({
     where: { id: userId },
-    data: { name, phoneDigits, role },
+    data: { name, phoneDigits, role, canCreateLedgerEntries },
   })
 
   await syncUserWhatsAppTarget({
@@ -142,7 +152,7 @@ export async function updateUserProfile(userId: string, formData: FormData) {
     action: 'UPDATE',
     summary: `更新用戶 ${user.email}（${role}${phoneDigits ? `／${phoneDigits}` : ''}）${
       waWhitelist && phoneDigits ? '／白名單' : phoneDigits ? '／不加入白名單' : ''
-    }`,
+    }${canCreateLedgerEntries ? '／可入帳' : '／不可入帳'}`,
     actorId: session.userId,
   })
 

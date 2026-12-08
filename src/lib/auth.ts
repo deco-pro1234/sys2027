@@ -12,6 +12,8 @@ export type SessionUser = {
   email: string
   name: string
   role: UserRole
+  /** Refreshed from DB on getSession so admin toggles apply without re-login. */
+  canCreateLedgerEntries: boolean
 }
 
 function secretKey() {
@@ -20,6 +22,14 @@ function secretKey() {
     throw new Error('AUTH_SECRET must be set (min 16 chars)')
   }
   return new TextEncoder().encode(secret)
+}
+
+function normalizeRole(rawRole: string): UserRole {
+  if (rawRole === 'STAFF') return 'UPDATER'
+  if (rawRole === 'ADMIN' || rawRole === 'FINANCE' || rawRole === 'QUOTER' || rawRole === 'UPDATER') {
+    return rawRole
+  }
+  return 'UPDATER'
 }
 
 export async function hashPassword(password: string) {
@@ -71,22 +81,38 @@ export async function getSession(): Promise<SessionUser | null> {
     ) {
       return null
     }
-    const rawRole = payload.role as string
-    const role: UserRole =
-      rawRole === 'STAFF'
-        ? 'UPDATER'
-        : rawRole === 'ADMIN' ||
-            rawRole === 'FINANCE' ||
-            rawRole === 'QUOTER' ||
-            rawRole === 'UPDATER'
-          ? (rawRole as UserRole)
-          : 'UPDATER'
+
+    let canCreateLedgerEntries = true
+    let email = payload.email
+    let name = payload.name
+    let role = normalizeRole(payload.role)
+
+    try {
+      const row = await prisma.user.findUnique({
+        where: { id: payload.userId },
+        select: {
+          email: true,
+          name: true,
+          role: true,
+          canCreateLedgerEntries: true,
+        },
+      })
+      if (!row) return null
+      email = row.email
+      name = row.name
+      role = row.role
+      canCreateLedgerEntries = row.canCreateLedgerEntries
+    } catch {
+      // Column may be missing before migration; default allow ledger.
+      canCreateLedgerEntries = true
+    }
 
     return {
       userId: payload.userId,
-      email: payload.email,
-      name: payload.name,
+      email,
+      name,
       role,
+      canCreateLedgerEntries,
     }
   } catch {
     return null
@@ -109,6 +135,7 @@ export async function loginWithPassword(email: string, password: string) {
     email: user.email,
     name: user.name,
     role: user.role,
+    canCreateLedgerEntries: user.canCreateLedgerEntries ?? true,
   })
   return { ok: true as const }
 }

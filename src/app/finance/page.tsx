@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { can } from '@/lib/roles'
+import { can, canCreateLedger } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd, roundMoney } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
@@ -28,14 +28,16 @@ export default async function FinancePage({
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
-  if (!can(session, 'viewFinance')) redirect('/')
+  const canViewFinance = can(session, 'viewFinance')
+  const canLedger = canCreateLedger(session)
+  if (!canViewFinance && !canLedger) redirect('/')
 
   const sp = await searchParams
   const { year, month } = parseMonthParam(sp.month)
   const { from, to } = hkMonthRange(year, month)
   const prev = shiftMonth(year, month, -1)
   const next = shiftMonth(year, month, 1)
-  const canManage = can(session, 'manageFinance')
+  const canManage = canLedger
 
   let income = 0
   let expense = 0
@@ -121,8 +123,10 @@ export default async function FinancePage({
       select: { id: true, code: true, title: true },
     })
 
-    dueInMonth = await listReceivablesDueInRange(from, to)
-    overdueBefore = await listOverdueReceivablesBefore(from)
+    if (canViewFinance) {
+      dueInMonth = await listReceivablesDueInRange(from, to)
+      overdueBefore = await listOverdueReceivablesBefore(from)
+    }
   } catch (error) {
     dbError = error instanceof Error ? error.message : 'database_unavailable'
   }
@@ -132,7 +136,9 @@ export default async function FinancePage({
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">財務</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          Ledger 收支（分類＋可選項目）與應收款預算；客戶期數收款在項目「應收」登記。
+          {canViewFinance
+            ? 'Ledger 收支（分類＋可選項目）與應收款預算；客戶期數收款在項目「應收」登記。'
+            : 'Ledger 收支入帳（分類＋可選項目）。應收款預算僅財務／管理員可見。'}
         </p>
       </div>
 
@@ -177,24 +183,31 @@ export default async function FinancePage({
             companyExpense={companyExpense}
           />
 
-          <FinanceReceivablesMonth
-            monthValue={monthInputValue(year, month)}
-            monthLabel={monthLabel(year, month)}
-            dueInMonth={dueInMonth}
-            dueInMonthTotal={sumRemaining(dueInMonth)}
-            overdueBefore={overdueBefore}
-            overdueTotal={sumRemaining(overdueBefore)}
-            prevMonth={monthInputValue(prev.year, prev.month)}
-            nextMonth={monthInputValue(next.year, next.month)}
-          />
-
-          <p className="text-xs text-zinc-500">
-            應收尚欠預算來自各項目付款期數；實收請到{' '}
-            <Link href="/projects" className="underline">
-              項目 → 應收
-            </Link>{' '}
-            登記。
-          </p>
+          {canViewFinance ? (
+            <>
+              <FinanceReceivablesMonth
+                monthValue={monthInputValue(year, month)}
+                monthLabel={monthLabel(year, month)}
+                dueInMonth={dueInMonth}
+                dueInMonthTotal={sumRemaining(dueInMonth)}
+                overdueBefore={overdueBefore}
+                overdueTotal={sumRemaining(overdueBefore)}
+                prevMonth={monthInputValue(prev.year, prev.month)}
+                nextMonth={monthInputValue(next.year, next.month)}
+              />
+              <p className="text-xs text-zinc-500">
+                應收尚欠預算來自各項目付款期數；實收請到{' '}
+                <Link href="/projects" className="underline">
+                  項目 → 應收
+                </Link>{' '}
+                登記。
+              </p>
+            </>
+          ) : (
+            <p className="text-xs text-zinc-500">
+              項目相關入帳亦可在項目頁操作。應收「登記收款」僅財務／管理員。
+            </p>
+          )}
         </>
       )}
     </div>

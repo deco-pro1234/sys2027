@@ -42,6 +42,7 @@ export async function resolveWhatsAppActor(senderPhone: string | null | undefine
       email: user.email,
       name: user.name,
       role: user.role,
+      canCreateLedgerEntries: user.canCreateLedgerEntries ?? true,
     },
   }
 }
