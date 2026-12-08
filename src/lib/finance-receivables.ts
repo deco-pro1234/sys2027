@@ -46,7 +46,7 @@ export type FinanceProjectReceivableBudget = {
   code: string
   title: string
   /** startDate or createdAt for card headline */
-  displayDate: Date | null
+  displayDate: Date | string | null
   companyName: string | null
   customerName: string | null
   ownerName: string | null

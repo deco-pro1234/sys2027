@@ -50,7 +50,7 @@ export type CustomerArProject = {
   code: string
   title: string
   status: string
-  displayDate: Date | null
+  displayDate: Date | string | null
   companyName: string | null
   customerName: string | null
   ownerName: string | null

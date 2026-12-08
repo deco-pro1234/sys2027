@@ -7,7 +7,7 @@ export type ProjectListCardData = {
   code: string
   title: string
   /** Prefer Set／進場 date, then startDate, then createdAt. */
-  date: Date | null | undefined
+  date: Date | string | null | undefined
   customerName?: string | null
   companyName?: string | null
   ownerName?: string | null

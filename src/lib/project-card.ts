@@ -3,6 +3,12 @@ import { formatHkDate } from '@/lib/working-days'
 /** Schedule kind used as the project card primary date (Set／進場搭建). */
 export const PROJECT_CARD_SETUP_KIND = 'SET'
 
+function asDate(value: Date | string | null | undefined): Date | null {
+  if (!value) return null
+  const d = value instanceof Date ? value : new Date(value)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
 /**
  * Date for project cards:
  * 1) earliest Set／進場搭建 schedule startsAt
@@ -13,8 +19,10 @@ export function resolveProjectCardDate(opts: {
   setupStartsAt?: Date | string | null
   startDate?: Date | string | null
   createdAt?: Date | string | null
-}) {
-  return opts.setupStartsAt || opts.startDate || opts.createdAt || null
+}): Date | null {
+  return (
+    asDate(opts.setupStartsAt) || asDate(opts.startDate) || asDate(opts.createdAt) || null
+  )
 }
 
 /** Earliest SET schedule start among items (or null). */
