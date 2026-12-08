@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/auth'
 import { requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
-import { invalidateAiModelOverridesCache } from '@/lib/ai/config'
+import { aiBaseUrl, invalidateAiModelOverridesCache } from '@/lib/ai/config'
 import {
   AI_TEXT_MODEL_OPTIONS,
   AI_VISION_MODEL_OPTIONS,
@@ -16,12 +16,14 @@ const ALLOWED_TEXT = new Set(AI_TEXT_MODEL_OPTIONS.map((o) => o.id))
 const ALLOWED_VISION = new Set(AI_VISION_MODEL_OPTIONS.map((o) => o.id))
 
 function pickModel(raw: FormDataEntryValue | null, allowed: Set<string>) {
-  const s = resolveAiModelId(String(raw || '').trim())
-  if (!s || s === '__env__') return null
-  // Allow curated list, or custom OpenRouter id (provider/model).
-  if (allowed.has(s)) return s.slice(0, 120)
-  if (/^[a-z0-9._-]+\/[a-z0-9._:+-]+$/i.test(s) || /^gpt-4o(-mini)?$/i.test(s)) {
-    return s.slice(0, 120)
+  // Persist the user's chosen id (e.g. qwen3-vl-32b); runtime resolve remaps only on OpenRouter.
+  const chosen = String(raw || '').trim()
+  if (!chosen || chosen === '__env__') return null
+  const s = resolveAiModelId(chosen, aiBaseUrl())
+  // Allow curated list (including 32b id), or custom provider/model.
+  if (allowed.has(chosen) || allowed.has(s)) return chosen.slice(0, 120)
+  if (/^[a-z0-9._-]+\/[a-z0-9._:+-]+$/i.test(chosen) || /^gpt-4o(-mini)?$/i.test(chosen)) {
+    return chosen.slice(0, 120)
   }
   throw new Error('無效的模型 ID')
 }

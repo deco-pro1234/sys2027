@@ -27,7 +27,8 @@ export function aiBaseUrl() {
 
 function envTextModel() {
   return resolveAiModelId(
-    process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'openai/gpt-4o-mini'
+    process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'openai/gpt-4o-mini',
+    aiBaseUrl()
   )
 }
 
@@ -37,7 +38,8 @@ function envVisionModel() {
       process.env.WA_AI_VISION_MODEL ||
       process.env.OPENAI_MODEL ||
       process.env.WA_AI_MODEL ||
-      DEFAULT_AI_VISION_MODEL
+      DEFAULT_AI_VISION_MODEL,
+    aiBaseUrl()
   )
 }
 
@@ -70,11 +72,11 @@ export function invalidateAiModelOverridesCache() {
 
 /** Sync read of last-loaded overrides + env (call loadAiModelOverrides first in request). */
 export function aiTextModel() {
-  return resolveAiModelId(overridesCache?.text || envTextModel())
+  return resolveAiModelId(overridesCache?.text || envTextModel(), aiBaseUrl())
 }
 
 export function aiVisionModel() {
-  return resolveAiModelId(overridesCache?.vision || envVisionModel())
+  return resolveAiModelId(overridesCache?.vision || envVisionModel(), aiBaseUrl())
 }
 
 export async function resolveAiTextModel() {
@@ -101,15 +103,16 @@ export function aiProviderLabel() {
 /** Status payload for ADMIN settings (never includes the key). */
 export async function getAiSettingsStatus() {
   const overrides = await loadAiModelOverrides(true)
+  const base = aiBaseUrl()
   const textRaw = overrides.text || envTextModel()
   const visionRaw = overrides.vision || envVisionModel()
   return {
     enabled: aiEnabled(),
     provider: aiProviderLabel(),
-    baseUrl: aiBaseUrl(),
+    baseUrl: base,
     keyConfigured: aiEnabled(),
-    textModel: resolveAiModelId(textRaw),
-    visionModel: resolveAiModelId(visionRaw),
+    textModel: resolveAiModelId(textRaw, base),
+    visionModel: resolveAiModelId(visionRaw, base),
     textModelSource: overrides.text ? ('company' as const) : ('env' as const),
     visionModelSource: overrides.vision ? ('company' as const) : ('env' as const),
     envTextDefault: envTextModel(),
