@@ -177,6 +177,10 @@ model CompanyProfile {
    * Ledger 支出分類（每行一項）。留空則用系統預設支出清單。
    */
   ledgerExpenseCategories String?
+  /**
+   * WhatsApp 大眾群組 JID（…@g.us）。項目未綁專屬群時，營運提醒 fallback 至此。
+   */
+  whatsappDefaultGroupJid String?
   logoDataUrl     String? // data:image/...;base64
   watermarkDataUrl String?
   footerText      String?
@@ -287,6 +291,8 @@ model Project {
   orderId     String?       @unique
   /** 項目階段本公司負責人（可隨時更換） */
   ownerId     String?
+  /** 項目專屬 WhatsApp 群組 JID（…@g.us）；空則用公司大眾群 */
+  whatsappGroupJid String?
   startDate   DateTime?
   endDate     DateTime?
   notes       String?

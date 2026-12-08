@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server'
 import { runReceivableReminderPass } from '@/lib/reminders/receivable-reminders'
+import { runScheduleDigestPass } from '@/lib/reminders/schedule-digest'
 
 /**
- * Cron endpoint for receivable due + overdue reminders (WhatsApp).
- * Schedule-due + EMAIL/Resend channels are reserved via ReminderChannel /
- * scheduleItemId on ReminderDispatchLog — wire in a later iteration.
+ * Cron: receivable due/overdue DM digests + schedule ops digests to project/default groups.
  * Protect with CRON_SECRET header: Authorization: Bearer <CRON_SECRET>
  */
 export async function POST(request: Request) {
@@ -14,13 +13,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
 
-  const result = await runReceivableReminderPass()
+  const [receivables, schedule] = await Promise.all([
+    runReceivableReminderPass(),
+    runScheduleDigestPass(),
+  ])
+
   return NextResponse.json({
     ok: true,
-    dueSoonCount: result.dueSoonCount,
-    overdueCount: result.overdueCount,
-    targetCount: result.targetCount,
-    count: result.results.length,
-    results: result.results,
+    receivables: {
+      dueSoonCount: receivables.dueSoonCount,
+      overdueCount: receivables.overdueCount,
+      targetCount: receivables.targetCount,
+      count: receivables.results.length,
+      results: receivables.results,
+    },
+    schedule: {
+      itemCount: schedule.itemCount,
+      projectCount: schedule.projectCount,
+      routedProjectCount: schedule.routedProjectCount,
+      skippedNoGroup: schedule.skippedNoGroup,
+      count: schedule.results.length,
+      results: schedule.results,
+    },
   })
 }

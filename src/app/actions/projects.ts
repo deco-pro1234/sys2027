@@ -9,6 +9,10 @@ import { writeAudit } from '@/lib/audit'
 import { resolveOwnerId } from '@/lib/staff'
 import { parseHkDatetimeLocal, scheduleKindLabel, SCHEDULE_KINDS } from '@/lib/schedule'
 import { PROJECT_STATUS_LABELS } from '@/lib/project-status'
+import { addProjectUpdateForActor } from '@/lib/project-updates'
+import { normalizeGroupJid } from '@/lib/whatsapp/group-jid'
+import { upsertGroupTarget } from '@/lib/whatsapp/ops-routing'
+import { trySyncRoutingToGateway } from '@/lib/whatsapp/targets'
 
 const PROJECT_STATUSES: ProjectStatus[] = ['ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED']
 
@@ -36,33 +40,52 @@ function readScheduleForm(formData: FormData) {
 
 export async function addProjectUpdate(projectId: string, formData: FormData) {
   const session = await requireSession()
-  requireCapability(session, 'updateProjectLog')
-
-  const body = String(formData.get('body') || '').trim()
-  if (!body) throw new Error('請輸入日誌內容')
-
-  const project = await prisma.project.findUnique({ where: { id: projectId } })
-  if (!project) throw new Error('項目不存在')
-
-  const update = await prisma.projectUpdate.create({
-    data: {
-      projectId,
-      authorId: session.userId,
-      body,
-    },
-  })
-
-  await writeAudit({
-    entityType: 'ProjectUpdate',
-    entityId: update.id,
+  await addProjectUpdateForActor(session, {
     projectId,
-    action: 'CREATE',
-    summary: `項目日誌：${body.slice(0, 80)}`,
-    actorId: session.userId,
+    body: String(formData.get('body') || ''),
   })
 
   revalidatePath(`/projects/${projectId}`)
   revalidatePath('/projects')
+}
+
+/** Bind / clear project WhatsApp group for ops reminders. */
+export async function updateProjectWhatsAppGroup(projectId: string, formData: FormData) {
+  const session = await requireSession()
+  if (!can(session, 'manageQuotes') && !can(session, 'viewFinance') && !can(session, 'manageWhatsApp')) {
+    throw new Error('權限不足')
+  }
+
+  const project = await prisma.project.findUnique({ where: { id: projectId } })
+  if (!project) throw new Error('項目不存在')
+
+  const previous = project.whatsappGroupJid
+  const raw = String(formData.get('whatsappGroupJid') || '').trim()
+  const jid = raw ? normalizeGroupJid(raw) : null
+
+  await prisma.project.update({
+    where: { id: projectId },
+    data: { whatsappGroupJid: jid },
+  })
+
+  await upsertGroupTarget({
+    jid,
+    previousJid: previous,
+    label: `項目 ${project.code}`,
+  })
+  await trySyncRoutingToGateway()
+
+  await writeAudit({
+    entityType: 'Project',
+    entityId: projectId,
+    projectId,
+    action: 'UPDATE',
+    summary: jid ? `設定 WhatsApp 群組 ${jid}` : '清除項目 WhatsApp 群組',
+    actorId: session.userId,
+  })
+
+  revalidatePath(`/projects/${projectId}`)
+  revalidatePath('/settings/whatsapp')
 }
 
 /** Change project-stage owner; optionally mirror to linked order. */

@@ -36,8 +36,8 @@
 | `CRON_SECRET` | 之後打催收 cron 用 | 隨機字串 |
 | `WA_GATEWAY_BASE_URL` | WhatsApp Gateway | `https://wa-bot-2424242.up.railway.app` |
 | `WA_PROJECT_ID` | Gateway 專案 id | `sys2027` |
-| `WA_PROJECT_TOKEN` | 暫可留空，Phase 4 再填 | |
-| `WA_INBOUND_WEBHOOK_SECRET` | 暫可留空 | |
+| `WA_PROJECT_TOKEN` | Gateway project token（Phase 5 必填才能出站／同步） | |
+| `WA_INBOUND_WEBHOOK_SECRET` | 與 Gateway 註冊 webhook 相同的 HMAC secret | |
 | `APP_BASE_URL` | 對外網址（WhatsApp 付款通知／財務連結） | `https://sys2027.up.railway.app` |
 
 可選：
@@ -115,6 +115,10 @@
 3. `/quotes/new` 建報價 → 接受 → 應跳到 `/projects/...`
 4. 沒問題再告訴我，繼續 Phase 2
 
-WhatsApp inbound URL（Phase 4 才需要跟 Gateway 註冊）：
+WhatsApp inbound URL（跟 Gateway 註冊）：
 
 `https://<你的網域>/api/whatsapp/inbound`
+
+設定頁「設定 → WhatsApp」可同步 routing／探測 health。Cron：
+
+`POST /api/cron/reminders`（`Authorization: Bearer <CRON_SECRET>`）→ 應收 DM＋排程群組 digest。

@@ -15,26 +15,13 @@ import {
   applyCollectionToReceivablesFifo,
 } from '@/lib/receivable-allocation'
 import { createPaymentWithLedger } from '@/lib/payment-ledger'
+import { recordPaymentForActor } from '@/lib/receivable-payments'
+import { parseHkDateInput, requireHkDateInput } from '@/lib/hk-date-input'
 import {
   displayCompanyName,
   normalizeCompanyName,
 } from '@/lib/customer-ar'
 import type { LedgerType, ReceivableStatus } from '@prisma/client'
-
-/** Parse YYYY-MM-DD as Hong Kong calendar day start. */
-function parseHkDateInput(raw: string | null) {
-  const s = String(raw || '').trim()
-  if (!s) return null
-  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-  if (!m) throw new Error('日期格式無效')
-  return new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00+08:00`)
-}
-
-function requireHkDateInput(raw: string | null) {
-  const d = parseHkDateInput(raw)
-  if (!d) throw new Error('請填寫日期')
-  return d
-}
 
 function receivableStatusAfterPaid(amount: number, paidAmount: number): ReceivableStatus {
   if (paidAmount <= 0) return 'DUE'
@@ -109,64 +96,14 @@ export async function updateReceivableDueDate(
 /** Record a Payment against a Receivable and mirror cash into Ledger INCOME. */
 export async function recordPayment(projectId: string, receivableId: string, formData: FormData) {
   const session = await requireSession()
-  requireCapability(session, 'manageFinance')
-
-  const existing = await prisma.receivable.findFirst({
-    where: { id: receivableId, projectId },
-  })
-  if (!existing) throw new Error('應收不存在')
-  if (existing.status === 'WAIVED') throw new Error('已豁免的應收不可入帳')
-
-  const amount = roundMoney(Number(formData.get('amount')))
-  if (!(amount > 0)) throw new Error('收款金額須大於 0')
-
-  const remaining = roundMoney(Math.max(0, existing.amount - existing.paidAmount))
-  if (amount > remaining + 0.009) {
-    throw new Error(`收款不可超過尚欠 ${remaining.toFixed(2)}`)
-  }
-
-  const paidAt = requireHkDateInput(String(formData.get('paidAt') || ''))
-  const method = String(formData.get('method') || '').trim() || null
-  const note = String(formData.get('note') || '').trim() || null
-
-  const nextPaid = roundMoney(existing.paidAmount + amount)
-  const nextStatus = receivableStatusAfterPaid(existing.amount, nextPaid)
-
-  const payment = await prisma.$transaction(async (tx) => {
-    const { payment: created } = await createPaymentWithLedger(tx, {
-      receivableId,
-      projectId,
-      amount,
-      paidAt,
-      method,
-      note,
-      recordedById: session.userId,
-      receivableLabel: existing.label,
-    })
-    await tx.receivable.update({
-      where: { id: receivableId },
-      data: { paidAmount: nextPaid, status: nextStatus },
-    })
-    return created
-  })
-
-  await writeAudit({
-    entityType: 'Payment',
-    entityId: payment.id,
+  await recordPaymentForActor(session, {
     projectId,
-    action: 'CREATE',
-    summary: `登記收款：${existing.label} +$${amount.toFixed(2)}（累計已付 $${nextPaid.toFixed(2)}／已入 Ledger）`,
-    actorId: session.userId,
-    payload: {
-      receivableId,
-      amount,
-      paidAt: paidAt.toISOString(),
-      method,
-      note,
-      ledgerEntryId: payment.ledgerEntryId,
-    },
+    receivableId,
+    amount: Number(formData.get('amount')),
+    paidAt: String(formData.get('paidAt') || ''),
+    method: String(formData.get('method') || '').trim() || null,
+    note: String(formData.get('note') || '').trim() || null,
   })
-
   revalidateFinancePaths(projectId)
 }
 

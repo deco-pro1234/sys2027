@@ -5,7 +5,11 @@ import { can, canCreateLedger, canCreateScheduleItem, canViewProjectReceivables 
 import { prisma } from '@/lib/prisma'
 import { formatHkd, roundMoney } from '@/lib/money'
 import { listStaffOptions } from '@/lib/staff'
-import { addProjectUpdate, updateProjectOwner } from '@/app/actions/projects'
+import {
+  addProjectUpdate,
+  updateProjectOwner,
+  updateProjectWhatsAppGroup,
+} from '@/app/actions/projects'
 import {
   parseProjectDetailTab,
   type ProjectDetailTab,
@@ -317,6 +321,32 @@ export default async function ProjectDetailPage({
               </form>
             ) : null}
           </section>
+
+          {canManageStatus || can(session, 'manageWhatsApp') ? (
+            <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
+              <h2 className="text-sm font-semibold text-zinc-900">WhatsApp 項目群</h2>
+              <p className="mt-1 text-xs text-zinc-500">
+                排程提醒優先發到此群；留空則用公司「大眾群組」。JID 須以 @g.us 結尾。
+              </p>
+              <form
+                action={updateProjectWhatsAppGroup.bind(null, project.id)}
+                className="mt-3 space-y-2"
+              >
+                <input
+                  name="whatsappGroupJid"
+                  defaultValue={project.whatsappGroupJid || ''}
+                  placeholder="120363…@g.us"
+                  className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
+                />
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
+                >
+                  儲存群組
+                </button>
+              </form>
+            </section>
+          ) : null}
 
           {project.order?.quote && (canSeeQuotes || canSeeReceivables) ? (
             <ProjectBillingProgress
