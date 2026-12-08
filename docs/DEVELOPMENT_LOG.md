@@ -19,6 +19,12 @@
 
 ## 2026-12-08
 
+### 客戶付款通知＋歷史對帳 PDF（2026-12-08）
+
+- 聯絡人／公司名稱頁：付款通知 PDF（跨項目尚欠、逾期／未到期、催收條款）
+- 歷史對帳清單 PDF：可選期間；期初／期間已收／期末尚欠＋收款流水＋現況尚欠
+- 路由：`/finance/accounts/.../payment-notice/print`、`.../reconciliation/print`
+
 ### 客戶應收：聯絡人／公司名稱查帳＋整筆分拆（2026-12-08）
 
 - 「公司」＝聯絡人 `Customer.companyName`（非本公司 CompanyProfile）
