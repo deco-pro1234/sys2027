@@ -32,7 +32,7 @@ async function afterWaChange() {
   await trySyncRoutingToGateway()
 }
 
-/** 角色功能開關（目前：使用者可否新增工作行） */
+/** 角色功能開關（目前：成員可否新增工作行） */
 export async function saveRoleFeatureFlags(formData: FormData) {
   const session = await requireSession()
   requireCapability(session, 'manageUsers')
@@ -56,7 +56,7 @@ export async function saveRoleFeatureFlags(formData: FormData) {
     entityType: 'CompanyProfile',
     entityId: 'default',
     action: 'UPDATE',
-    summary: `角色功能：使用者新增工作行 → ${updaterCanCreateScheduleItems ? '開' : '關'}`,
+    summary: `角色功能：成員新增工作行 → ${updaterCanCreateScheduleItems ? '開' : '關'}`,
     actorId: session.userId,
     payload: { updaterCanCreateScheduleItems },
   })

@@ -57,7 +57,7 @@ export const paymentNoticeSkill: WhatsAppSkill = {
       return {
         ok: false,
         kind: 'forbidden',
-        replyText: '你的帳號無權產生付款通知（需要財務／管理員，或出報價且為該項目負責人）。',
+        replyText: '你的帳號無權產生付款通知（需要財務員／管理員，或業務員且為該項目負責人）。',
       }
     }
 

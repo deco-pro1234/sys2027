@@ -35,7 +35,7 @@ export const createContactSkill: WhatsAppSkill = {
       return {
         ok: false,
         kind: 'forbidden',
-        replyText: '你的帳號無權新建聯絡人（需要出報價／財務／管理員角色）。',
+        replyText: '你的帳號無權新建聯絡人（需要業務員／財務員／管理員角色）。',
       }
     }
 

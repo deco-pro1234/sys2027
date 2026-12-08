@@ -18,7 +18,7 @@ export const remindReceivablesSkill: WhatsAppSkill = {
     '· 催收提醒',
     '· 自動提醒應收',
     '',
-    '會向財務／管理員白名單發送：即將到期（24 小時內）＋當日逾期摘要。',
+    '會向財務員／管理員白名單發送：即將到期（24 小時內）＋當日逾期摘要。',
     '系統會先給摘要，回「確認」才發送。',
   ].join('\n'),
 
@@ -27,7 +27,7 @@ export const remindReceivablesSkill: WhatsAppSkill = {
       return {
         ok: false,
         kind: 'forbidden',
-        replyText: '你的帳號無權發送財務提醒（需要財務／管理員）。',
+        replyText: '你的帳號無權發送財務提醒（需要財務員／管理員）。',
       }
     }
 
@@ -37,7 +37,7 @@ export const remindReceivablesSkill: WhatsAppSkill = {
         ok: false,
         kind: 'need_info',
         replyText:
-          '沒有可接收提醒的財務／管理員 WhatsApp 白名單。請到設定加入並綁定用戶。',
+          '沒有可接收提醒的財務員／管理員 WhatsApp 白名單。請到設定加入並綁定用戶。',
       }
     }
     if (preview.dueSoonCount === 0 && preview.overdueCount === 0) {
@@ -56,7 +56,7 @@ export const remindReceivablesSkill: WhatsAppSkill = {
         '將發送應收提醒：',
         `· 即將到期（24h）：${preview.dueSoonCount} 筆`,
         `· 逾期未收：${preview.overdueCount} 筆（合計 ${formatHkd(preview.overdueTotal)}）`,
-        `· 收件白名單：${preview.targetCount} 人（財務／管理員）`,
+        `· 收件白名單：${preview.targetCount} 人（財務員／管理員）`,
         '',
         '回「確認」發送，回「取消」作廢。',
       ].join('\n'),

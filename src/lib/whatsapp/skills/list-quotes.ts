@@ -25,7 +25,7 @@ export const listQuotesSkill: WhatsAppSkill = {
       return {
         ok: false,
         kind: 'forbidden',
-        replyText: '你的帳號無權查看報價清單（需要出報價／財務／管理員）。',
+        replyText: '你的帳號無權查看報價清單（需要業務員／財務員／管理員）。',
       }
     }
 

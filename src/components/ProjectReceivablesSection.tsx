@@ -33,7 +33,7 @@ export default function ProjectReceivablesSection({
   projectId: string
   items: ReceivableRow[]
   canManage: boolean
-  /** 項目盈虧報告僅財務／管理員 */
+  /** 項目盈虧報告僅財務員／管理員 */
   showFinanceReport?: boolean
 }) {
   const [pending, setPending] = useState(false)
