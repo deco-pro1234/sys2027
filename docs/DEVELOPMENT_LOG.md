@@ -19,10 +19,10 @@
 
 ## 2026-12-08
 
-### Phase 4 決策：Ledger 雙歸屬（項目／公司恆常）
+### Phase 4 決策：Ledger 分類＋可選項目關聯
 
-- 每一筆收支必須歸屬：**項目**或**公司恆常／其他**（租金、行政等）
-- 用現有 `LedgerEntry.projectId`（可空）＋強制 `category`（公司線）；**否決**假項目方案
+- **每筆收支都要有分類** `category`（項目線與公司線同一套）
+- 項目線＝分類 + `projectId`；公司恆常＝分類 + `projectId` 空（**否決**假項目）
 - 應收收款走 `Payment`；勿把客戶付款再寫 Ledger INCOME
 - 雙入口：`/finance` 與項目頁，同一 server action
 - 詳規：`DEVELOPMENT_REPORT.md` §4「Ledger 歸屬設計」
@@ -170,7 +170,7 @@
 | 項目 | 備忘 |
 |------|------|
 | 財務頁 | 僅總收支加總；收款／Ledger UI = Phase 4（雙歸屬已定案） |
-| Ledger 歸屬 | 項目 vs 公司恆常；禁止未歸屬；禁止假「公司開支」項目 |
+| Ledger 歸屬 | 每筆必有 category；projectId 可選關聯；禁止假「公司開支」項目 |
 | 後加單確認後改條款 | 故意禁止；只 PENDING 可「改內容」 |
 | WA 與 Web 權限 | 同一 `can()`；勿另開 WA 權限表 |
 | AI | 可關；heuristic 要能 parse「公司名／聯絡人／電話」分行格式 |
@@ -181,8 +181,8 @@
 
 ## 下次開工建議 checklist
 
-- [ ] Phase 4：`recordPayment`（應收線）＋ `createLedgerEntry`（雙歸屬：項目／公司恆常）  
-- [ ] `/finance` 與項目頁雙入口表單；公司類別固定清單 v1  
+- [ ] Phase 4：`recordPayment`（應收線）＋ `createLedgerEntry`（category 必填；可選 projectId）  
+- [ ] `/finance` 與項目頁雙入口表單；共用分類固定清單 v1  
 - [ ] 把 WA `record_payment` stub 接到 `recordPayment`（先收款，非 Ledger）  
 - [ ] 真機測 WA inbound（需 `WA_PROJECT_TOKEN`、`WA_INBOUND_WEBHOOK_SECRET`）  
 - [ ] 可選：WA「說明／固定格式」指令選單（唔靠 AI）  
