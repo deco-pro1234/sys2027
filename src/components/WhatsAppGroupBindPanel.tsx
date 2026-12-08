@@ -85,16 +85,26 @@ export default function WhatsAppGroupBindPanel({
           Gateway。
         </p>
         <p className="mt-2 text-xs text-zinc-500">
-          <strong>點解「最近入站群組」會空：</strong>閘道只會把<strong>已寫入 routing 嘅群組
-          JID</strong>轉發到本系統 webhook。未綁定嘅群，即使 bot 已入群、你喺群入面發咗句，入站都唔會到——所以列表唔可以用嚟「首次發現」新群
-          JID。
+          <strong>輸入框灰色字只係提示，唔係真實 JID。</strong>WhatsApp App／邀請連結亦唔會顯示{' '}
+          <code className="rounded bg-zinc-100 px-1">…@g.us</code>
+          。閘道管理台「載入群組清單」刻意不做——必須人手貼上完整 JID。
         </p>
         <p className="mt-2 text-xs text-zinc-500">
-          <strong>正確取得 JID：</strong>WhatsApp App／邀請連結唔會顯示{' '}
-          <code className="rounded bg-zinc-100 px-1">…@g.us</code>
-          。請向負責 local-agent（已配對 WhatsApp）嘅同事，喺 agent／WhatsApp Web 該群 chat id
-          複製完整 JID，貼去下面欄位 → 儲存 → 再按「同步 Routing」。之後該群有人發言，「最近入站」先會出現，用嚟核實。
+          <strong>點解「最近入站」會空：</strong>閘道只轉發<strong>已寫入 routing</strong>
+          嘅群。未綁定前，群訊息唔會打到本系統，所以呢個列表唔可以攞嚟首次發現 JID。
         </p>
+        <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs text-zinc-600">
+          <li>確保已配對嘅 bot 號碼已加入目標群。</li>
+          <li>
+            用<strong>其他人嘅電話</strong>喺群入面發一句（用 bot 自己發唔會入站；agent 會忽略 fromMe）。
+          </li>
+          <li>
+            喺跑 <strong>local-agent</strong> 嗰台睇 console／log，搵類似{' '}
+            <code className="rounded bg-zinc-100 px-1">[wa] inbound group … chat=數字@g.us</code>
+            ，複製完整 <code className="rounded bg-zinc-100 px-1">chat=</code> 後面嗰串。
+          </li>
+          <li>貼去下面欄位 → 儲存 →「同步 Routing」。之後該群再有人發言，「最近入站」先會出現核實。</li>
+        </ol>
       </div>
 
       {inboundStats ? (
@@ -171,7 +181,7 @@ export default function WhatsAppGroupBindPanel({
         <input
           name="whatsappDefaultGroupJid"
           defaultValue={defaultGroupJid || ''}
-          placeholder="120363…@g.us"
+          placeholder="貼上真實群組 JID（須以 @g.us 結尾）"
           className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm"
         />
         <button
@@ -222,7 +232,7 @@ export default function WhatsAppGroupBindPanel({
                   <input
                     name="whatsappGroupJid"
                     defaultValue={p.whatsappGroupJid || ''}
-                    placeholder="留空＝用大眾群 · 120363…@g.us"
+                    placeholder="留空＝用大眾群；或貼上真實 …@g.us"
                     className="w-full flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-sm"
                   />
                   <button

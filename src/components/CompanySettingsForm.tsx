@@ -216,11 +216,12 @@ export default function CompanySettingsForm({ action, initial }: Props) {
         <input
           name="whatsappDefaultGroupJid"
           defaultValue={initial.whatsappDefaultGroupJid || ''}
-          placeholder="120363…@g.us"
+          placeholder="貼上真實群組 JID（須以 @g.us 結尾）"
           className={inputClass}
         />
         <p className="mt-1 text-[11px] text-zinc-500">
-          項目未綁專屬群時，排程等營運提醒會發到此群；訊息會附項目編號以免混淆。
+          灰色提示字唔係真實 JID。項目未綁專屬群時，排程等營運提醒會發到此群；訊息會附項目編號以免混淆。取得方式見「設定
+          → WhatsApp」。
         </p>
       </div>
 
