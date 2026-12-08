@@ -1,0 +1,58 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { prisma } from '@/lib/prisma'
+import { requireSession } from '@/lib/auth'
+import { requireCapability } from '@/lib/roles'
+import { writeAudit } from '@/lib/audit'
+import { invalidateAiModelOverridesCache } from '@/lib/ai/config'
+import { AI_TEXT_MODEL_OPTIONS, AI_VISION_MODEL_OPTIONS } from '@/lib/ai/models'
+
+const ALLOWED_TEXT = new Set(AI_TEXT_MODEL_OPTIONS.map((o) => o.id))
+const ALLOWED_VISION = new Set(AI_VISION_MODEL_OPTIONS.map((o) => o.id))
+
+function pickModel(raw: FormDataEntryValue | null, allowed: Set<string>) {
+  const s = String(raw || '').trim()
+  if (!s || s === '__env__') return null
+  // Allow curated list, or custom OpenRouter id (provider/model).
+  if (allowed.has(s)) return s.slice(0, 120)
+  if (/^[a-z0-9._-]+\/[a-z0-9._:+-]+$/i.test(s) || /^gpt-4o(-mini)?$/i.test(s)) {
+    return s.slice(0, 120)
+  }
+  throw new Error('無效的模型 ID')
+}
+
+export async function saveAiModelSettings(formData: FormData) {
+  const session = await requireSession()
+  requireCapability(session, 'manageCompany')
+
+  const aiTextModel = pickModel(formData.get('aiTextModel'), ALLOWED_TEXT)
+  const aiVisionModel = pickModel(formData.get('aiVisionModel'), ALLOWED_VISION)
+
+  await prisma.companyProfile.upsert({
+    where: { id: 'default' },
+    create: {
+      id: 'default',
+      companyName: '',
+      aiTextModel,
+      aiVisionModel,
+    },
+    update: {
+      aiTextModel,
+      aiVisionModel,
+    },
+  })
+
+  invalidateAiModelOverridesCache()
+
+  await writeAudit({
+    entityType: 'CompanyProfile',
+    entityId: 'default',
+    action: 'UPDATE',
+    summary: `AI 模型：文字=${aiTextModel || 'env'}／Vision=${aiVisionModel || 'env'}`,
+    actorId: session.userId,
+    payload: { aiTextModel, aiVisionModel },
+  })
+
+  revalidatePath('/settings/ai')
+}

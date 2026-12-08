@@ -1,5 +1,5 @@
 import { bufferToWebp, imageDataUrl } from '@/lib/media/server-webp'
-import { aiApiKey, aiBaseUrl, aiVisionModel } from '@/lib/ai/config'
+import { aiApiKey, aiBaseUrl, resolveAiVisionModel } from '@/lib/ai/config'
 
 export type QuoteScopeLineDraft = {
   description: string
@@ -55,6 +55,7 @@ async function toDataUrl(buffer: Buffer) {
 export async function extractQuoteScopeFromImages(buffers: Buffer[]): Promise<QuoteScopeOcrResult | null> {
   const apiKey = aiApiKey()
   if (!apiKey) return null
+  const visionModel = await resolveAiVisionModel()
 
   const pages = buffers.slice(0, MAX_PAGES)
   if (!pages.length) return null
@@ -108,7 +109,7 @@ export async function extractQuoteScopeFromImages(buffers: Buffer[]): Promise<Qu
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: aiVisionModel(),
+        model: visionModel,
         temperature: 0,
         response_format: { type: 'json_object' },
         messages: [

@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { aiApiKey, aiBaseUrl, aiTextModel } from '@/lib/ai/config'
+import { aiApiKey, aiBaseUrl, resolveAiTextModel } from '@/lib/ai/config'
 import { aggregateOpsPeriod, type OpsPeriodStats } from '@/lib/ops-log/aggregate'
 
 const PROMPT_VERSION = 'ops-review-v1'
@@ -83,6 +83,7 @@ async function aiReview(stats: OpsPeriodStats): Promise<{
 } | null> {
   const apiKey = aiApiKey()
   if (!apiKey || stats.total === 0) return null
+  const textModel = await resolveAiTextModel()
 
   const system = `你是工程作業系統的營運 UX 檢討顧問。只輸出 JSON：
 {
@@ -112,7 +113,7 @@ async function aiReview(stats: OpsPeriodStats): Promise<{
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: aiTextModel(),
+        model: textModel,
         temperature: 0.2,
         response_format: { type: 'json_object' },
         messages: [
@@ -137,7 +138,7 @@ async function aiReview(stats: OpsPeriodStats): Promise<{
     return {
       reportMd: reportMd.slice(0, 12000),
       recommendations: parsed.recommendations ?? [],
-      model: aiTextModel(),
+      model: textModel,
     }
   } catch {
     return null

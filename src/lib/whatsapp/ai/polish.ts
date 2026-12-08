@@ -1,4 +1,4 @@
-import { aiApiKey, aiBaseUrl, aiTextModel } from '@/lib/ai/config'
+import { aiApiKey, aiBaseUrl, resolveAiTextModel } from '@/lib/ai/config'
 
 const LOCK_RE =
   /(\bhttps?:\/\/[^\s]+|\bwww\.[^\s]+|HK\$\s*[\d,]+(?:\.\d+)?|\$\s*[\d,]+(?:\.\d+)?|\b\d{1,3}(?:,\d{3})+(?:\.\d+)?|\b\d+\.\d{2}\b|\b[PQ]-\d{4}-\d+\b|\bP-\d[\w\-]*\b|\bQ-\d[\w\-]*\b|\b(?:P|U)\d\b|\bPW\b|\bR1\b|\bH\b)/gi
@@ -14,6 +14,7 @@ export async function polishWhatsAppReply(text: string): Promise<string> {
 
   const apiKey = aiApiKey()
   if (!apiKey) return original
+  const textModel = await resolveAiTextModel()
 
   const locks: string[] = []
   const locked = original.replace(LOCK_RE, (m) => {
@@ -40,7 +41,7 @@ export async function polishWhatsAppReply(text: string): Promise<string> {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: aiTextModel(),
+        model: textModel,
         temperature: 0.2,
         messages: [
           { role: 'system', content: system },

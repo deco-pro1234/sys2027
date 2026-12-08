@@ -1,13 +1,14 @@
 import type { SessionUser } from '@/lib/auth'
 import { can } from '@/lib/roles'
 
-export const SETTINGS_TABS = ['company', 'users', 'whatsapp', 'ops'] as const
+export const SETTINGS_TABS = ['company', 'users', 'whatsapp', 'ai', 'ops'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
 export const SETTINGS_TAB_LABELS: Record<SettingsTab, string> = {
   company: '公司',
   users: '用戶',
   whatsapp: 'WhatsApp',
+  ai: 'AI',
   ops: '運作日誌',
 }
 
@@ -16,6 +17,7 @@ export function settingsTabsFor(user: SessionUser | null | undefined): SettingsT
   if (can(user, 'manageCompany')) tabs.push('company')
   if (can(user, 'manageUsers')) tabs.push('users')
   if (can(user, 'manageWhatsApp')) tabs.push('whatsapp')
+  if (can(user, 'manageCompany')) tabs.push('ai')
   if (can(user, 'viewOpsReview')) tabs.push('ops')
   return tabs
 }
