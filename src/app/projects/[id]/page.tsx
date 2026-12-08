@@ -279,10 +279,29 @@ export default async function ProjectDetailPage({
             />
           ) : null}
 
+          {canSeeFinance ? (
+            <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-zinc-900">項目財務報告</h2>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    彙整報價、已確認後加、應收／已收、Ledger 支出，下載 PDF 作單項目盈虧紀錄。
+                  </p>
+                </div>
+                <Link
+                  href={`/projects/${project.id}/finance-report/print`}
+                  className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+                >
+                  產生財務報告
+                </Link>
+              </div>
+            </section>
+          ) : null}
+
           <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
             <h2 className="text-sm font-semibold text-zinc-900">本頁分類</h2>
             <p className="mt-2 text-xs text-zinc-500">
-              概覽睇收費進程；「後加項」只做變更單建立／確認。「應收」係付款期數。工作／日誌撳「＋」先展開新增。
+              概覽睇收費進程與財務報告；「後加項」只做變更單建立／確認。「應收」係付款期數。工作／日誌撳「＋」先展開新增。
             </p>
           </section>
         </div>

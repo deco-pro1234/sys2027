@@ -55,12 +55,20 @@ export default function ProjectReceivablesSection({
             各期應付日期用於生成付款通知（對比發出日：已到期未付／未到期餘數）。
           </p>
         </div>
-        <Link
-          href={`/projects/${projectId}/payment-notice/print`}
-          className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
-        >
-          付款通知 PDF
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/projects/${projectId}/finance-report/print`}
+            className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold text-zinc-800"
+          >
+            財務報告
+          </Link>
+          <Link
+            href={`/projects/${projectId}/payment-notice/print`}
+            className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+          >
+            付款通知 PDF
+          </Link>
+        </div>
       </div>
 
       {items.length === 0 ? (

@@ -96,14 +96,14 @@ Greenfield 工程作業系統，主線：
 - `/schedule/items/[id]/print`：單項工作 PDF（資料＋詳情＋全部附件圖）
 - 項目卡片與全站排程列表均有「生成 PDF」
 
-### Phase 4（計劃 — 未做）
+### Phase 4（計劃 — 部分已做）
 
 建議範圍：
 
-1. 項目／財務頁：**登記收款**（對應 Receivable／Payment）
-2. 收支 Ledger 入帳 UI（收入／支出、掛項目）
-3. 項目財務總結：應收／已收／未收／支出／粗利
-4. 應收狀態與逾期展示；與 cron 提醒銜接
+1. 項目／財務頁：**登記收款**（對應 Receivable／Payment）⬜
+2. 收支 Ledger 入帳 UI（收入／支出、掛項目）⬜
+3. 項目財務總結報告 PDF：應收／已收／未收／支出／粗利估算 ✅（`/projects/[id]/finance-report/print`；支出需先有 Ledger）
+4. 應收狀態與逾期展示；與 cron 提醒銜接（月視圖＋付款通知已有）
 5. （可選）`SCHEDULE_DUE` cron 真正出站＋ Resend email
 
 ### Phase 5（計劃 — 部分已做）
