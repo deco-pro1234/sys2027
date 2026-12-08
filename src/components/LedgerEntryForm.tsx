@@ -8,11 +8,19 @@ import {
   uploadLedgerAttachments,
 } from '@/components/LedgerAttachmentFields'
 import { RECEIVABLE_INCOME_CATEGORY } from '@/lib/ledger-categories'
+import { prepareScheduleUploads } from '@/lib/media/client-webp'
 
 export type LedgerProjectOption = { id: string; code: string; title: string }
 
 function todayHkInput() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' })
+}
+
+function fieldClass(ai?: boolean) {
+  return [
+    'w-full rounded-xl border px-3 py-2.5',
+    ai ? 'border-amber-300 bg-amber-50' : 'border-zinc-200 bg-white',
+  ].join(' ')
 }
 
 export default function LedgerEntryForm({
@@ -43,6 +51,14 @@ export default function LedgerEntryForm({
   const [status, setStatus] = useState('')
   const [type, setType] = useState<'INCOME' | 'EXPENSE'>(defaultType)
   const [category, setCategory] = useState('')
+  const [amount, setAmount] = useState('')
+  const [date, setDate] = useState(todayHkInput())
+  const [note, setNote] = useState('')
+  const [aiFilled, setAiFilled] = useState<{
+    amount?: boolean
+    date?: boolean
+    note?: boolean
+  }>({})
   const [linkProject, setLinkProject] = useState(Boolean(defaultProjectId) || lockProject)
   const [reducesReceivable, setReducesReceivable] = useState(false)
   const [isPayable, setIsPayable] = useState(false)
@@ -72,6 +88,89 @@ export default function LedgerEntryForm({
     setIsPayable(false)
   }
 
+  async function runOcrOnFiles(files: File[]) {
+    const candidate = files.find(
+      (f) =>
+        f.type.startsWith('image/') ||
+        f.type === 'application/pdf' ||
+        /\.(png|jpe?g|webp|pdf)$/i.test(f.name)
+    )
+    if (!candidate) return
+
+    setStatus('AI 辨識收據中…')
+    setError('')
+    try {
+      const prepared = await prepareScheduleUploads([candidate], (msg) =>
+        setStatus(`AI 辨識：${msg}`)
+      )
+      const first = prepared[0]
+      if (!first?.dataBase64) {
+        setStatus('')
+        return
+      }
+
+      const controller = new AbortController()
+      const timer = window.setTimeout(() => controller.abort(), 30000)
+      let res: Response
+      try {
+        res = await fetch('/api/finance/ledger-ocr', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dataBase64: first.dataBase64,
+            mimeType: first.mimeType,
+            hintType: type,
+          }),
+          signal: controller.signal,
+        })
+      } finally {
+        window.clearTimeout(timer)
+      }
+
+      const json = (await res.json()) as {
+        ok?: boolean
+        error?: string
+        amount?: number | null
+        date?: string | null
+        note?: string | null
+      }
+      if (!res.ok || !json.ok) {
+        setStatus('')
+        setError(json.error || 'AI 辨識未能完成，請人手填寫')
+        return
+      }
+
+      const nextAi = { ...aiFilled }
+      if (json.amount && json.amount > 0) {
+        setAmount(String(json.amount))
+        nextAi.amount = true
+      }
+      if (json.date && /^\d{4}-\d{2}-\d{2}$/.test(json.date)) {
+        setDate(json.date)
+        nextAi.date = true
+      }
+      if (json.note?.trim()) {
+        setNote((prev) => {
+          const summary = json.note!.trim()
+          if (!prev.trim()) return summary
+          if (prev.includes(summary)) return prev
+          return `${prev.trim()}；${summary}`.slice(0, 280)
+        })
+        nextAi.note = true
+      }
+      setAiFilled(nextAi)
+      setStatus('已用 AI 填入可識別欄位（琥珀色），請核對後儲存')
+    } catch (err) {
+      setStatus('')
+      if (err instanceof Error && err.name === 'AbortError') {
+        setError('AI 辨識逾時，請人手填寫')
+      } else {
+        setError(err instanceof Error ? err.message : 'AI 辨識失敗')
+      }
+    }
+  }
+
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setPending(true)
@@ -81,6 +180,9 @@ export default function LedgerEntryForm({
       const fd = new FormData(e.currentTarget)
       fd.set('type', type)
       fd.set('category', category)
+      fd.set('amount', amount)
+      fd.set('date', date)
+      fd.set('note', note)
       fd.set('linkProject', linkProject || lockProject ? '1' : '0')
       fd.set('reducesReceivable', showReduce && reducesReceivable ? '1' : '0')
       fd.set('isPayable', showPayable && isPayable ? '1' : '0')
@@ -92,6 +194,10 @@ export default function LedgerEntryForm({
       e.currentTarget.reset()
       setType(defaultType)
       setCategory('')
+      setAmount('')
+      setDate(todayHkInput())
+      setNote('')
+      setAiFilled({})
       setLinkProject(Boolean(defaultProjectId) || lockProject)
       setReducesReceivable(false)
       setIsPayable(false)
@@ -152,24 +258,47 @@ export default function LedgerEntryForm({
           </select>
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-zinc-500">金額（HKD）</span>
+          <span className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
+            金額（HKD）
+            {aiFilled.amount ? (
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                AI
+              </span>
+            ) : null}
+          </span>
           <input
             name="amount"
             type="number"
             min="0.01"
             step="0.01"
             required
-            className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+            value={amount}
+            onChange={(e) => {
+              setAmount(e.target.value)
+              setAiFilled((s) => ({ ...s, amount: false }))
+            }}
+            className={fieldClass(aiFilled.amount)}
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-zinc-500">日期</span>
+          <span className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
+            日期
+            {aiFilled.date ? (
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                AI
+              </span>
+            ) : null}
+          </span>
           <input
             name="date"
             type="date"
             required
-            defaultValue={todayHkInput()}
-            className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value)
+              setAiFilled((s) => ({ ...s, date: false }))
+            }}
+            className={fieldClass(aiFilled.date)}
           />
         </label>
       </div>
@@ -254,21 +383,38 @@ export default function LedgerEntryForm({
       ) : null}
 
       <label className="block">
-        <span className="mb-1 block text-xs text-zinc-500">備註</span>
-        <input name="note" className="w-full rounded-xl border border-zinc-200 px-3 py-2.5" />
+        <span className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
+          備註
+          {aiFilled.note ? (
+            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+              AI 摘要
+            </span>
+          ) : null}
+        </span>
+        <input
+          name="note"
+          value={note}
+          onChange={(e) => {
+            setNote(e.target.value)
+            setAiFilled((s) => ({ ...s, note: false }))
+          }}
+          className={fieldClass(aiFilled.note)}
+          placeholder="商戶／品項等 AI 摘要會寫在這裡"
+        />
       </label>
 
       <LedgerPendingAttachments
         pending={attachments}
         onChange={setAttachments}
         disabled={pending}
+        onFilesAdded={(files) => void runOcrOnFiles(files)}
       />
 
       <p className="text-xs text-zinc-500">
         {lockProject
           ? '已關聯本項目。客戶款可選收入＋「沖減項目應收」，或用「登記收款」指定某一期。'
           : '勾選關聯項目＝納入該項目結算；沖減應收會按到期日由早到晚扣期數。'}{' '}
-        附件同工作施工圖（PDF／圖→WebP），可自訂名稱。
+        附件同工作施工圖（PDF／圖→WebP）；琥珀色欄位為 AI 建議，儲存前請核對。
       </p>
 
       {status ? <p className="text-xs text-amber-800">{status}</p> : null}

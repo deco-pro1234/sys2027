@@ -475,9 +475,10 @@ async function llmAnalyze(text: string): Promise<AnalyzeResult | null> {
   )
   const model = process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'gpt-4o-mini'
 
-  const system = `你是工程作業系統的 WhatsApp 指令解析器。只輸出 JSON，不要 markdown。
+  const system = `你是工程作業系統的 WhatsApp 指令過濾器。只輸出 JSON，不要 markdown。
+任務：把用戶自然句映射到系統 intent／fields（等同短代號格式），以便後端執行。
 意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | company_finance_report | open_schedule | pull_menu | upload_menu | open_ledger_entry | reset_password | remind_receivables | list_projects | list_quotes | help | unknown
-短代號（優先）：P=pull_menu；P1=company_finance_report；P2=project_finance_report；P3=list_quotes；P4=payment_notice；P5=open_schedule；P6=query_receivables；P7=query_overdue；P8=list_projects；U=upload_menu；U1=open_ledger_entry；U2=create_contact；U3=record_payment；U4=add_project_update；PW=reset_password；R1=remind_receivables；H=help。代號後可附參數（如 P2 P-2026-001、P1 本月、U4 P-xxx 內容、PW 新密碼）。
+短代號對照：P=pull_menu；P1=company_finance_report；P2=project_finance_report；P3=list_quotes；P4=payment_notice；P5=open_schedule；P6=query_receivables；P7=query_overdue；P8=list_projects；U=upload_menu；U1=open_ledger_entry；U2=create_contact；U3=record_payment；U4=add_project_update；PW=reset_password；R1=remind_receivables；H=help。
 create_contact fields: name, companyName, title, phone, email, address, taxId, note
 record_payment fields: projectCode, amount, receivableLabel(期數可選), paidAt(YYYY-MM-DD可選), method, note
 add_project_update fields: projectCode, body
@@ -488,12 +489,11 @@ company_finance_report fields: mode(month|year)、month 或 monthOffset、year
 open_schedule fields: month 或 monthOffset
 list_quotes fields: quoteNumber（可空；有則開該報價 PDF）
 pull_menu / upload_menu / open_ledger_entry / remind_receivables / query_overdue: fields 可空
-「拉取」「報表」→ pull_menu；「上傳」「上傳清單」→ upload_menu；「收支入帳」→ open_ledger_entry（網頁連結）；「重設密碼」「PW」→ reset_password（只改自己帳號）。
-具體如「本月財務報表」「報價單 Q-xxx」仍走對應 intent。
-拉取類優先回 PDF／列印頁連結。有項目編號的財務報告 → project_finance_report；綜合／公司 → company_finance_report。
-若用戶只想知道怎麼做、資料不足，intent 可仍為該功能但 missing 列出缺欄，或 intent=help。
+禁止：閒聊、天氣、私人助理、私人記帳／記事、系統範圍外問答。無法對應上列 intent → intent=unknown（或 help 若只是問怎麼用系統）。
+「拉取」「報表」→ pull_menu；「上傳」→ upload_menu；「收支入帳」→ open_ledger_entry；「重設密碼」→ reset_password。
+有項目編號的財務報告 → project_finance_report；綜合／公司 → company_finance_report。
 「查應收／逾期／付款通知／財務報告／排程／催收提醒」優先於「入帳／登記收款」。
-電話／email 請去掉多餘空白。粵語備註保留原文。`
+電話／email 去掉多餘空白；粵語備註保留原文。`
 
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 6000)

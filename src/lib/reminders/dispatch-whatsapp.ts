@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { sendTextMessage } from '@/lib/whatsapp/gateway'
+import { polishWhatsAppReply } from '@/lib/whatsapp/ai/polish'
 
 export type DigestDispatchResult = {
   key: string
@@ -46,9 +47,10 @@ export async function dispatchWhatsAppReminder(opts: {
       return { key: opts.idempotencyKey, status: 'skipped', error: 'WA_PROJECT_TOKEN missing' }
     }
 
+    const polished = await polishWhatsAppReply(opts.text)
     const sent = await sendTextMessage({
       to: opts.targetAddress,
-      text: opts.text,
+      text: polished,
       idempotencyKey: opts.idempotencyKey,
       priority: 'system',
     })

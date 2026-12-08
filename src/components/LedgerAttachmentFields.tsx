@@ -83,10 +83,13 @@ export function LedgerPendingAttachments({
   pending,
   onChange,
   disabled,
+  onFilesAdded,
 }: {
   pending: PendingFile[]
   onChange: (next: PendingFile[]) => void
   disabled?: boolean
+  /** Fired with newly picked files (e.g. trigger OCR autofill). */
+  onFilesAdded?: (files: File[]) => void
 }) {
   return (
     <div className="space-y-2 rounded-xl border border-dashed border-zinc-200 bg-white p-3">
@@ -116,11 +119,14 @@ export function LedgerPendingAttachments({
                   displayName: file.name.replace(/\.[^.]+$/, ''),
                 })),
               ])
+              onFilesAdded?.(picked)
             }}
           />
         </label>
       </div>
-      <p className="text-[11px] text-zinc-500">可為每個附件輸入名稱（例如「供應商發票」）。</p>
+      <p className="text-[11px] text-zinc-500">
+        可為每個附件輸入名稱（例如「供應商發票」）。加入圖像／PDF 後會嘗試 AI 填入金額、日期與備註摘要。
+      </p>
       {pending.length === 0 ? (
         <p className="text-xs text-zinc-400">尚未加入附件</p>
       ) : (
