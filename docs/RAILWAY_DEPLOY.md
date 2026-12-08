@@ -35,7 +35,7 @@
 | `SEED_ADMIN_PASSWORD` | 首次 seed 管理員密碼 | 自訂強密碼 |
 | `CRON_SECRET` | 之後打催收 cron 用 | 隨機字串 |
 | `WA_GATEWAY_BASE_URL` | WhatsApp Gateway | `https://wa-bot-2424242.up.railway.app` |
-| `WA_PROJECT_ID` | Gateway 專案 id | `sys2027` |
+| `WA_PROJECT_ID` | Gateway 專案 id（管理台 id，亦係 `轉#` 代碼） | `deco1` |
 | `WA_PROJECT_TOKEN` | Gateway project token（Phase 5 必填才能出站／同步） | |
 | `WA_INBOUND_WEBHOOK_SECRET` | 與 Gateway 註冊 webhook 相同的 HMAC secret | |
 | `APP_BASE_URL` | 對外網址（WhatsApp 付款通知／財務連結） | `https://sys2027.up.railway.app` |
@@ -119,9 +119,11 @@ WhatsApp inbound URL（跟 Gateway 管理台註冊，Whatappbot 指引）：
 
 `https://sys2027.up.railway.app/api/whatsapp/inbound`
 
+⚠️ Gateway 在雲端時 **不可** 填 `http://127.0.0.1:…`／localhost——閘道打唔到你家機。必須用上面公開 HTTPS。
+
 管理台：`https://wa-bot-2424242.up.railway.app/admin/`  
-建議專案 id：`sys2027`（用戶可用 `轉#sys2027`）  
-建立後把一次顯示的 `token`／`inboundWebhookSecret` 填入 Railway 的 `WA_PROJECT_TOKEN`／`WA_INBOUND_WEBHOOK_SECRET`（切勿貼到 chat／git）。
+現行專案 id：`deco1`（用戶可用 `轉#deco1`；name 可為 `deco_pro1`）  
+建立／輪換後把一次顯示的 `token`／`inboundWebhookSecret` 填入 Railway 的 `WA_PROJECT_TOKEN`／`WA_INBOUND_WEBHOOK_SECRET`（切勿貼到 chat／git）。
 
 設定頁「設定 → WhatsApp」可同步 routing／探測 health。Cron：
 

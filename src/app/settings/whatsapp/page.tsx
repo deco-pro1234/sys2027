@@ -22,7 +22,7 @@ export default async function WhatsAppSettingsPage() {
   )
   const appBase = (process.env.APP_BASE_URL || 'https://sys2027.up.railway.app').replace(/\/$/, '')
   const inboundUrl = `${appBase}/api/whatsapp/inbound`
-  const projectId = process.env.WA_PROJECT_ID?.trim() || 'sys2027'
+  const projectId = process.env.WA_PROJECT_ID?.trim() || 'deco1'
 
   const configured = {
     baseUrl,
