@@ -19,6 +19,12 @@
 
 ## 2026-12-08
 
+### WhatsApp Gateway 專案 deco1（2026-12-08）
+
+- Gateway project id／`WA_PROJECT_ID`＝`deco1`（name `deco_pro1`；切換 `轉#deco1`）
+- inboundWebhookUrl **必須**係公開 `https://sys2027.up.railway.app/api/whatsapp/inbound`（唔可用 `127.0.0.1`）
+- Railway 另要：`WA_PROJECT_TOKEN`、`WA_INBOUND_WEBHOOK_SECRET`、`APP_BASE_URL`
+
 ### Whatappbot 接駁對齊（2026-12-08）
 
 - 入站：HMAC raw body → eventId 去重 → 先 2xx ack，再用 `after()` 處理業務（符合閘道 8s 時限）
