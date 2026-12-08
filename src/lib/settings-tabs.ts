@@ -1,0 +1,28 @@
+import type { SessionUser } from '@/lib/auth'
+import { can } from '@/lib/roles'
+
+export const SETTINGS_TABS = ['company', 'users', 'whatsapp'] as const
+export type SettingsTab = (typeof SETTINGS_TABS)[number]
+
+export const SETTINGS_TAB_LABELS: Record<SettingsTab, string> = {
+  company: '公司',
+  users: '用戶',
+  whatsapp: 'WhatsApp',
+}
+
+export function settingsTabsFor(user: SessionUser | null | undefined): SettingsTab[] {
+  const tabs: SettingsTab[] = []
+  if (can(user, 'manageCompany')) tabs.push('company')
+  if (can(user, 'manageUsers')) tabs.push('users')
+  if (can(user, 'manageWhatsApp')) tabs.push('whatsapp')
+  return tabs
+}
+
+export function settingsHref(tab: SettingsTab) {
+  return `/settings/${tab}`
+}
+
+export function firstSettingsHref(user: SessionUser | null | undefined) {
+  const tabs = settingsTabsFor(user)
+  return tabs[0] ? settingsHref(tabs[0]) : '/'
+}

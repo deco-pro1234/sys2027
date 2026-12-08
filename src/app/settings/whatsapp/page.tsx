@@ -39,7 +39,7 @@ export default async function WhatsAppSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-zinc-900">WhatsApp Gateway</h1>
+        <h2 className="text-base font-semibold text-zinc-900">WhatsApp Gateway</h2>
         <p className="mt-1 text-sm text-zinc-500">
           用戶電話白名單請在{' '}
           <Link href="/settings/users" className="font-medium text-zinc-800 underline">

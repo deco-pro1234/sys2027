@@ -49,14 +49,6 @@ type CustomerOption = {
   companyName?: string | null
 }
 
-type TemplateOption = {
-  id: string
-  name: string
-  terms: string | null
-  paymentMethod: string | null
-  isDefault?: boolean
-}
-
 type StaffOption = {
   id: string
   name: string
@@ -73,7 +65,6 @@ type Props = {
     notes?: string | null
     terms?: string | null
     paymentMethod?: string | null
-    templateId?: string | null
     customerId?: string | null
     customerName?: string
     customerPhone?: string
@@ -83,7 +74,6 @@ type Props = {
     installments?: QuoteFormInstallment[]
   }
   customers?: CustomerOption[]
-  templates?: TemplateOption[]
   staff?: StaffOption[]
   defaultOwnerId?: string
   defaultTerms?: string | null
@@ -95,20 +85,17 @@ export default function QuoteForm({
   submitLabel,
   initial,
   customers = [],
-  templates = [],
   staff = [],
   defaultOwnerId,
   defaultTerms,
   defaultPaymentMethod,
 }: Props) {
-  const defaultTemplate = templates.find((t) => t.isDefault) || templates[0]
   const [title, setTitle] = useState(initial?.title || '')
   const [notes, setNotes] = useState(initial?.notes || '')
-  const [terms, setTerms] = useState(initial?.terms || defaultTerms || defaultTemplate?.terms || '')
+  const [terms, setTerms] = useState(initial?.terms || defaultTerms || '')
   const [paymentMethod, setPaymentMethod] = useState(
-    initial?.paymentMethod || defaultPaymentMethod || defaultTemplate?.paymentMethod || ''
+    initial?.paymentMethod || defaultPaymentMethod || ''
   )
-  const [templateId, setTemplateId] = useState(initial?.templateId || defaultTemplate?.id || '')
   const [ownerId, setOwnerId] = useState(
     initial?.ownerId || defaultOwnerId || staff[0]?.id || ''
   )
@@ -166,15 +153,6 @@ export default function QuoteForm({
       setCustomerName(found.name)
       setCustomerPhone(found.phone || '')
       setCustomerCompany(found.companyName || '')
-    }
-  }
-
-  function onTemplatePick(id: string) {
-    setTemplateId(id)
-    const found = templates.find((t) => t.id === id)
-    if (found) {
-      if (found.terms) setTerms(found.terms)
-      if (found.paymentMethod) setPaymentMethod(found.paymentMethod)
     }
   }
 
@@ -490,30 +468,6 @@ export default function QuoteForm({
           {percentOk && remainderOk ? '✓ 完整' : '（尾期須為非負，合計 100%）'}
         </div>
       </div>
-
-      {templates.length > 0 ? (
-        <div>
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            報價模版
-          </label>
-          <select
-            name="templateId"
-            value={templateId}
-            onChange={(e) => onTemplatePick(e.target.value)}
-            className={inputClass}
-          >
-            <option value="">不使用模版</option>
-            {templates.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-                {t.isDefault ? '（預設）' : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : (
-        <input type="hidden" name="templateId" value={templateId} />
-      )}
 
       <div>
         <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">

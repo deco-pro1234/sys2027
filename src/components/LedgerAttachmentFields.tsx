@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { deleteLedgerAttachment } from '@/app/actions/finance'
+import IconTrash from '@/components/IconTrash'
 import { prepareScheduleUploads } from '@/lib/media/client-webp'
 
 export type LedgerAttachmentView = {
@@ -145,10 +146,12 @@ export function LedgerPendingAttachments({
               <button
                 type="button"
                 disabled={disabled}
-                className="rounded-lg px-2 py-1 text-xs font-semibold text-red-600"
+                className="btn-danger-ghost inline-flex items-center justify-center"
                 onClick={() => onChange(pending.filter((row) => row.key !== p.key))}
+                aria-label="移除附件"
+                title="移除附件"
               >
-                移除
+                <IconTrash className="h-3.5 w-3.5" />
               </button>
             </li>
           ))}
@@ -232,10 +235,12 @@ export function LedgerAttachmentPanel({
                   <button
                     type="button"
                     disabled={pending}
-                    className="shrink-0 text-[10px] font-semibold text-red-600"
+                    className="btn-danger-ghost inline-flex shrink-0 items-center justify-center"
                     onClick={() => void onDelete(att.id)}
+                    aria-label="刪除附件"
+                    title="刪除附件"
                   >
-                    刪
+                    <IconTrash className="h-3.5 w-3.5" />
                   </button>
                 ) : null}
               </div>

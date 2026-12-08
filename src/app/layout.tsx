@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import AppNav from '@/components/AppNav'
+import SectionTheme from '@/components/SectionTheme'
 import { getSession } from '@/lib/auth'
 
 export const metadata: Metadata = {
@@ -33,7 +34,8 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
 
   return (
     <html lang="zh-HK" className="h-full">
-      <body className="min-h-full flex flex-col antialiased">
+      <body className="min-h-full flex flex-col antialiased" data-area="home">
+        <SectionTheme />
         <AppNav user={user} />
         <main className="app-main mx-auto w-full max-w-3xl flex-1 px-3 pb-24 pt-4 sm:px-4 sm:pt-6 md:max-w-5xl md:pb-8">
           {children}

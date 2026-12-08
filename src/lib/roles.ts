@@ -12,7 +12,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
  * 權限矩陣（產品定義）：
  * - 管理員：全部
  * - 財務：除公司／用戶設定及 WhatsApp，其餘全部開放
- * - 出報價：報價／聯絡人／模版；可看「自己負責項目」的應收／未收（不可看盈虧／公司財務）
+ * - 出報價：報價／聯絡人；可看「自己負責項目」的應收／未收（不可看盈虧／公司財務）
  * - 使用者：項目工作板塊檢視／更新；不可見報價／金額／後加單；
  *   可否「新增工作行」由公司設定 updaterCanCreateScheduleItems 開關（預設開）
  * - Ledger「收支入帳」：與角色無關，預設全開；管理員於用戶頁逐人勾選 canCreateLedgerEntries
@@ -33,8 +33,7 @@ const CAPABILITIES = {
    */
   viewReceivables: ['ADMIN', 'FINANCE', 'QUOTER'],
 
-  /** 報價／聯絡人／模版／接受報價（財務＋出報價均可） */
-  manageTemplates: ['ADMIN', 'FINANCE', 'QUOTER'],
+  /** 報價／聯絡人／接受報價（財務＋出報價均可） */
   manageContacts: ['ADMIN', 'FINANCE', 'QUOTER'],
   manageQuotes: ['ADMIN', 'FINANCE', 'QUOTER'],
   acceptQuotes: ['ADMIN', 'FINANCE', 'QUOTER'],
@@ -98,6 +97,12 @@ export function requireCanCreateLedger(user: SessionUser) {
   }
 }
 
+export function canAccessSettings(user: SessionUser | null | undefined) {
+  return (
+    can(user, 'manageCompany') || can(user, 'manageUsers') || can(user, 'manageWhatsApp')
+  )
+}
+
 export function navLinksFor(user: SessionUser | null) {
   const all = [
     { href: '/', label: '總覽', cap: null as Capability | null },
@@ -106,12 +111,10 @@ export function navLinksFor(user: SessionUser | null) {
     { href: '/projects', label: '項目', cap: 'viewProjects' as Capability | null },
     { href: '/schedule', label: '排程', cap: 'viewProjects' as Capability | null },
     { href: '/finance', label: '財務', cap: 'viewFinance' as Capability | null },
-    { href: '/settings/company', label: '公司', cap: 'manageCompany' as Capability | null },
-    { href: '/settings/templates', label: '模版', cap: 'manageTemplates' as Capability | null },
-    { href: '/settings/users', label: '用戶', cap: 'manageUsers' as Capability | null },
-    { href: '/settings/whatsapp', label: 'WhatsApp', cap: 'manageWhatsApp' as Capability | null },
+    { href: '/settings', label: '設定', cap: null as Capability | null },
   ]
   return all.filter((item) => {
+    if (item.href === '/settings') return canAccessSettings(user)
     if (!item.cap) return true
     if (item.href === '/finance' && canCreateLedger(user)) return true
     return can(user, item.cap)

@@ -36,7 +36,7 @@ export default function AppNav({ user }: { user: SessionUser | null }) {
 
   return (
     <>
-      <header className="app-chrome sticky top-0 z-40 border-b border-zinc-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
+      <header className="app-chrome sticky top-0 z-40 border-b border-zinc-200/80 bg-[color:var(--area-nav-bg)]/95 backdrop-blur supports-[backdrop-filter]:bg-[color:var(--area-nav-bg)]/85">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-3 py-2.5 sm:px-4">
           <BrandMark href="/" size={28} />
           <nav className="hidden items-center gap-0.5 md:flex">
@@ -107,7 +107,7 @@ export default function AppNav({ user }: { user: SessionUser | null }) {
       </header>
 
       {user ? (
-        <nav className="app-chrome fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <nav className="app-chrome fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/80 bg-[color:var(--area-nav-bg)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
           <div
             className="mx-auto grid max-w-3xl"
             style={{ gridTemplateColumns: `repeat(${Math.max(primary.length, 1)}, minmax(0, 1fr))` }}

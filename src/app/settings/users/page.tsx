@@ -45,7 +45,7 @@ export default async function UsersSettingsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-zinc-900">用戶與角色</h1>
+        <h2 className="text-base font-semibold text-zinc-900">用戶與角色</h2>
         <p className="mt-1 text-sm text-zinc-500">
           填寫電話並勾選白名單後，會同步寫入 WhatsApp 本地白名單（有 Token 時再推 Gateway）。
         </p>
