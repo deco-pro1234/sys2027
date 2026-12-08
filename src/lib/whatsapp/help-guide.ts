@@ -21,7 +21,10 @@ const SKILL_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
   record_payment: ['登記收款（項目＋金額；可指定期數）'],
   add_project_update: ['項目更新 P-xxx 內容…'],
   list_projects: ['項目清單', '查項目', '進行中項目'],
-  list_quotes: ['報價清單', '查報價', '最近報價'],
+  list_quotes: ['報價清單', '報價單 Q-2026-0001', '報價 PDF Q-xxx'],
+  open_schedule: ['工作項目', '排程 PDF', '本月工作清單'],
+  project_finance_report: ['財務報告 P-2026-001', '項目盈虧 P-xxx'],
+  company_finance_report: ['綜合財務報表', '本月財務報表'],
 }
 
 const ROLE_BLURB: Record<UserRole, string> = {
@@ -135,8 +138,8 @@ export function buildRoleHelpGuide(
     '—— 通用 ——',
     '· 傳「幫助」或「說明」可再看此頁',
     '· 上傳／提醒寫入：系統先給摘要，回「確認」才執行；回「取消」作廢',
-    '· 拉取類即時回覆，無需確認',
-    '· 想看單項詳情：怎樣查應收／怎樣付款通知／怎樣新建聯絡人／怎樣查項目'
+    '· 拉取類即時回覆，優先給 PDF／列印頁連結（報表／報價／付款通知／排程）',
+    '· 想看單項詳情：怎樣查應收／怎樣付款通知／怎樣查報價／怎樣排程'
   )
 
   return truncateWhatsAppText(lines.join('\n'))

@@ -10,6 +10,9 @@ const VALID_INTENTS: WhatsAppIntent[] = [
   'remind_receivables',
   'list_projects',
   'list_quotes',
+  'open_schedule',
+  'project_finance_report',
+  'company_finance_report',
   'help',
   'unknown',
 ]
@@ -58,16 +61,47 @@ function extractMonthFields(text: string): { month?: string; monthOffset?: numbe
 
 function extractProjectKey(text: string): string {
   const labeled = lineField(text, ['項目編號', '項目', '編號', 'project', 'code'])
-  if (labeled) return labeled.replace(/^(付款通知|生成|查詢)\s*/i, '').trim()
+  if (labeled) {
+    return labeled
+      .replace(/^(付款通知|財務報告|財務報表|項目盈虧|盈虧|生成|查詢|查)\s*/i, '')
+      .trim()
+  }
 
   const afterNotice = text.match(
-    /(?:付款通知|payment\s*notice|生成\s*付款通知|下載\s*付款通知)\s*[:：]?\s*([A-Za-z0-9][\w\-./]*)/i
+    /(?:付款通知|payment\s*notice|生成\s*付款通知|下載\s*付款通知|財務報告|財務報表|項目財務|項目盈虧|盈虧報告)\s*[:：]?\s*([A-Za-z0-9][\w\-./]*)/i
   )
   if (afterNotice?.[1]) return afterNotice[1].trim()
 
   const codeLike = text.match(/\b([A-Z]{1,5}-?\d{2,}[\w\-]*)\b/)
-  if (codeLike?.[1]) return codeLike[1]
+  if (codeLike?.[1] && !/^Q-/i.test(codeLike[1])) return codeLike[1]
   return ''
+}
+
+function extractQuoteKey(text: string): string {
+  const labeled = lineField(text, ['報價單', '報價編號', '報價號', 'quote'])
+  if (labeled) return labeled.replace(/^(PDF|pdf|列印)\s*/i, '').trim()
+
+  const after = text.match(
+    /(?:報價單|報價\s*PDF|quote\s*pdf|下載\s*報價)\s*[:：]?\s*(Q-?[\w\-./]+)/i
+  )
+  if (after?.[1]) return after[1].trim()
+
+  const q = text.match(/\b(Q-\d{4}-\d+)\b/i)
+  if (q?.[1]) return q[1]
+  return ''
+}
+
+function extractCompanyPeriodFields(text: string): Record<string, unknown> {
+  if (
+    (/(20\d{2})\s*年/.test(text) || /全年|整年|本年|今年|this\s*year/i.test(text)) &&
+    !/\d{1,2}\s*月/.test(text) &&
+    !/本月|上月|下月|這個月|今個月/i.test(text)
+  ) {
+    const y = text.match(/(20\d{2})\s*年/)
+    if (y) return { mode: 'year', year: Number(y[1]) }
+    return { mode: 'year' }
+  }
+  return { mode: 'month', ...extractMonthFields(text) }
 }
 
 function heuristicAnalyze(text: string): AnalyzeResult {
@@ -78,7 +112,7 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     /^(help|幫助|說明|使用說明|指令|menu)\s*$/i.test(t) ||
     /^(help|幫助|說明|點做|怎樣|怎麼|教我)/i.test(t) ||
     /我想新建聯絡人\s*$/i.test(t) ||
-    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期|怎樣查項目|怎樣查報價/.test(
+    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期|怎樣查項目|怎樣查報價|怎樣財務報告|怎樣排程|怎樣工作項目/.test(
       t
     )
 
@@ -103,9 +137,31 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     /項目清單|項目列表|查項目|列出項目|進行中項目|list\s*projects?/i.test(t) ||
     (/^(項目|projects?)\s*$/i.test(t) && t.length < 12)
 
+  const quoteNumber = extractQuoteKey(t)
   const wantsListQuotes =
-    /報價清單|報價列表|查報價|列出報價|最近報價|list\s*quotes?/i.test(t) ||
+    /報價清單|報價列表|查報價|列出報價|最近報價|報價單|報價\s*PDF|list\s*quotes?/i.test(t) ||
+    Boolean(quoteNumber) ||
     (/^(報價|quotes?)\s*$/i.test(t) && t.length < 12)
+
+  const projectCodeForFinance = extractProjectKey(t)
+  const wantsCompanyFinanceReport =
+    /綜合財務|公司財務|全公司|全部收支|公司盈虧|綜合盈虧|公司報表|綜合報表|company\s*(finance|pnl|report)/i.test(
+      t
+    ) ||
+    ((/財務報告|財務報表|盈虧報告/i.test(t) ||
+      (/盈虧|毛利/i.test(t) && /報告|報表|查/i.test(t))) &&
+      !projectCodeForFinance &&
+      !/項目/.test(t))
+
+  const wantsProjectFinanceReport =
+    /項目財務|項目盈虧|項目財務報告|項目財務報表|project\s*(pnl|finance)/i.test(t) ||
+    ((/財務報告|財務報表|盈虧報告|finance\s*report/i.test(t) ||
+      (/盈虧|毛利|現金盈虧/i.test(t) && /報告|報表|查/i.test(t))) &&
+      Boolean(projectCodeForFinance))
+
+  const wantsSchedule =
+    /工作項目|工作清單|排程\s*PDF|排程清單|本月工作|工作排程|schedule\s*(pdf|list)?/i.test(t) ||
+    (/^(排程|工作|schedule)\s*$/i.test(t) && t.length < 12)
 
   const wantsContact =
     /新建\s*聯絡人|新增\s*聯絡人|加\s*聯絡人|create\s*contact|新聯絡人/i.test(t) ||
@@ -124,6 +180,9 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     else if (wantsOverdue) focus = 'query_overdue'
     else if (wantsReceivablesQuery) focus = 'query_receivables'
     else if (wantsPaymentNotice) focus = 'payment_notice'
+    else if (wantsProjectFinanceReport) focus = 'project_finance_report'
+    else if (wantsCompanyFinanceReport) focus = 'company_finance_report'
+    else if (wantsSchedule) focus = 'open_schedule'
     else if (wantsRemind) focus = 'remind_receivables'
     else if (wantsListProjects) focus = 'list_projects'
     else if (wantsListQuotes) focus = 'list_quotes'
@@ -180,6 +239,37 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     }
   }
 
+  if (wantsProjectFinanceReport) {
+    const projectCode = projectCodeForFinance
+    return {
+      intent: 'project_finance_report',
+      confidence: projectCode ? 0.9 : 0.6,
+      fields: { projectCode },
+      missing: projectCode ? [] : ['projectCode'],
+      notes: 'heuristic_project_finance_report',
+    }
+  }
+
+  if (wantsCompanyFinanceReport) {
+    return {
+      intent: 'company_finance_report',
+      confidence: 0.9,
+      fields: extractCompanyPeriodFields(t),
+      missing: [],
+      notes: 'heuristic_company_finance_report',
+    }
+  }
+
+  if (wantsSchedule) {
+    return {
+      intent: 'open_schedule',
+      confidence: 0.9,
+      fields: extractMonthFields(t),
+      missing: [],
+      notes: 'heuristic_schedule',
+    }
+  }
+
   if (wantsReceivablesQuery) {
     const monthFields = extractMonthFields(t)
     return {
@@ -204,8 +294,8 @@ function heuristicAnalyze(text: string): AnalyzeResult {
   if (wantsListQuotes) {
     return {
       intent: 'list_quotes',
-      confidence: 0.9,
-      fields: {},
+      confidence: quoteNumber ? 0.95 : 0.9,
+      fields: quoteNumber ? { quoteNumber } : {},
       missing: [],
       notes: 'heuristic_list_quotes',
     }
@@ -302,15 +392,19 @@ async function llmAnalyze(text: string): Promise<AnalyzeResult | null> {
   const model = process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'gpt-4o-mini'
 
   const system = `你是工程作業系統的 WhatsApp 指令解析器。只輸出 JSON，不要 markdown。
-意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | remind_receivables | list_projects | list_quotes | help | unknown
+意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | company_finance_report | open_schedule | remind_receivables | list_projects | list_quotes | help | unknown
 create_contact fields: name, companyName, title, phone, email, address, taxId, note
 record_payment fields: projectCode, amount, receivableLabel(期數可選), paidAt(YYYY-MM-DD可選), method, note
 add_project_update fields: projectCode, body
 query_receivables fields: month (YYYY-MM) 或 monthOffset (0本月/1下月/-1上月)
-payment_notice fields: projectCode
+payment_notice / project_finance_report fields: projectCode
+company_finance_report fields: mode(month|year)、month 或 monthOffset、year
+open_schedule fields: month 或 monthOffset
+list_quotes fields: quoteNumber（可空；有則開該報價 PDF）
 remind_receivables / query_overdue: fields 可空
+拉取類優先回 PDF／列印頁連結。有項目編號的財務報告 → project_finance_report；綜合／公司／無編號 → company_finance_report。
 若用戶只想知道怎麼做、資料不足，intent 可仍為該功能但 missing 列出缺欄，或 intent=help。
-「查應收／逾期／付款通知／催收提醒」優先於「入帳／登記收款」。
+「查應收／逾期／付款通知／財務報告／排程／催收提醒」優先於「入帳／登記收款」。
 電話／email 請去掉多餘空白。粵語備註保留原文。`
 
   const controller = new AbortController()

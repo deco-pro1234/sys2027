@@ -16,7 +16,7 @@ export const queryOverdueSkill: WhatsAppSkill = {
     '· 逾期未收款',
     '· 查過期未付',
     '',
-    '列出到期日已過、尚欠金額 > 0 的期數。',
+    '回覆財務應收款頁連結＋各項目付款通知 PDF，並附逾期摘要。',
   ].join('\n'),
 
   async prepare(actor) {
@@ -35,6 +35,7 @@ export const queryOverdueSkill: WhatsAppSkill = {
       title: '逾期未收',
       total,
       emptyLabel: '目前沒有逾期未收。',
+      actorName: actor.name,
     })
 
     return { ok: true, immediate: true, replyText }

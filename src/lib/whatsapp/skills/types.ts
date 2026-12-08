@@ -12,6 +12,9 @@ export type WhatsAppIntent =
   | 'remind_receivables'
   | 'list_projects'
   | 'list_quotes'
+  | 'open_schedule'
+  | 'project_finance_report'
+  | 'company_finance_report'
   | 'help'
   | 'unknown'
 

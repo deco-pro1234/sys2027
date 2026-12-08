@@ -48,8 +48,7 @@ export const paymentNoticeSkill: WhatsAppSkill = {
     '· 生成付款通知 項目編號 XXX',
     '· payment notice ABC',
     '',
-    '回覆逾期／未到期摘要，並附網頁連結（開啟後可下載 PDF）。',
-    'WhatsApp Gateway 目前只送文字，PDF 需用連結開啟。',
+    '回覆付款通知 PDF 列印頁連結（最快下載），並附簡短尚欠摘要。',
   ].join('\n'),
 
   async prepare(actor, analysis: AnalyzeResult) {
@@ -112,29 +111,21 @@ export const paymentNoticeSkill: WhatsAppSkill = {
       receivables: resolved.receivables,
     })
 
-    const overdueLines = doc.overdue.slice(0, 8).map((l, i) => {
-      return `${i + 1}. ${l.label} · ${l.dueDateLabel} · ${formatHkd(l.remaining)}`
-    })
-    const upcomingLines = doc.upcoming.slice(0, 8).map((l, i) => {
-      return `${i + 1}. ${l.label} · ${l.dueDateLabel} · ${formatHkd(l.remaining)}`
-    })
-
     const pdfUrl = appPath(`/projects/${resolved.id}/payment-notice/print`)
     const replyText = truncateWhatsAppText(
       [
-        `【付款通知】${resolved.code} ${resolved.title}`,
+        `【付款通知 PDF】${resolved.code} ${resolved.title}`,
+        `用戶：${actor.name}`,
+        '',
+        '請開啟以下頁面下載／列印 PDF：',
+        `· 付款通知 PDF：${pdfUrl}`,
+        '',
+        '—— 摘要 ——',
         `客戶：${doc.customer?.companyName || doc.customer?.name || '—'}`,
         `尚欠合計：${formatHkd(doc.grandRemaining)}`,
         `請於 ${doc.payByLabel} 前付款（${doc.workingDays} 個工作日）`,
-        '',
-        `已到期未付（${doc.overdue.length}）：${formatHkd(doc.overdueTotal)}`,
-        ...(overdueLines.length ? overdueLines : ['（無）']),
-        '',
-        `未到期餘數（${doc.upcoming.length}）：${formatHkd(doc.upcomingTotal)}`,
-        ...(upcomingLines.length ? upcomingLines : ['（無）']),
-        '',
-        `開啟／下載 PDF：`,
-        pdfUrl,
+        `已到期未付 ${doc.overdue.length} 筆 · ${formatHkd(doc.overdueTotal)}`,
+        `未到期 ${doc.upcoming.length} 筆 · ${formatHkd(doc.upcomingTotal)}`,
       ].join('\n')
     )
 

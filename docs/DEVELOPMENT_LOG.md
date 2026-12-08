@@ -40,10 +40,19 @@
 產品面只從三板塊擴技能（`src/lib/whatsapp/pillars.ts`；每 skill 必標 `pillar`）：
 
 1. **提醒** — 應收／逾期催收（已上線）；群組排程 digest 由 cron（規劃：聊天觸發預覽）
-2. **拉取** — 應收／逾期／付款通知（已上線）；**項目清單**、**報價清單**（新增）；規劃：項目財務報表摘要
-3. **上傳** — 聯絡人／登記收款／項目日誌（已上線）；規劃：Ledger 收支、新建報價、新建工作行、新建後加單
+2. **拉取** — 優先發 **PDF／列印頁連結**：綜合／項目財務報表、報價單、付款通知、工作排程；應收／逾期附財務頁＋各項目付款通知 PDF；項目／報價清單仍可用
+3. **上傳** — 聯絡人／登記收款／項目日誌（已上線）；規劃：Ledger／報價／工作／後加單（傾向網頁連結）
 
-規則：拉取即時回；提醒／上傳先摘要再「確認」。無 `OPENAI_*` 時 heuristic 必須可用。幫助訊息按三板塊分組並列出「規劃中」。
+規則：拉取即時回（以深連結為主）；提醒／上傳先摘要再「確認」。無 `OPENAI_*` 時 heuristic 必須可用。
+
+### WhatsApp 拉取：PDF 深連結（2026-12-08）
+
+- 共用：`src/lib/whatsapp/pull-pdf.ts`
+- 報價：`報價單 Q-xxxx` → `/quotes/[id]/print`；清單亦附各張 PDF 連結
+- 付款通知 → `/projects/[id]/payment-notice/print`（連結置頂）
+- 工作項目／排程 → `/schedule/print/list|calendar`
+- 綜合／項目財務報告 → `/finance/report/print`、`/projects/[id]/finance-report/print`
+- 應收／逾期 → 財務應收款頁＋各筆付款通知 PDF
 
 ### WhatsApp Gateway 專案 deco1（2026-12-08）
 

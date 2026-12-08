@@ -33,7 +33,7 @@ export const queryReceivablesSkill: WhatsAppSkill = {
     '· 上月應收',
     '· 查應收 2026-04',
     '',
-    '回覆該月到期尚欠（與財務頁同一資料）。',
+    '回覆財務應收款頁連結＋各項目付款通知 PDF，並附尚欠摘要。',
   ].join('\n'),
 
   async prepare(actor, analysis: AnalyzeResult) {
@@ -49,10 +49,13 @@ export const queryReceivablesSkill: WhatsAppSkill = {
     const { from, to } = hkMonthRange(year, month)
     const rows = await listReceivablesDueInRange(from, to)
     const total = sumRemaining(rows)
+    const monthParam = `${year}-${String(month).padStart(2, '0')}`
     const replyText = formatReceivableLines(rows, {
       title: `${monthLabel(year, month)}到期應收`,
       total,
       emptyLabel: '此月沒有尚欠的到期應收。',
+      month: monthParam,
+      actorName: actor.name,
     })
 
     return { ok: true, immediate: true, replyText }
