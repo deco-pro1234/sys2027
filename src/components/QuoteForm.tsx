@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
 import { formatHkd, roundMoney } from '@/lib/money'
+import { prepareScheduleUploads } from '@/lib/media/client-webp'
 import {
   DEFAULT_INSTALLMENTS,
   addInstallmentBeforeFinal,
@@ -20,6 +21,8 @@ export type QuoteFormLine = {
   description: string
   quantity: number
   unitPrice: number
+  /** Amber highlight: drafted from scope OCR (cleared on edit). */
+  fromAi?: boolean
 }
 
 export type QuoteFormInstallment = {
@@ -120,6 +123,10 @@ export default function QuoteForm({
     )
   )
   const [error, setError] = useState('')
+  const [ocrStatus, setOcrStatus] = useState('')
+  const [ocrWarnings, setOcrWarnings] = useState<string[]>([])
+  const [ocrBusy, setOcrBusy] = useState(false)
+  const [ocrMode, setOcrMode] = useState<'append' | 'replace'>('append')
   const [pending, startTransition] = useTransition()
 
   const total = useMemo(
@@ -143,7 +150,106 @@ export default function QuoteForm({
   const remainderOk = installments.length > 0 && (installments[installments.length - 1]?.amount ?? 0) >= -0.01
 
   function updateLine(index: number, patch: Partial<QuoteFormLine>) {
-    setLines((prev) => prev.map((line, i) => (i === index ? { ...line, ...patch } : line)))
+    setLines((prev) =>
+      prev.map((line, i) =>
+        i === index ? { ...line, ...patch, fromAi: patch.fromAi ?? false } : line
+      )
+    )
+  }
+
+  async function runScopeOcr(files: File[]) {
+    if (!files.length) return
+    setOcrBusy(true)
+    setError('')
+    setOcrWarnings([])
+    setOcrStatus('轉檔中…')
+    try {
+      const prepared = await prepareScheduleUploads(files, (msg) => setOcrStatus(`轉檔：${msg}`))
+      const pages = prepared.slice(0, 4)
+      if (!pages.length) throw new Error('轉檔失敗：沒有可辨識頁面')
+
+      setOcrStatus(`AI 拆解工程範圍（${pages.length} 頁）…`)
+      const controller = new AbortController()
+      const timer = window.setTimeout(() => controller.abort(), 60000)
+      let res: Response
+      try {
+        res = await fetch('/api/quotes/scope-ocr', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            files: pages.map((p) => ({
+              dataBase64: p.dataBase64,
+              mimeType: p.mimeType,
+            })),
+          }),
+          signal: controller.signal,
+        })
+      } finally {
+        window.clearTimeout(timer)
+      }
+
+      const json = (await res.json()) as {
+        ok?: boolean
+        error?: string
+        title?: string | null
+        notes?: string | null
+        lines?: Array<{ description?: string; quantity?: number; unitPrice?: number }>
+        warnings?: string[]
+      }
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || 'AI 拆解失敗')
+      }
+
+      const drafted: QuoteFormLine[] = (json.lines || [])
+        .map((row) => ({
+          description: String(row.description || '').trim(),
+          quantity: Number(row.quantity) > 0 ? Number(row.quantity) : 1,
+          unitPrice: Number(row.unitPrice) > 0 ? Number(row.unitPrice) : 0,
+          fromAi: true,
+        }))
+        .filter((row) => row.description)
+
+      if (!drafted.length) {
+        setOcrWarnings(json.warnings || ['未能拆出明細'])
+        setOcrStatus('')
+        setError('未能拆出工程明細，請換更清晰文件或人手輸入')
+        return
+      }
+
+      setLines((prev) => {
+        const hasReal = prev.some((l) => l.description.trim())
+        if (ocrMode === 'replace' || !hasReal) return drafted
+        const cleaned = prev.filter((l) => l.description.trim())
+        return [...cleaned, ...drafted]
+      })
+
+      if (json.title?.trim() && !title.trim()) {
+        setTitle(json.title.trim())
+      }
+      if (json.notes?.trim()) {
+        setNotes((prev) => {
+          const add = json.notes!.trim()
+          if (!prev.trim()) return add
+          if (prev.includes(add)) return prev
+          return `${prev.trim()}\n${add}`.slice(0, 800)
+        })
+      }
+
+      setOcrWarnings(json.warnings || [])
+      setOcrStatus(
+        `已填入 ${drafted.length} 行草稿（琥珀色；單價多為 0，請核對後儲存）`
+      )
+    } catch (err) {
+      setOcrStatus('')
+      if (err instanceof Error && err.name === 'AbortError') {
+        setError('AI 拆解逾時，請人手輸入或縮減頁數')
+      } else {
+        setError(err instanceof Error ? err.message : 'AI 拆解失敗')
+      }
+    } finally {
+      setOcrBusy(false)
+    }
   }
 
   function onCustomerPick(id: string) {
@@ -285,12 +391,75 @@ export default function QuoteForm({
         </div>
       </div>
 
+      <div className="space-y-2 rounded-xl border border-dashed border-amber-200 bg-amber-50/40 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-semibold text-amber-900">由文件拆解工程（AI 草稿）</div>
+            <p className="mt-0.5 text-[11px] text-amber-800/80">
+              客戶清單／規格／截圖／PDF → 拆成明細草稿。單價預設 0（文件無明確價錢唔亂填），儲存前請核對。
+            </p>
+          </div>
+          <label
+            className={`relative inline-flex cursor-pointer items-center overflow-hidden rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white ${
+              ocrBusy || pending ? 'pointer-events-none opacity-50' : ''
+            }`}
+          >
+            <span>{ocrBusy ? '辨識中…' : '上載 PDF／圖'}</span>
+            <input
+              type="file"
+              accept="application/pdf,image/png,image/jpeg,image/jpg,image/webp,.pdf,.png,.jpg,.jpeg,.webp"
+              multiple
+              disabled={ocrBusy || pending}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              onChange={(e) => {
+                const picked = Array.from(e.target.files || [])
+                e.target.value = ''
+                if (!picked.length) return
+                void runScopeOcr(picked)
+              }}
+            />
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-3 text-[11px] text-zinc-600">
+          <label className="inline-flex items-center gap-1.5">
+            <input
+              type="radio"
+              name="ocrMode"
+              checked={ocrMode === 'append'}
+              onChange={() => setOcrMode('append')}
+              disabled={ocrBusy}
+            />
+            附加到現有明細
+          </label>
+          <label className="inline-flex items-center gap-1.5">
+            <input
+              type="radio"
+              name="ocrMode"
+              checked={ocrMode === 'replace'}
+              onChange={() => setOcrMode('replace')}
+              disabled={ocrBusy}
+            />
+            取代全部明細
+          </label>
+        </div>
+        {ocrStatus ? <p className="text-xs text-amber-900">{ocrStatus}</p> : null}
+        {ocrWarnings.length ? (
+          <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-amber-900/90">
+            {ocrWarnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+
       <div>
         <div className="mb-2 flex items-center justify-between gap-2">
           <label className="text-xs font-semibold uppercase tracking-wider text-zinc-500">明細行</label>
           <button
             type="button"
-            onClick={() => setLines((prev) => [...prev, { description: '', quantity: 1, unitPrice: 0 }])}
+            onClick={() =>
+              setLines((prev) => [...prev, { description: '', quantity: 1, unitPrice: 0 }])
+            }
             className="rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-700"
           >
             加一行
@@ -298,7 +467,23 @@ export default function QuoteForm({
         </div>
         <div className="space-y-3">
           {lines.map((line, index) => (
-            <div key={index} className="space-y-2 rounded-xl border border-zinc-100 bg-zinc-50 p-3">
+            <div
+              key={index}
+              className={`space-y-2 rounded-xl border p-3 ${
+                line.fromAi
+                  ? 'border-amber-300 bg-amber-50'
+                  : 'border-zinc-100 bg-zinc-50'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                {line.fromAi ? (
+                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                    AI 草稿
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-zinc-400"> </span>
+                )}
+              </div>
               <input
                 value={line.description}
                 onChange={(e) => updateLine(index, { description: e.target.value })}
@@ -310,7 +495,9 @@ export default function QuoteForm({
                   type="text"
                   inputMode="decimal"
                   value={displayNumber(line.quantity, false)}
-                  onChange={(e) => updateLine(index, { quantity: parseNumberInput(e.target.value) })}
+                  onChange={(e) =>
+                    updateLine(index, { quantity: parseNumberInput(e.target.value) })
+                  }
                   onFocus={(e) => e.currentTarget.select()}
                   className={inputClass}
                   placeholder="數量"
@@ -319,7 +506,9 @@ export default function QuoteForm({
                   type="text"
                   inputMode="decimal"
                   value={displayNumber(line.unitPrice)}
-                  onChange={(e) => updateLine(index, { unitPrice: parseNumberInput(e.target.value) })}
+                  onChange={(e) =>
+                    updateLine(index, { unitPrice: parseNumberInput(e.target.value) })
+                  }
                   onFocus={(e) => e.currentTarget.select()}
                   className={inputClass}
                   placeholder="單價"
