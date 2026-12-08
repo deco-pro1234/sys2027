@@ -20,7 +20,7 @@ export const WHATSAPP_PILLAR_LABELS: Record<
   },
   upload: {
     title: '③ 上傳',
-    blurb: '寫入前先摘要，回「確認」才執行：聯絡人、收款、日誌；其後擴收支／報價／工作／後加單。',
+    blurb: '先回「上傳」睇清單。收支入帳發網頁連結填寫；聯絡人／收款／日誌仍可 WhatsApp 摘要後確認寫入。',
   },
 }
 
@@ -44,22 +44,17 @@ export const PLANNED_WHATSAPP_SKILLS: PlannedWhatsAppSkill[] = [
   },
   {
     pillar: 'upload',
-    label: '收支入帳（Ledger）',
-    note: '開發中：傾向發網頁入帳連結',
-  },
-  {
-    pillar: 'upload',
     label: '新建報價單',
-    note: '開發中：客戶＋標題＋金額行後確認',
+    note: '規劃：回指令後發網頁連結填寫',
   },
   {
     pillar: 'upload',
     label: '新建項目工作（排程行）',
-    note: '開發中：對齊項目工作板塊',
+    note: '規劃：回指令後發網頁連結填寫',
   },
   {
     pillar: 'upload',
     label: '新建後加單',
-    note: '開發中：對齊項目後加單',
+    note: '規劃：回指令後發網頁連結填寫',
   },
 ]

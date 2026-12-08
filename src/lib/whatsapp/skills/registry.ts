@@ -14,10 +14,13 @@ import { openScheduleSkill } from './open-schedule'
 import { projectFinanceReportSkill } from './project-finance-report'
 import { companyFinanceReportSkill } from './company-finance-report'
 import { pullMenuSkill } from './pull-menu'
+import { uploadMenuSkill } from './upload-menu'
+import { openLedgerEntrySkill } from './open-ledger-entry'
 import type { WhatsAppIntent, WhatsAppSkill } from './types'
 
 const skills: WhatsAppSkill[] = [
   pullMenuSkill,
+  uploadMenuSkill,
   remindReceivablesSkill,
   queryReceivablesSkill,
   queryOverdueSkill,
@@ -27,6 +30,7 @@ const skills: WhatsAppSkill[] = [
   openScheduleSkill,
   listProjectsSkill,
   listQuotesSkill,
+  openLedgerEntrySkill,
   createContactSkill,
   recordPaymentSkill,
   addProjectUpdateSkill,
