@@ -11,6 +11,10 @@ import {
   projectStatusesForFilter,
 } from '@/lib/project-status'
 import ProjectListCard from '@/components/ProjectListCard'
+import {
+  earliestSetupStartsAt,
+  resolveProjectCardDate,
+} from '@/lib/project-card'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,6 +40,7 @@ export default async function ProjectsPage({
     createdAt: Date
     customer: { name: string; companyName: string | null } | null
     owner: { name: string } | null
+    scheduleItems: Array<{ kind: string; startsAt: Date }>
   }> = []
   let dbError = ''
 
@@ -53,6 +58,12 @@ export default async function ProjectsPage({
         createdAt: true,
         customer: { select: { name: true, companyName: true } },
         owner: { select: { name: true } },
+        scheduleItems: {
+          where: { kind: 'SET' },
+          select: { kind: true, startsAt: true },
+          orderBy: { startsAt: 'asc' },
+          take: 1,
+        },
       },
     })
   } catch (error) {
@@ -113,7 +124,11 @@ export default async function ProjectsPage({
                 id={p.id}
                 code={p.code}
                 title={p.title}
-                date={p.startDate || p.createdAt}
+                date={resolveProjectCardDate({
+                  setupStartsAt: earliestSetupStartsAt(p.scheduleItems),
+                  startDate: p.startDate,
+                  createdAt: p.createdAt,
+                })}
                 companyName={p.customer?.companyName}
                 customerName={p.customer?.name}
                 ownerName={p.owner?.name}

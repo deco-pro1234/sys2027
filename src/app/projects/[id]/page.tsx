@@ -21,6 +21,11 @@ import ProjectBillingProgress, { sumQuoteLines } from '@/components/ProjectBilli
 import ProjectStatusPanel from '@/components/ProjectStatusPanel'
 import { formatHkDate } from '@/lib/working-days'
 import { resolveLedgerCategories } from '@/lib/ledger-categories'
+import {
+  earliestSetupStartsAt,
+  projectCardHeadline,
+  resolveProjectCardDate,
+} from '@/lib/project-card'
 
 export const dynamic = 'force-dynamic'
 
@@ -152,9 +157,14 @@ export default async function ProjectDetailPage({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-zinc-900">
-            {formatHkDate(project.startDate || project.createdAt) !== '—'
-              ? `${formatHkDate(project.startDate || project.createdAt)}／${project.title}`
-              : project.title}
+            {projectCardHeadline(
+              project.title,
+              resolveProjectCardDate({
+                setupStartsAt: earliestSetupStartsAt(project.scheduleItems),
+                startDate: project.startDate,
+                createdAt: project.createdAt,
+              })
+            )}
           </h1>
           <p className="mt-1 text-sm text-zinc-500">
             {[project.customer?.companyName, project.customer?.name].filter(Boolean).join(' · ') ||
