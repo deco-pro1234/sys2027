@@ -198,7 +198,7 @@ OPENAI_VISION_MODEL=qwen/qwen3-vl-32b-instruct`}
                 setCustomVision(e.target.value)
                 setVisionModel('__custom__')
               }}
-              placeholder="例如 qwen/qwen3-vl-30b-a3b-instruct"
+              placeholder="例如 qwen/qwen3-vl-32b-instruct"
               className="mt-2 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
             />
           ) : null}
