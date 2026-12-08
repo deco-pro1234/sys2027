@@ -173,6 +173,11 @@ function fieldsForIntent(intent: WhatsAppIntent, rest: string): {
       ].filter(Boolean)
       return { fields: { projectCode, body }, missing }
     }
+    case 'reset_password': {
+      const labeled = lineField(t, ['密碼', '新密碼', 'password', 'newPassword'])
+      const password = (labeled || t).trim()
+      return { fields: password ? { password } : {}, missing: [] }
+    }
     default:
       return { fields: {}, missing: [] }
   }

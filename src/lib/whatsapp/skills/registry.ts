@@ -16,6 +16,7 @@ import { companyFinanceReportSkill } from './company-finance-report'
 import { pullMenuSkill } from './pull-menu'
 import { uploadMenuSkill } from './upload-menu'
 import { openLedgerEntrySkill } from './open-ledger-entry'
+import { resetPasswordSkill } from './reset-password'
 import type { WhatsAppIntent, WhatsAppSkill } from './types'
 
 const skills: WhatsAppSkill[] = [
@@ -34,6 +35,7 @@ const skills: WhatsAppSkill[] = [
   createContactSkill,
   recordPaymentSkill,
   addProjectUpdateSkill,
+  resetPasswordSkill,
 ]
 
 export function getSkill(intent: WhatsAppIntent): WhatsAppSkill | null {

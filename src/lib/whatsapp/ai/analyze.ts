@@ -17,6 +17,7 @@ const VALID_INTENTS: WhatsAppIntent[] = [
   'pull_menu',
   'upload_menu',
   'open_ledger_entry',
+  'reset_password',
   'help',
   'unknown',
 ]
@@ -116,7 +117,7 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     /^(help|幫助|說明|使用說明|指令|menu)\s*$/i.test(t) ||
     /^(help|幫助|說明|點做|怎樣|怎麼|教我)/i.test(t) ||
     /我想新建聯絡人\s*$/i.test(t) ||
-    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期|怎樣查項目|怎樣查報價|怎樣財務報告|怎樣排程|怎樣工作項目|怎樣拉取|怎樣報表|怎樣上傳|怎樣收支入帳/.test(
+    /怎樣新建|如何新建|點新建|怎樣查應收|怎樣付款通知|怎樣催收|如何查逾期|怎樣查項目|怎樣查報價|怎樣財務報告|怎樣排程|怎樣工作項目|怎樣拉取|怎樣報表|怎樣上傳|怎樣收支入帳|怎樣重設密碼|如何重設密碼|點重設密碼/.test(
       t
     )
 
@@ -190,6 +191,11 @@ function heuristicAnalyze(text: string): AnalyzeResult {
       (/入帳|記帳/i.test(t) && /(收款|應收|期數)/i.test(t)))
   const wantsUpdate = /項目更新|代輸入|寫日誌|project\s*update/i.test(t)
 
+  const wantsResetPassword =
+    /重設密碼|重置密碼|改密碼|更改密碼|忘記密碼|reset\s*password|forgot\s*password|change\s*password/i.test(
+      t
+    )
+
   const hasContactFields = Boolean(
     lineField(t, ['聯絡人', '姓名']) || lineField(t, ['公司名', '公司名稱', '公司'])
   )
@@ -202,6 +208,8 @@ function heuristicAnalyze(text: string): AnalyzeResult {
       focus = 'upload_menu'
     } else if (wantsLedgerLink || /怎樣收支入帳/.test(t)) {
       focus = 'open_ledger_entry'
+    } else if (wantsResetPassword || /怎樣重設密碼|如何重設密碼|點重設密碼/.test(t)) {
+      focus = 'reset_password'
     } else if (wantsContact) focus = 'create_contact'
     else if (wantsOverdue) focus = 'query_overdue'
     else if (wantsReceivablesQuery) focus = 'query_receivables'
@@ -260,6 +268,26 @@ function heuristicAnalyze(text: string): AnalyzeResult {
       fields: {},
       missing: [],
       notes: 'heuristic_ledger_link',
+    }
+  }
+
+  if (wantsResetPassword) {
+    const labeled = lineField(t, ['密碼', '新密碼', 'password', 'newPassword'])
+    const after =
+      labeled ||
+      t
+        .replace(
+          /^(重設密碼|重置密碼|改密碼|更改密碼|忘記密碼|reset\s*password|forgot\s*password|change\s*password)\s*[:：]?\s*/i,
+          ''
+        )
+        .trim()
+    const password = after && !/^(怎樣|如何|點|help|幫助)/i.test(after) ? after : ''
+    return {
+      intent: 'reset_password',
+      confidence: 0.95,
+      fields: password ? { password } : {},
+      missing: [],
+      notes: 'heuristic_reset_password',
     }
   }
 
@@ -448,18 +476,19 @@ async function llmAnalyze(text: string): Promise<AnalyzeResult | null> {
   const model = process.env.OPENAI_MODEL || process.env.WA_AI_MODEL || 'gpt-4o-mini'
 
   const system = `你是工程作業系統的 WhatsApp 指令解析器。只輸出 JSON，不要 markdown。
-意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | company_finance_report | open_schedule | pull_menu | upload_menu | open_ledger_entry | remind_receivables | list_projects | list_quotes | help | unknown
-短代號（優先）：P=pull_menu；P1=company_finance_report；P2=project_finance_report；P3=list_quotes；P4=payment_notice；P5=open_schedule；P6=query_receivables；P7=query_overdue；P8=list_projects；U=upload_menu；U1=open_ledger_entry；U2=create_contact；U3=record_payment；U4=add_project_update；R1=remind_receivables；H=help。代號後可附參數（如 P2 P-2026-001、P1 本月、U4 P-xxx 內容）。
+意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | company_finance_report | open_schedule | pull_menu | upload_menu | open_ledger_entry | reset_password | remind_receivables | list_projects | list_quotes | help | unknown
+短代號（優先）：P=pull_menu；P1=company_finance_report；P2=project_finance_report；P3=list_quotes；P4=payment_notice；P5=open_schedule；P6=query_receivables；P7=query_overdue；P8=list_projects；U=upload_menu；U1=open_ledger_entry；U2=create_contact；U3=record_payment；U4=add_project_update；PW=reset_password；R1=remind_receivables；H=help。代號後可附參數（如 P2 P-2026-001、P1 本月、U4 P-xxx 內容、PW 新密碼）。
 create_contact fields: name, companyName, title, phone, email, address, taxId, note
 record_payment fields: projectCode, amount, receivableLabel(期數可選), paidAt(YYYY-MM-DD可選), method, note
 add_project_update fields: projectCode, body
+reset_password fields: password（可空；空則系統產生臨時密碼）
 query_receivables fields: month (YYYY-MM) 或 monthOffset (0本月/1下月/-1上月)
 payment_notice / project_finance_report fields: projectCode
 company_finance_report fields: mode(month|year)、month 或 monthOffset、year
 open_schedule fields: month 或 monthOffset
 list_quotes fields: quoteNumber（可空；有則開該報價 PDF）
 pull_menu / upload_menu / open_ledger_entry / remind_receivables / query_overdue: fields 可空
-「拉取」「報表」→ pull_menu；「上傳」「上傳清單」→ upload_menu；「收支入帳」→ open_ledger_entry（網頁連結）。
+「拉取」「報表」→ pull_menu；「上傳」「上傳清單」→ upload_menu；「收支入帳」→ open_ledger_entry（網頁連結）；「重設密碼」「PW」→ reset_password（只改自己帳號）。
 具體如「本月財務報表」「報價單 Q-xxx」仍走對應 intent。
 拉取類優先回 PDF／列印頁連結。有項目編號的財務報告 → project_finance_report；綜合／公司 → company_finance_report。
 若用戶只想知道怎麼做、資料不足，intent 可仍為該功能但 missing 列出缺欄，或 intent=help。

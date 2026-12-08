@@ -14,6 +14,8 @@ const MENU_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
 
 function actorCanUseUploadSkill(actor: SessionUser, skill: WhatsAppSkill) {
   if (skill.intent === 'upload_menu') return false
+  // Account self-service lives in help (PW), not the upload ops list.
+  if (skill.intent === 'reset_password') return false
   if (skill.intent === 'open_ledger_entry') return canCreateLedger(actor)
   if (skill.capability) return can(actor, skill.capability)
   return true
