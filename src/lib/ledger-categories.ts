@@ -1,5 +1,7 @@
-/** Shared ledger categories for project-linked and company overhead entries (Phase 4 v1). */
-export const LEDGER_CATEGORIES = [
+import type { LedgerType } from '@prisma/client'
+
+/** Default expense categories (project costs + company overhead). */
+export const DEFAULT_LEDGER_EXPENSE_CATEGORIES = [
   '材料',
   '外判',
   '運輸',
@@ -13,14 +15,68 @@ export const LEDGER_CATEGORIES = [
   '其他',
 ] as const
 
-export type LedgerCategory = (typeof LEDGER_CATEGORIES)[number]
+/** Default income categories (non-AR ledger income only). */
+export const DEFAULT_LEDGER_INCOME_CATEGORIES = [
+  '雜項收入',
+  '利息',
+  '資助／津貼',
+  '退款',
+  '其他收入',
+] as const
 
-export function isLedgerCategory(value: string): value is LedgerCategory {
-  return (LEDGER_CATEGORIES as readonly string[]).includes(value)
+/** @deprecated use type-specific defaults; kept for older call sites */
+export const LEDGER_CATEGORIES = DEFAULT_LEDGER_EXPENSE_CATEGORIES
+
+export function parseCategoryLines(raw: string | null | undefined): string[] {
+  if (!raw) return []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const line of raw.split(/\r?\n/)) {
+    const s = line.trim()
+    if (!s || seen.has(s)) continue
+    seen.add(s)
+    out.push(s)
+  }
+  return out
 }
 
-export function parseLedgerCategory(raw: unknown): LedgerCategory {
+export function formatCategoryLines(list: string[]): string {
+  return list.join('\n')
+}
+
+export function resolveLedgerCategories(
+  type: LedgerType,
+  company?: {
+    ledgerIncomeCategories?: string | null
+    ledgerExpenseCategories?: string | null
+  } | null
+): string[] {
+  if (type === 'INCOME') {
+    const custom = parseCategoryLines(company?.ledgerIncomeCategories)
+    return custom.length > 0 ? custom : [...DEFAULT_LEDGER_INCOME_CATEGORIES]
+  }
+  const custom = parseCategoryLines(company?.ledgerExpenseCategories)
+  return custom.length > 0 ? custom : [...DEFAULT_LEDGER_EXPENSE_CATEGORIES]
+}
+
+export function parseLedgerCategoryForType(
+  raw: unknown,
+  type: LedgerType,
+  company?: {
+    ledgerIncomeCategories?: string | null
+    ledgerExpenseCategories?: string | null
+  } | null
+): string {
   const s = String(raw || '').trim()
-  if (!isLedgerCategory(s)) throw new Error('請選擇有效分類')
+  if (!s) throw new Error('請選擇分類')
+  const allowed = resolveLedgerCategories(type, company)
+  if (!allowed.includes(s)) throw new Error('請選擇有效分類（須符合收入／支出清單）')
   return s
+}
+
+/** Normalize settings textarea: trim lines, drop empties, require at least one if provided. */
+export function normalizeCategorySettingsInput(raw: string): string | null {
+  const lines = parseCategoryLines(raw)
+  if (lines.length === 0) return null
+  return formatCategoryLines(lines)
 }

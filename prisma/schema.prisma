@@ -161,6 +161,15 @@ model CompanyProfile {
    * 關閉後仍可檢視／更新既有工作；ADMIN／FINANCE／QUOTER 不受此開關影響。
    */
   updaterCanCreateScheduleItems Boolean @default(true)
+  /**
+   * Ledger 收入分類（每行一項）。留空則用系統預設收入清單。
+   * 與支出分類分開；入帳時依類型只顯示對應清單。
+   */
+  ledgerIncomeCategories String?
+  /**
+   * Ledger 支出分類（每行一項）。留空則用系統預設支出清單。
+   */
+  ledgerExpenseCategories String?
   logoDataUrl     String? // data:image/...;base64
   watermarkDataUrl String?
   footerText      String?

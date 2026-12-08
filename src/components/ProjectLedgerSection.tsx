@@ -18,12 +18,16 @@ export default function ProjectLedgerSection({
   projectCode,
   projectTitle,
   canManage,
+  incomeCategories,
+  expenseCategories,
   entries,
 }: {
   projectId: string
   projectCode: string
   projectTitle: string
   canManage: boolean
+  incomeCategories: string[]
+  expenseCategories: string[]
   entries: ProjectLedgerRow[]
 }) {
   const projects: LedgerProjectOption[] = [
@@ -46,6 +50,8 @@ export default function ProjectLedgerSection({
           <CollapsibleCreatePanel buttonLabel="＋ 入帳">
             <LedgerEntryForm
               projects={projects}
+              incomeCategories={incomeCategories}
+              expenseCategories={expenseCategories}
               defaultProjectId={projectId}
               lockProject
             />

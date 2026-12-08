@@ -1,8 +1,7 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { createLedgerEntry } from '@/app/actions/finance'
-import { LEDGER_CATEGORIES } from '@/lib/ledger-categories'
 
 export type LedgerProjectOption = { id: string; code: string; title: string }
 
@@ -12,11 +11,15 @@ function todayHkInput() {
 
 export default function LedgerEntryForm({
   projects,
+  incomeCategories,
+  expenseCategories,
   defaultProjectId = '',
   lockProject = false,
   onCreated,
 }: {
   projects: LedgerProjectOption[]
+  incomeCategories: string[]
+  expenseCategories: string[]
   /** Pre-select project when opened from a project page. */
   defaultProjectId?: string
   /** When true, always link this project (no company toggle). */
@@ -25,7 +28,19 @@ export default function LedgerEntryForm({
 }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [type, setType] = useState<'INCOME' | 'EXPENSE'>('EXPENSE')
+  const [category, setCategory] = useState('')
   const [linkProject, setLinkProject] = useState(Boolean(defaultProjectId) || lockProject)
+
+  const categories = useMemo(
+    () => (type === 'INCOME' ? incomeCategories : expenseCategories),
+    [type, incomeCategories, expenseCategories]
+  )
+
+  function onTypeChange(next: 'INCOME' | 'EXPENSE') {
+    setType(next)
+    setCategory('')
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -33,9 +48,13 @@ export default function LedgerEntryForm({
     setError('')
     try {
       const fd = new FormData(e.currentTarget)
+      fd.set('type', type)
+      fd.set('category', category)
       fd.set('linkProject', linkProject || lockProject ? '1' : '0')
       await createLedgerEntry(fd)
       e.currentTarget.reset()
+      setType('EXPENSE')
+      setCategory('')
       setLinkProject(Boolean(defaultProjectId) || lockProject)
       onCreated?.()
     } catch (err) {
@@ -53,7 +72,8 @@ export default function LedgerEntryForm({
           <select
             name="type"
             required
-            defaultValue="EXPENSE"
+            value={type}
+            onChange={(e) => onTypeChange(e.target.value as 'INCOME' | 'EXPENSE')}
             className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
           >
             <option value="EXPENSE">支出</option>
@@ -61,10 +81,18 @@ export default function LedgerEntryForm({
           </select>
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-zinc-500">分類（必填）</span>
-          <select name="category" required className="w-full rounded-xl border border-zinc-200 px-3 py-2.5">
+          <span className="mb-1 block text-xs text-zinc-500">
+            分類（必填 · {type === 'INCOME' ? '收入' : '支出'}清單）
+          </span>
+          <select
+            name="category"
+            required
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+          >
             <option value="">選擇分類</option>
-            {LEDGER_CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
@@ -133,7 +161,7 @@ export default function LedgerEntryForm({
       </label>
 
       <p className="text-xs text-zinc-500">
-        客戶期數收款請在「應收」登記，勿在此重複記入收入。
+        客戶期數收款請在「應收」登記，勿在此重複記入收入。分類可於「本公司資料」設定增刪。
       </p>
 
       {error ? <p className="text-sm text-red-600">{error}</p> : null}

@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/auth'
 import { requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
+import { normalizeCategorySettingsInput } from '@/lib/ledger-categories'
 import type { Prisma } from '@prisma/client'
 
 async function ensureCompany() {
@@ -44,6 +45,12 @@ export async function saveCompanyProfile(formData: FormData) {
       String(formData.get('defaultPaymentNoticeTerms') || '').trim() || null,
     paymentNoticeWorkingDays: workingDays,
     footerText: String(formData.get('footerText') || '').trim() || null,
+    ledgerIncomeCategories: normalizeCategorySettingsInput(
+      String(formData.get('ledgerIncomeCategories') || '')
+    ),
+    ledgerExpenseCategories: normalizeCategorySettingsInput(
+      String(formData.get('ledgerExpenseCategories') || '')
+    ),
   }
 
   if (clearLogo) data.logoDataUrl = null
@@ -65,6 +72,7 @@ export async function saveCompanyProfile(formData: FormData) {
   revalidatePath('/settings/company')
   revalidatePath('/quotes')
   revalidatePath('/projects')
+  revalidatePath('/finance')
 }
 
 export async function getCompanyProfile() {
