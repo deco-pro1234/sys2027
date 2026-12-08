@@ -43,7 +43,7 @@ export default function FinanceReceivablesMonth({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={`/finance?month=${prevMonth}`}
+            href={`/finance?tab=receivables&month=${prevMonth}`}
             className="rounded-lg bg-zinc-100 px-2.5 py-1.5 text-xs font-semibold text-zinc-800"
           >
             ← 上月
@@ -53,12 +53,12 @@ export default function FinanceReceivablesMonth({
             value={monthValue}
             onChange={(e) => {
               const v = e.target.value
-              if (v) router.push(`/finance?month=${v}`)
+              if (v) router.push(`/finance?tab=receivables&month=${v}`)
             }}
             className="rounded-xl border border-zinc-200 px-3 py-1.5 text-sm"
           />
           <Link
-            href={`/finance?month=${nextMonth}`}
+            href={`/finance?tab=receivables&month=${nextMonth}`}
             className="rounded-lg bg-zinc-100 px-2.5 py-1.5 text-xs font-semibold text-zinc-800"
           >
             下月 →
