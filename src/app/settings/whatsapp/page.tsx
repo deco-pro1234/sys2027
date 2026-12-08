@@ -5,6 +5,10 @@ import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import WhatsAppOpsPanel from '@/components/WhatsAppOpsPanel'
 import WhatsAppGroupBindPanel from '@/components/WhatsAppGroupBindPanel'
+import {
+  extractInboundGroupJid,
+  inboundChatType,
+} from '@/lib/whatsapp/inbound-group-jid'
 
 export const dynamic = 'force-dynamic'
 
@@ -52,9 +56,16 @@ export default async function WhatsAppSettingsPage() {
     whatsappGroupJid: string | null
   }> = []
   let recentGroupJids: Array<{ jid: string; lastSeenAt: string; sampleText: string | null }> = []
+  let routedGroupJids: string[] = []
+  let inboundStats = {
+    total: 0,
+    groupCount: 0,
+    dmCount: 0,
+    lastAt: null as string | null,
+  }
   let dbError = ''
   try {
-    const [targetRows, company, projects, inboundRows] = await Promise.all([
+    const [targetRows, company, projects, inboundRows, inboundTotal] = await Promise.all([
       prisma.whatsAppTarget.findMany({ orderBy: [{ kind: 'asc' }, { label: 'asc' }] }),
       prisma.companyProfile.findUnique({
         where: { id: 'default' },
@@ -71,29 +82,32 @@ export default async function WhatsAppSettingsPage() {
         take: 120,
         select: { payload: true, createdAt: true },
       }),
+      prisma.inboundWhatsAppEvent.count(),
     ])
     targets = targetRows
     defaultGroupJid = company?.whatsappDefaultGroupJid ?? null
     projectGroups = projects
+    routedGroupJids = targetRows
+      .filter((t) => t.kind === 'GROUP' && t.enabled)
+      .map((t) => t.address.toLowerCase())
+
+    inboundStats.total = inboundTotal
+    if (inboundRows[0]) inboundStats.lastAt = inboundRows[0].createdAt.toISOString()
 
     const seen = new Map<string, { jid: string; lastSeenAt: string; sampleText: string | null }>()
     for (const row of inboundRows) {
-      const p = row.payload as {
-        chatType?: string
-        chatId?: string
-        text?: string | null
-      } | null
-      if (!p || p.chatType !== 'group') continue
-      const jid = String(p.chatId || '')
-        .trim()
-        .toLowerCase()
-      if (!jid.endsWith('@g.us') || seen.has(jid)) continue
+      const chatType = inboundChatType(row.payload)
+      if (chatType === 'group') inboundStats.groupCount += 1
+      else if (chatType === 'dm') inboundStats.dmCount += 1
+
+      const jid = extractInboundGroupJid(row.payload)
+      if (!jid || seen.has(jid) || seen.size >= 12) continue
+      const p = row.payload as { text?: string | null } | null
       seen.set(jid, {
         jid,
         lastSeenAt: row.createdAt.toISOString(),
-        sampleText: p.text ? String(p.text).slice(0, 40) : null,
+        sampleText: p?.text ? String(p.text).slice(0, 40) : null,
       })
-      if (seen.size >= 12) break
     }
     recentGroupJids = [...seen.values()]
   } catch (error) {
@@ -227,6 +241,8 @@ export default async function WhatsAppSettingsPage() {
         defaultGroupJid={defaultGroupJid}
         projects={projectGroups}
         recentGroupJids={recentGroupJids}
+        routedGroupJids={routedGroupJids}
+        inboundStats={inboundStats}
       />
 
       <WhatsAppOpsPanel />
