@@ -12,7 +12,7 @@ export const WHATSAPP_PILLAR_LABELS: Record<
 > = {
   remind: {
     title: '① 提醒',
-    blurb: '群組 D-5 工作預告；個人應收催收＋未完成事項日報；其餘財務變動／用戶變動／即時排程變更陸續補。',
+    blurb: '群組 D-7 工作預告；個人應收催收＋未完成事項日報；其餘財務變動／用戶變動／即時排程變更陸續補。',
   },
   pull: {
     title: '② 拉取',
@@ -35,7 +35,7 @@ export const PLANNED_WHATSAPP_SKILLS: PlannedWhatsAppSkill[] = [
   {
     pillar: 'remind',
     label: '群組：排程變更／日誌更新即時通知',
-    note: '開發中：而家有 D-5 日報；事件驅動稍後',
+    note: '開發中：而家有 D-7 日報；事件驅動稍後',
   },
   {
     pillar: 'remind',
