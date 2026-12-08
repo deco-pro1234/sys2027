@@ -3,7 +3,7 @@ import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { aiEnabled } from '@/lib/ai/config'
 import {
-  extractQuoteScopeFromImages,
+  extractQuoteScope,
   __quoteScopeOcrLimits,
 } from '@/lib/ai/quote-scope-ocr'
 import { recordOpsInteraction } from '@/lib/ops-log/write'
@@ -11,13 +11,13 @@ import { recordOpsInteraction } from '@/lib/ops-log/write'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-function bad(message: string, status = 400) {
-  return NextResponse.json({ ok: false, error: message }, { status })
+function bad(message: string, status = 400, extra?: Record<string, unknown>) {
+  return NextResponse.json({ ok: false, error: message, ...extra }, { status })
 }
 
 /**
- * Vision OCR: client work-scope images/PDF pages → quote line drafts.
- * Body: { files: [{ dataBase64, mimeType? }] }  (max MAX_PAGES)
+ * Vision / text OCR: client work-scope → quote line drafts.
+ * Body: { files?: [{ dataBase64, mimeType? }], text?: string }  (max MAX_PAGES images)
  */
 export async function POST(request: Request) {
   try {
@@ -33,7 +33,10 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       files?: Array<{ dataBase64?: string; mimeType?: string }>
       dataBase64?: string
+      text?: string
     }
+
+    const pastedText = String(body.text || '').trim()
 
     const fileParts =
       Array.isArray(body.files) && body.files.length
@@ -58,19 +61,37 @@ export async function POST(request: Request) {
       buffers.push(buffer)
     }
 
-    if (!buffers.length) return bad('請上載圖像或 PDF（轉圖後）')
+    if (!buffers.length && !pastedText) {
+      return bad('請貼上文字或上載圖像／PDF（轉圖後）')
+    }
 
-    const result = await extractQuoteScopeFromImages(buffers)
-    if (!result) {
+    const result = await extractQuoteScope({
+      buffers,
+      text: pastedText || undefined,
+    })
+
+    if (!result.ok) {
       recordOpsInteraction({
         channel: 'WEB',
         kind: 'WEB_QUOTE_OCR',
         outcome: 'FAILED',
         actorUserId: session.userId,
         path: '/api/quotes/scope-ocr',
-        narrative: `${session.name} 報價範圍 OCR 無模型回應`,
+        narrative: `${session.name} 報價範圍 OCR 失敗：${result.error}`,
+        metrics: {
+          detail: result.detail,
+          httpStatus: result.httpStatus,
+          pageCount: buffers.length,
+          hadText: Boolean(pastedText),
+        },
       })
-      return bad('辨識失敗或模型無回應，請人手填寫明細', 502)
+      return bad(
+        result.detail
+          ? `${result.error}（${result.detail.slice(0, 160)}）`
+          : result.error,
+        502,
+        { detail: result.detail }
+      )
     }
 
     recordOpsInteraction({
@@ -79,11 +100,13 @@ export async function POST(request: Request) {
       outcome: result.lines.length ? 'OK' : 'NEED_INFO',
       actorUserId: session.userId,
       path: '/api/quotes/scope-ocr',
-      narrative: `${session.name} 報價範圍 OCR：${result.lines.length} 行草稿（${buffers.length} 頁）`,
+      narrative: `${session.name} 報價範圍 OCR：${result.lines.length} 行草稿（${buffers.length} 頁${pastedText ? '+文字' : ''}）`,
       metrics: {
         lineCount: result.lines.length,
         pageCount: buffers.length,
         warningCount: result.warnings.length,
+        hadText: Boolean(pastedText),
+        hadTranscript: Boolean(result.transcribedText),
       },
     })
 
@@ -94,6 +117,8 @@ export async function POST(request: Request) {
       lines: result.lines,
       warnings: result.warnings,
       pageCount: buffers.length,
+      transcribedText: result.transcribedText || null,
+      partial: result.lines.length > 0 && result.warnings.length > 0,
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)

@@ -7,10 +7,19 @@ export type PreparedUpload = {
   dataBase64: string
 }
 
-const MAX_EDGE = 1400
-const JPEG_QUALITY = 0.78
+const DEFAULT_MAX_EDGE = 1400
+const DEFAULT_JPEG_QUALITY = 0.78
 const MAX_PAGES = 12
 const CONVERT_TIMEOUT_MS = 45000
+
+export type PrepareUploadOptions = {
+  /** Longest edge in px when resizing (default 1400). */
+  maxEdge?: number
+  /** JPEG quality 0–1 when canvas re-encoding (default 0.78). */
+  jpegQuality?: number
+  /** Skip canvas compress under this byte size (default 1.5MB). */
+  skipCompressUnderBytes?: number
+}
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -57,15 +66,15 @@ function dataUrlToPrepared(
   }
 }
 
-function fitSize(width: number, height: number) {
-  const scale = Math.min(1, MAX_EDGE / Math.max(width, height))
+function fitSize(width: number, height: number, maxEdge: number) {
+  const scale = Math.min(1, maxEdge / Math.max(width, height))
   return {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
   }
 }
 
-function canvasToJpegBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+function canvasToJpegBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
@@ -73,22 +82,28 @@ function canvasToJpegBlob(canvas: HTMLCanvasElement): Promise<Blob> {
         else resolve(blob)
       },
       'image/jpeg',
-      JPEG_QUALITY
+      quality
     )
   })
 }
 
-async function imageToPrepared(file: File): Promise<PreparedUpload> {
+async function imageToPrepared(
+  file: File,
+  opts?: PrepareUploadOptions
+): Promise<PreparedUpload> {
+  const maxEdge = opts?.maxEdge ?? DEFAULT_MAX_EDGE
+  const jpegQuality = opts?.jpegQuality ?? DEFAULT_JPEG_QUALITY
+  const skipUnder = opts?.skipCompressUnderBytes ?? 1.5 * 1024 * 1024
   const base = file.name.replace(/\.[^.]+$/, '') || 'drawing'
   // Small enough: skip canvas, just encode — avoids createImageBitmap hangs on some phones
-  if (file.size > 0 && file.size <= 1.5 * 1024 * 1024) {
+  if (file.size > 0 && file.size <= skipUnder) {
     const dataUrl = await readAsDataUrl(file)
     return dataUrlToPrepared(dataUrl, file.name, file.name, file.type || 'image/jpeg')
   }
 
   try {
     const bitmap = await createImageBitmap(file)
-    const size = fitSize(bitmap.width, bitmap.height)
+    const size = fitSize(bitmap.width, bitmap.height, maxEdge)
     const canvas = document.createElement('canvas')
     canvas.width = size.width
     canvas.height = size.height
@@ -98,7 +113,7 @@ async function imageToPrepared(file: File): Promise<PreparedUpload> {
     ctx.fillRect(0, 0, size.width, size.height)
     ctx.drawImage(bitmap, 0, 0, size.width, size.height)
     bitmap.close()
-    const blob = await canvasToJpegBlob(canvas)
+    const blob = await canvasToJpegBlob(canvas, jpegQuality)
     const dataUrl = await readAsDataUrl(blob)
     return dataUrlToPrepared(dataUrl, file.name, `${base}.jpg`, 'image/jpeg')
   } catch (err) {
@@ -118,7 +133,13 @@ async function assertPdfWorkerAvailable() {
   }
 }
 
-async function pdfToPrepared(file: File, onProgress?: (msg: string) => void): Promise<PreparedUpload[]> {
+async function pdfToPrepared(
+  file: File,
+  onProgress?: (msg: string) => void,
+  opts?: PrepareUploadOptions
+): Promise<PreparedUpload[]> {
+  const maxEdge = opts?.maxEdge ?? DEFAULT_MAX_EDGE
+  const jpegQuality = opts?.jpegQuality ?? DEFAULT_JPEG_QUALITY
   onProgress?.('載入 PDF 引擎…')
   await assertPdfWorkerAvailable()
   const pdfjs = await import('pdfjs-dist/build/pdf.mjs')
@@ -139,7 +160,7 @@ async function pdfToPrepared(file: File, onProgress?: (msg: string) => void): Pr
     onProgress?.(`轉檔 PDF 第 ${pageNum}/${pageCount} 頁…`)
     const page = await doc.getPage(pageNum)
     const viewport1 = page.getViewport({ scale: 1 })
-    const scale = Math.min(1.6, MAX_EDGE / Math.max(viewport1.width, viewport1.height))
+    const scale = Math.min(1.6, maxEdge / Math.max(viewport1.width, viewport1.height))
     const viewport = page.getViewport({ scale })
     const canvas = document.createElement('canvas')
     canvas.width = Math.ceil(viewport.width)
@@ -149,7 +170,7 @@ async function pdfToPrepared(file: File, onProgress?: (msg: string) => void): Pr
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     await page.render({ canvasContext: ctx, viewport, canvas }).promise
-    const blob = await canvasToJpegBlob(canvas)
+    const blob = await canvasToJpegBlob(canvas, jpegQuality)
     const dataUrl = await readAsDataUrl(blob)
     out.push(
       dataUrlToPrepared(
@@ -169,7 +190,8 @@ export type PrepareProgress = (message: string) => void
 /** Client convert with progress + timeout. Throws labeled convert-stage errors. */
 export async function prepareScheduleUploads(
   files: FileList | File[],
-  onProgress?: PrepareProgress
+  onProgress?: PrepareProgress,
+  opts?: PrepareUploadOptions
 ): Promise<PreparedUpload[]> {
   const list = Array.from(files)
   if (list.length === 0) return []
@@ -188,7 +210,11 @@ export async function prepareScheduleUploads(
       if (isPdf) {
         try {
           out.push(
-            ...(await pdfToPrepared(file, (m) => onProgress?.(`${m}（${file.name}）`)))
+            ...(await pdfToPrepared(
+              file,
+              (m) => onProgress?.(`${m}（${file.name}）`),
+              opts
+            ))
           )
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err)
@@ -198,7 +224,7 @@ export async function prepareScheduleUploads(
       }
       if (isImage) {
         try {
-          out.push(await imageToPrepared(file))
+          out.push(await imageToPrepared(file, opts))
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err)
           throw new Error(`【轉檔失敗】圖片：${msg}`)
