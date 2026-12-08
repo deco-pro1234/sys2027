@@ -153,8 +153,8 @@ export function buildProjectFinanceReport(opts: {
   const grossEstimate = roundMoney(contractTotal - ledgerExpense)
   const cashProfit = roundMoney(revenueRecognized - ledgerExpense)
 
+  // Keep payload JSON-serializable for Client Components (no Date / functions).
   return {
-    issuedAt,
     issuedAtLabel: formatHkDate(issuedAt),
     project: {
       ...opts.project,
@@ -180,7 +180,6 @@ export function buildProjectFinanceReport(opts: {
     revenueRecognized,
     grossEstimate,
     cashProfit,
-    formatHkd,
   }
 }
 
