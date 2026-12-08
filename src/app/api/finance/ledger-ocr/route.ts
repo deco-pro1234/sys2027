@@ -3,6 +3,7 @@ import { getSession } from '@/lib/auth'
 import { canCreateLedger } from '@/lib/roles'
 import { aiEnabled } from '@/lib/ai/config'
 import { extractLedgerFieldsFromImage } from '@/lib/ai/ledger-ocr'
+import { recordOpsInteraction } from '@/lib/ops-log/write'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -48,8 +49,30 @@ export async function POST(request: Request) {
 
     const result = await extractLedgerFieldsFromImage({ buffer, hintType })
     if (!result) {
+      recordOpsInteraction({
+        channel: 'WEB',
+        kind: 'WEB_LEDGER_OCR',
+        outcome: 'FAILED',
+        actorUserId: session.userId,
+        path: '/api/finance/ledger-ocr',
+        narrative: `${session.name} 收支 OCR 無模型回應`,
+      })
       return bad('辨識失敗或模型無回應，請人手填寫', 502)
     }
+
+    recordOpsInteraction({
+      channel: 'WEB',
+      kind: 'WEB_LEDGER_OCR',
+      outcome: 'OK',
+      actorUserId: session.userId,
+      path: '/api/finance/ledger-ocr',
+      narrative: `${session.name} 收支 OCR 成功（金額${result.amount != null ? '有' : '無'}／日期${result.date ? '有' : '無'}）`,
+      metrics: {
+        hasAmount: result.amount != null,
+        hasDate: Boolean(result.date),
+        hasNote: Boolean(result.note),
+      },
+    })
 
     return NextResponse.json({
       ok: true,

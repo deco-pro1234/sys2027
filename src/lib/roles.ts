@@ -23,6 +23,8 @@ const CAPABILITIES = {
   manageUsers: ['ADMIN'],
   manageCompany: ['ADMIN'],
   manageWhatsApp: ['ADMIN'],
+  /** 運作日誌／週檢討（僅管理員） */
+  viewOpsReview: ['ADMIN'],
 
   /** 公司／項目盈虧、Ledger 全覽、客戶應收彙總（業務員不可見） */
   viewFinance: ['ADMIN', 'FINANCE'],

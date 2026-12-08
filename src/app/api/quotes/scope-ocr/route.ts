@@ -6,6 +6,7 @@ import {
   extractQuoteScopeFromImages,
   __quoteScopeOcrLimits,
 } from '@/lib/ai/quote-scope-ocr'
+import { recordOpsInteraction } from '@/lib/ops-log/write'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -61,8 +62,30 @@ export async function POST(request: Request) {
 
     const result = await extractQuoteScopeFromImages(buffers)
     if (!result) {
+      recordOpsInteraction({
+        channel: 'WEB',
+        kind: 'WEB_QUOTE_OCR',
+        outcome: 'FAILED',
+        actorUserId: session.userId,
+        path: '/api/quotes/scope-ocr',
+        narrative: `${session.name} 報價範圍 OCR 無模型回應`,
+      })
       return bad('辨識失敗或模型無回應，請人手填寫明細', 502)
     }
+
+    recordOpsInteraction({
+      channel: 'WEB',
+      kind: 'WEB_QUOTE_OCR',
+      outcome: result.lines.length ? 'OK' : 'NEED_INFO',
+      actorUserId: session.userId,
+      path: '/api/quotes/scope-ocr',
+      narrative: `${session.name} 報價範圍 OCR：${result.lines.length} 行草稿（${buffers.length} 頁）`,
+      metrics: {
+        lineCount: result.lines.length,
+        pageCount: buffers.length,
+        warningCount: result.warnings.length,
+      },
+    })
 
     return NextResponse.json({
       ok: true,

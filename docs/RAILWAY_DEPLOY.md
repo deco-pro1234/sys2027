@@ -127,7 +127,9 @@ WhatsApp inbound URL（跟 Gateway 管理台註冊，Whatappbot 指引）：
 
 設定頁「設定 → WhatsApp」可同步 routing／探測 health。Cron：
 
-`POST /api/cron/reminders`（`Authorization: Bearer <CRON_SECRET>`）→ 應付應收日報＋財務變動日報＋排程群組 D-7 預告＋未完成事項日報。  
+`POST /api/cron/reminders`（`Authorization: Bearer <CRON_SECRET>`）→ 應付應收日報＋財務變動日報＋排程群組 D-7 預告＋未完成事項日報。
+
+`POST /api/cron/ops-review`（同上 secret；建議每週一）→ 聚合運作日誌產出上週檢討報告（無 OpenAI 則僅統計）。  
 另有寫入即推（唔經 cron）：排程／日誌 → 群組；報價／後加／封存／收支／用戶變動 → 財務員或管理員 DM（`src/lib/reminders/event-notify.ts`）。
 
 正式接駁文件：`docs/reference/whatappbot-integration-guide.pdf`

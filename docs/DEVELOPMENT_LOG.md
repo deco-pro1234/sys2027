@@ -17,6 +17,17 @@
 
 ---
 
+## 2026-12-09
+
+### 運作日誌＋週檢討（O1–O3）（2026-12-09）
+
+- 表：`OpsInteractionLog`／`OpsReviewReport`（migration `20261209010000_ops_interaction_log`）
+- 打點：WA `process-inbound`（指令／確認／取消／unknown…）；收支／報價 OCR API
+- 寫入：`recordOpsInteraction` fire-and-forget；禁密碼明文
+- 週報告：`POST /api/cron/ops-review`（`CRON_SECRET`）；先聚合統計，有 `OPENAI_API_KEY` 才加 AI 建議
+- 設定 →「運作日誌」僅 ADMIN（`viewOpsReview`）
+- **不做**：私人記事／閒聊；節奏＝上一個完整 HK 週；讀者＝管理員
+
 ## 2026-12-08
 
 ### AI：報價工程範圍 OCR（Phase A）（2026-12-09）
