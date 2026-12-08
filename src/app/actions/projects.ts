@@ -1,12 +1,22 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import type { ProjectStatus } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/auth'
 import { can, canCreateScheduleItem, requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
 import { resolveOwnerId } from '@/lib/staff'
 import { parseHkDatetimeLocal, scheduleKindLabel, SCHEDULE_KINDS } from '@/lib/schedule'
+import { PROJECT_STATUS_LABELS } from '@/lib/project-status'
+
+const PROJECT_STATUSES: ProjectStatus[] = ['ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED']
+
+function parseProjectStatus(raw: FormDataEntryValue | null): ProjectStatus {
+  const value = String(raw || '').trim() as ProjectStatus
+  if (!PROJECT_STATUSES.includes(value)) throw new Error('無效項目狀態')
+  return value
+}
 
 function readScheduleForm(formData: FormData) {
   const kindRaw = String(formData.get('kind') || 'OTHER').trim().toUpperCase()
@@ -96,6 +106,56 @@ export async function updateProjectOwner(projectId: string, formData: FormData) 
     summary: `項目負責人 → ${owner.name}`,
     actorId: session.userId,
     payload: { ownerId, previousOwnerId: project.ownerId },
+  })
+
+  revalidatePath(`/projects/${projectId}`)
+  revalidatePath('/projects')
+}
+
+/**
+ * Soft archive / lifecycle — never hard-delete projects.
+ * ADMIN／FINANCE only. COMPLETED／CANCELLED leave the default「進行中」列表.
+ */
+export async function updateProjectStatus(projectId: string, formData: FormData) {
+  const session = await requireSession()
+  if (!can(session, 'viewFinance') && !can(session, 'manageUsers')) {
+    throw new Error('權限不足（需財務／管理員變更項目狀態）')
+  }
+
+  const status = parseProjectStatus(formData.get('status'))
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    include: { order: { select: { id: true, status: true } } },
+  })
+  if (!project) throw new Error('項目不存在')
+  if (project.status === status) return
+
+  await prisma.$transaction(async (tx) => {
+    await tx.project.update({
+      where: { id: projectId },
+      data: {
+        status,
+        ...(status === 'COMPLETED' && !project.endDate ? { endDate: new Date() } : {}),
+      },
+    })
+    if (project.orderId) {
+      const orderStatus =
+        status === 'COMPLETED' ? 'COMPLETED' : status === 'CANCELLED' ? 'CANCELLED' : 'ACTIVE'
+      await tx.order.update({
+        where: { id: project.orderId },
+        data: { status: orderStatus },
+      })
+    }
+  })
+
+  await writeAudit({
+    entityType: 'Project',
+    entityId: projectId,
+    projectId,
+    action: 'STATUS',
+    summary: `項目狀態 ${PROJECT_STATUS_LABELS[project.status]} → ${PROJECT_STATUS_LABELS[status]}`,
+    actorId: session.userId,
+    payload: { from: project.status, to: status },
   })
 
   revalidatePath(`/projects/${projectId}`)

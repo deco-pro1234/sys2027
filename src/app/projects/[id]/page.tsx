@@ -10,12 +10,14 @@ import {
   parseProjectDetailTab,
   type ProjectDetailTab,
 } from '@/lib/project-detail-tabs'
+import { evaluateProjectCompletion, PROJECT_STATUS_LABELS } from '@/lib/project-status'
 import ProjectDetailTabNav from '@/components/ProjectDetailTabNav'
 import ProjectScheduleSection from '@/components/ProjectScheduleSection'
 import ProjectChangeOrderSection from '@/components/ProjectChangeOrderSection'
 import ProjectReceivablesSection from '@/components/ProjectReceivablesSection'
 import ProjectLogSection from '@/components/ProjectLogSection'
 import ProjectBillingProgress, { sumQuoteLines } from '@/components/ProjectBillingProgress'
+import ProjectStatusPanel from '@/components/ProjectStatusPanel'
 
 export const dynamic = 'force-dynamic'
 
@@ -100,6 +102,12 @@ export default async function ProjectDetailPage({
       amount: l.amount,
     })) || []
   const quoteTotalForBilling = sumQuoteLines(quoteLinesForBilling)
+  const canManageStatus = can(session, 'viewFinance') || can(session, 'manageUsers')
+  const completion = evaluateProjectCompletion({
+    scheduleItems: project.scheduleItems,
+    receivables: project.receivables,
+    changeOrders: project.changeOrders,
+  })
 
   const allowedTabs: ProjectDetailTab[] = ['overview', 'work']
   if (canManageChangeOrders) allowedTabs.push('changes')
@@ -134,13 +142,22 @@ export default async function ProjectDetailPage({
           <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{project.code}</p>
           <h1 className="mt-1 text-xl font-semibold text-zinc-900">{project.title}</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {project.status}
+            {PROJECT_STATUS_LABELS[project.status]}
             {project.owner ? ` · 負責人 ${project.owner.name}` : ''}
             {project.customer ? ` · ${project.customer.name}` : ''}
             {project.order && canSeeQuotes ? ` · 訂單 ${project.order.number}` : ''}
           </p>
         </div>
-        <Link href="/projects" className="rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-700">
+        <Link
+          href={
+            project.status === 'COMPLETED'
+              ? '/projects?filter=completed'
+              : project.status === 'CANCELLED'
+                ? '/projects?filter=cancelled'
+                : '/projects'
+          }
+          className="rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-700"
+        >
           ← 返回項目列表
         </Link>
       </div>
@@ -186,6 +203,13 @@ export default async function ProjectDetailPage({
 
       {activeTab === 'overview' ? (
         <div className="space-y-4">
+          <ProjectStatusPanel
+            projectId={project.id}
+            status={project.status}
+            canManageStatus={canManageStatus}
+            completion={completion}
+          />
+
           <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
             <h2 className="text-sm font-semibold text-zinc-900">本公司負責人（可按進程更換）</h2>
             <dl className="mt-3 space-y-2 text-zinc-600">
