@@ -10,6 +10,7 @@ import {
   setPendingAction,
 } from '@/lib/whatsapp/pending'
 import { analyzeWhatsAppText } from '@/lib/whatsapp/ai/analyze'
+import { polishWhatsAppReply } from '@/lib/whatsapp/ai/polish'
 import { getSkill } from '@/lib/whatsapp/skills/registry'
 import { buildHelpReply } from '@/lib/whatsapp/help-guide'
 import type { SessionUser } from '@/lib/auth'
@@ -28,10 +29,11 @@ async function reply(to: string, text: string, eventId: string) {
   if (!process.env.WA_PROJECT_TOKEN?.trim()) {
     return { ok: false as const, skipped: true as const, error: 'WA_PROJECT_TOKEN missing' }
   }
+  const polished = await polishWhatsAppReply(text)
   try {
     const res = await sendTextMessage({
       to,
-      text,
+      text: polished,
       idempotencyKey: `inbound-reply:${eventId}:${randomUUID().slice(0, 8)}`,
       priority: 'conversation',
     })
@@ -123,7 +125,16 @@ export async function processInboundEvent(payload: InboundPayload) {
         : typeof focusRaw === 'string'
           ? (focusRaw as Parameters<typeof buildHelpReply>[1])
           : undefined
-    await reply(address, buildHelpReply(actor, focus, { phoneDigits: address }), eventId)
+    const guide = buildHelpReply(actor, focus, { phoneDigits: address })
+    const text =
+      analysis.intent === 'unknown'
+        ? [
+            '未能對應系統指令（本助手只處理營運指令，不提供閒聊／私人記事）。',
+            '',
+            guide,
+          ].join('\n')
+        : guide
+    await reply(address, text, eventId)
     return { handled: true, reason: analysis.intent }
   }
 
