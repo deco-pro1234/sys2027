@@ -10,9 +10,8 @@ import FinanceReceivablesMonth from '@/components/FinanceReceivablesMonth'
 import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
 import FinancePayablesPanel from '@/components/FinancePayablesPanel'
 import FinanceTabNav from '@/components/FinanceTabNav'
-import FinanceCategorySettingsForm, {
-  resolveInitialCategoryLists,
-} from '@/components/FinanceCategorySettingsForm'
+import FinanceCategorySettingsForm from '@/components/FinanceCategorySettingsForm'
+import { resolveInitialCategoryLists } from '@/lib/ledger-categories'
 import {
   listOpenPayables,
   sumOpenPayables,
