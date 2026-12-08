@@ -639,6 +639,22 @@ model WhatsAppPendingAction {
   @@index([expiresAt])
 }
 
+/**
+ * Short rolling dialog for intent AI (last few user/assistant turns).
+ * Not a private journal — ops command context only; TTL ~30 minutes.
+ */
+model WhatsAppDialogContext {
+  address   String   @id
+  userId    String
+  /** [{ role: 'user'|'assistant', text: string, intent?: string, at: ISO }] */
+  turnsJson Json
+  expiresAt DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
 /** Channel for ops interaction telemetry (not private journal). */
 enum OpsChannel {
   WEB
