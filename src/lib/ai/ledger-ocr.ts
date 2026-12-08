@@ -84,7 +84,7 @@ export async function extractLedgerFieldsFromImage(input: {
 - other: string 可選，其他有用字（發票號、付款方式等）
 不要虛構金額或日期。${hint}`
 
-  const models = visionModelFallbackChain(visionModel)
+  const models = visionModelFallbackChain(visionModel, aiBaseUrl())
   for (const model of models) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 25000)

@@ -267,7 +267,7 @@ async function transcribeImages(dataUrls: string[]): Promise<
   { ok: true; text: string; warnings: string[] } | QuoteScopeOcrFailure
 > {
   const visionModel = await resolveAiVisionModel()
-  const [primary, ...fallbacks] = visionModelFallbackChain(visionModel)
+  const [primary, ...fallbacks] = visionModelFallbackChain(visionModel, aiBaseUrl())
   const system = `你是香港活動製作／舞台／展覽工程公司的「商業報價草稿」抄錄器。輸入是客戶工程範圍清單或通訊截圖，用途僅限內部報價單起草。只輸出 JSON：
 {"text":"完整抄錄的繁中／英文原文（保留日期、尺寸、括號價錢、粵語口語）","warnings":["看不清之處"]}
 規則：盡量逐字抄錄工程項目、數量、尺寸、價錢；多圖按順序合併，用空行分隔；不要改寫成正式報價；不要虛構看不清的字；不要輸出與工程無關的閒聊。`
@@ -352,7 +352,7 @@ export async function extractQuoteScope(input: {
     if (!ocr.ok) {
       // Fallback: single-shot vision structure (older path) before giving up.
       const visionModel = await resolveAiVisionModel()
-      const [primary, ...fallbacks] = visionModelFallbackChain(visionModel)
+      const [primary, ...fallbacks] = visionModelFallbackChain(visionModel, aiBaseUrl())
       const fallback = await chatJson({
         model: primary,
         system: DOMAIN_SYSTEM,
