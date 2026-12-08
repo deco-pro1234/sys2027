@@ -6,6 +6,7 @@ export const FINANCE_TABS = [
   'payables',
   'my-entries',
   'reports',
+  'categories',
 ] as const
 
 export type FinanceTab = (typeof FINANCE_TABS)[number]
@@ -18,6 +19,7 @@ export const FINANCE_TAB_LABELS: Record<FinanceTab, string> = {
   payables: '應付款',
   'my-entries': '我的帳目',
   reports: '財務報表',
+  categories: '分類設置',
 }
 
 export function parseFinanceTab(

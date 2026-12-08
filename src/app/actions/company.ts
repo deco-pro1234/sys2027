@@ -75,6 +75,42 @@ export async function saveCompanyProfile(formData: FormData) {
   revalidatePath('/finance')
 }
 
+/** Finance-level: edit Ledger income/expense category lists only. */
+export async function saveLedgerCategories(formData: FormData) {
+  const session = await requireSession()
+  requireCapability(session, 'manageFinance')
+  await ensureCompany()
+
+  const income = normalizeCategorySettingsInput(
+    String(formData.get('ledgerIncomeCategories') || '')
+  )
+  const expense = normalizeCategorySettingsInput(
+    String(formData.get('ledgerExpenseCategories') || '')
+  )
+  if (!income) throw new Error('請至少保留一個收入分類')
+  if (!expense) throw new Error('請至少保留一個支出分類')
+
+  await prisma.companyProfile.update({
+    where: { id: 'default' },
+    data: {
+      ledgerIncomeCategories: income,
+      ledgerExpenseCategories: expense,
+    },
+  })
+
+  await writeAudit({
+    entityType: 'CompanyProfile',
+    entityId: 'default',
+    action: 'UPDATE',
+    summary: '更新 Ledger 收入／支出分類',
+    actorId: session.userId,
+  })
+
+  revalidatePath('/finance')
+  revalidatePath('/settings/company')
+  revalidatePath('/projects')
+}
+
 export async function getCompanyProfile() {
   return ensureCompany()
 }
