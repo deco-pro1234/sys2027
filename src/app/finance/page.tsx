@@ -3,8 +3,10 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
-import { formatHkd } from '@/lib/money'
+import { formatHkd, roundMoney } from '@/lib/money'
+import { formatHkDate } from '@/lib/working-days'
 import FinanceReceivablesMonth from '@/components/FinanceReceivablesMonth'
+import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
 import {
   hkMonthRange,
   listOverdueReceivablesBefore,
@@ -32,19 +34,69 @@ export default async function FinancePage({
   const { from, to } = hkMonthRange(year, month)
   const prev = shiftMonth(year, month, -1)
   const next = shiftMonth(year, month, 1)
+  const canManage = can(session, 'manageFinance')
 
   let income = 0
   let expense = 0
+  let projectIncome = 0
+  let projectExpense = 0
+  let companyIncome = 0
+  let companyExpense = 0
   let dbError = ''
   let dueInMonth: Awaited<ReturnType<typeof listReceivablesDueInRange>> = []
   let overdueBefore: Awaited<ReturnType<typeof listOverdueReceivablesBefore>> = []
+  let ledgerRows: {
+    id: string
+    type: 'INCOME' | 'EXPENSE'
+    dateLabel: string
+    amount: number
+    category: string | null
+    note: string | null
+    project: { id: string; code: string; title: string } | null
+  }[] = []
+  let projectOptions: { id: string; code: string; title: string }[] = []
 
   try {
-    const entries = await prisma.ledgerEntry.findMany({ select: { type: true, amount: true } })
+    const entries = await prisma.ledgerEntry.findMany({
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      take: 80,
+      include: { project: { select: { id: true, code: true, title: true } } },
+    })
     for (const e of entries) {
-      if (e.type === 'INCOME') income += e.amount
-      else expense += e.amount
+      if (e.type === 'INCOME') {
+        income += e.amount
+        if (e.projectId) projectIncome += e.amount
+        else companyIncome += e.amount
+      } else {
+        expense += e.amount
+        if (e.projectId) projectExpense += e.amount
+        else companyExpense += e.amount
+      }
     }
+    income = roundMoney(income)
+    expense = roundMoney(expense)
+    projectIncome = roundMoney(projectIncome)
+    projectExpense = roundMoney(projectExpense)
+    companyIncome = roundMoney(companyIncome)
+    companyExpense = roundMoney(companyExpense)
+
+    ledgerRows = entries.map((e) => ({
+      id: e.id,
+      type: e.type,
+      dateLabel: formatHkDate(e.date),
+      amount: e.amount,
+      category: e.category,
+      note: e.note,
+      project: e.project,
+    }))
+
+    projectOptions = await prisma.project.findMany({
+      where: { status: { in: ['ACTIVE', 'ON_HOLD'] } },
+      orderBy: { updatedAt: 'desc' },
+      take: 200,
+      select: { id: true, code: true, title: true },
+    })
+
     dueInMonth = await listReceivablesDueInRange(from, to)
     overdueBefore = await listOverdueReceivablesBefore(from)
   } catch (error) {
@@ -56,7 +108,7 @@ export default async function FinancePage({
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">財務</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          全局收支總覽；下方「應收款預算」按各項目付款期數之應付日期匯總（與項目應收／付款通知同一資料）。
+          Ledger 收支（分類＋可選項目）與應收款預算；客戶期數收款在項目「應收」登記。
         </p>
       </div>
 
@@ -68,20 +120,36 @@ export default async function FinancePage({
         <>
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">總收入</div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                Ledger 總收入
+              </div>
               <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(income)}</div>
             </div>
             <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">總支出</div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                Ledger 總支出
+              </div>
               <div className="mt-2 text-xl font-semibold text-zinc-900">{formatHkd(expense)}</div>
             </div>
             <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">結餘</div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                Ledger 結餘
+              </div>
               <div className="mt-2 text-xl font-semibold text-zinc-900">
                 {formatHkd(income - expense)}
               </div>
             </div>
           </div>
+
+          <FinanceLedgerPanel
+            canManage={canManage}
+            projects={projectOptions}
+            entries={ledgerRows}
+            projectIncome={projectIncome}
+            projectExpense={projectExpense}
+            companyIncome={companyIncome}
+            companyExpense={companyExpense}
+          />
 
           <FinanceReceivablesMonth
             monthValue={monthInputValue(year, month)}
@@ -95,11 +163,11 @@ export default async function FinancePage({
           />
 
           <p className="text-xs text-zinc-500">
-            登記實收、更新已付金額屬下一期功能；而家可先用應付日同{' '}
+            應收尚欠預算來自各項目付款期數；實收請到{' '}
             <Link href="/projects" className="underline">
-              項目付款通知
+              項目 → 應收
             </Link>{' '}
-            做預算同催繳。
+            登記。
           </p>
         </>
       )}

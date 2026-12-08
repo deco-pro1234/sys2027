@@ -62,7 +62,7 @@ Greenfield 工程作業系統，主線：
 | **2** | 手機 UI、聯絡人、公司、模版、期數、PDF、四角色 | ✅ 完成 |
 | **3** | 工作排程＋後加／減單（含 PDF／可改條款） | ✅ 完成 |
 | **3b** | 全站排程總覽（列表／月曆／雙 PDF；提醒渠道預留） | ✅ 完成 |
-| **4** | 收款入帳、收支／應收深 UI、項目財務總結 | ⬜ **下一期** |
+| **4** | 收款入帳、收支／應收深 UI、項目財務總結 | 🟢 **Web 已打通**（WA 暫停） |
 | **5** | WhatsApp 催收上線＋多意圖指令（入帳／項目更新等） | 🟡 骨架已做，未打通營運 |
 | **6+** | AI 報價／時序草稿等（資料夠才做） | ⬜ 未開始 |
 
@@ -100,11 +100,12 @@ Greenfield 工程作業系統，主線：
 
 建議範圍：
 
-1. 項目／財務頁：**登記收款**（對應 Receivable／Payment）⬜
-2. 收支 Ledger 入帳 UI（**雙歸屬**：項目／公司恆常）⬜ — 見下方「Ledger 歸屬設計」
+1. 項目／財務頁：**登記收款**（對應 Receivable／Payment）✅ `recordPayment`
+2. 收支 Ledger 入帳 UI（**分類必填 + 可選項目關聯**）✅ `/finance`＋項目應收 tab — 見下方「Ledger 歸屬設計」
 3. 項目財務總結報告 PDF：應收／已收／未收／支出／粗利估算 ✅（`/projects/[id]/finance-report/print`；支出需先有 Ledger）
-4. 應收狀態與逾期展示；與 cron 提醒銜接（月視圖＋付款通知已有）
-5. （可選）`SCHEDULE_DUE` cron 真正出站＋ Resend email
+4. 應收狀態與逾期展示；與 cron 提醒銜接（月視圖＋付款通知已有）✅
+5. （可選）`SCHEDULE_DUE` cron 真正出站＋ Resend email ⬜
+6. WhatsApp 接收款／入帳：**暫停**至本 Phase Web 穩後再一併做
 
 #### Ledger 歸屬設計（2026-12-08 決策備忘 — 開工必讀）
 
@@ -211,10 +212,10 @@ B. 收支 Ledger（每筆都有 category）：
 
 ## 6. 建議下一步（優先序）
 
-1. **Phase 4**：按「Ledger 歸屬設計」做收款＋雙歸屬入帳（Web 先打通；假項目方案已否決）
-2. **WhatsApp 營運打通**：填 token／webhook、白名單真機測「新建聯絡人」
+1. **Phase 4（進行中）**：收款＋Ledger 分類／項目關聯入帳（Web）— **優先完成**
+2. **WhatsApp：暫停** — 待 Phase 4 完成後再一併接 `recordPayment`／入帳技能與營運打通（用戶 2026-12-08）
 3. **排程提醒**：`SCHEDULE_DUE` → WhatsApp；EMAIL → Resend（env 已預留）
-4. **WA 固定指令後備**＋技能：項目更新 → 應收收款（接 Phase 4 `recordPayment`）
+4. Phase 4 完成後：WA 固定指令後備＋收款／項目更新技能共用 Web actions
 
 ---
 
