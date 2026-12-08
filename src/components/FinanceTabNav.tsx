@@ -18,7 +18,7 @@ export default function FinanceTabNav({
 }) {
   return (
     <nav
-      className="sticky top-0 z-10 -mx-1 overflow-x-auto bg-zinc-50/95 px-1 py-2 backdrop-blur"
+      className="sticky top-0 z-10 -mx-1 overflow-x-auto bg-[color:var(--area-nav-bg)]/95 px-1 py-2 backdrop-blur"
       aria-label="財務分類"
     >
       <ul className="flex min-w-max gap-1 border-b border-zinc-200">

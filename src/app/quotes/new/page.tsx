@@ -14,12 +14,11 @@ export default async function NewQuotePage() {
   if (!session) redirect('/login')
   if (!can(session, 'manageQuotes')) redirect('/')
 
-  const [customers, templates, company, staff] = await Promise.all([
+  const [customers, company, staff] = await Promise.all([
     prisma.customer.findMany({
       orderBy: { name: 'asc' },
       select: { id: true, name: true, phone: true, companyName: true },
     }),
-    prisma.quoteTemplate.findMany({ orderBy: [{ isDefault: 'desc' }, { name: 'asc' }] }),
     prisma.companyProfile.findUnique({ where: { id: 'default' } }),
     listStaffOptions(),
   ])
@@ -39,7 +38,6 @@ export default async function NewQuotePage() {
         action={createQuote}
         submitLabel="建立報價"
         customers={customers}
-        templates={templates}
         staff={staff}
         defaultOwnerId={session.userId}
         defaultTerms={company?.defaultTerms}

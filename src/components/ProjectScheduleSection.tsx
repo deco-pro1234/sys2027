@@ -11,6 +11,7 @@ import {
   toggleProjectScheduleComplete,
   updateProjectScheduleItem,
 } from '@/app/actions/projects'
+import IconTrash from '@/components/IconTrash'
 import { prepareScheduleUploads } from '@/lib/media/client-webp'
 import {
   formatHkRange,
@@ -202,13 +203,15 @@ function AttachmentPanel({
                   <button
                     type="button"
                     disabled={pending}
-                    className="shrink-0 text-[10px] font-semibold text-red-600"
+                    className="btn-danger-ghost inline-flex shrink-0 items-center justify-center"
                     onClick={() => {
                       if (!window.confirm('刪除此附件？')) return
                       onDelete(att.id)
                     }}
+                    aria-label="刪除附件"
+                    title="刪除附件"
                   >
-                    刪
+                    <IconTrash className="h-3.5 w-3.5" />
                   </button>
                 ) : null}
               </div>

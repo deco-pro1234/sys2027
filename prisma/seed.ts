@@ -38,19 +38,6 @@ async function main() {
     },
   })
 
-  const templateCount = await prisma.quoteTemplate.count()
-  if (templateCount === 0) {
-    await prisma.quoteTemplate.create({
-      data: {
-        name: '標準裝修報價',
-        isDefault: true,
-        terms:
-          '1. 報價有效期 14 日。\n2. 材料以同等或以上規格為準。\n3. 工期按現場實際情況調整，雙方另行確認。',
-        paymentMethod: '銀行轉帳或支票；詳見付款期數。',
-      },
-    })
-  }
-
   const customer = await prisma.customer.upsert({
     where: { id: '00000000-0000-4000-8000-000000000001' },
     update: {

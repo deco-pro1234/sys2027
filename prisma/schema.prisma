@@ -183,18 +183,6 @@ model CompanyProfile {
   updatedAt       DateTime @updatedAt
 }
 
-/** 報價模版（條款／付款方法等可重用文字） */
-model QuoteTemplate {
-  id            String   @id @default(uuid())
-  name          String
-  terms         String? // 條款細則
-  paymentMethod String? // 付款方法說明
-  notes         String?
-  isDefault     Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-}
-
 model Quote {
   id              String      @id @default(uuid())
   number          String      @unique
@@ -202,11 +190,10 @@ model Quote {
   status          QuoteStatus @default(DRAFT)
   currency        String      @default("HKD")
   notes           String?
-  terms           String? // 本單條款（可來自模版）
+  terms           String? // 本單條款（公司預設或本單覆寫）
   paymentMethod   String? // 本單付款方法說明
   validUntil      DateTime?
   customerId      String?
-  templateId      String?
   createdById     String
   /** 本公司本階段負責人（可與建立者不同；轉訂單時可再換） */
   ownerId         String?

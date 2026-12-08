@@ -32,12 +32,11 @@ export default async function EditQuotePage({
     redirect(`/quotes/${id}`)
   }
 
-  const [customers, templates, company, staff] = await Promise.all([
+  const [customers, company, staff] = await Promise.all([
     prisma.customer.findMany({
       orderBy: { name: 'asc' },
       select: { id: true, name: true, phone: true, companyName: true },
     }),
-    prisma.quoteTemplate.findMany({ orderBy: [{ isDefault: 'desc' }, { name: 'asc' }] }),
     prisma.companyProfile.findUnique({ where: { id: 'default' } }),
     listStaffOptions(),
   ])
@@ -62,7 +61,6 @@ export default async function EditQuotePage({
         action={save}
         submitLabel="儲存變更"
         customers={customers}
-        templates={templates}
         staff={staff}
         defaultOwnerId={quote.ownerId || quote.createdById}
         defaultTerms={company?.defaultTerms}
@@ -72,7 +70,6 @@ export default async function EditQuotePage({
           notes: quote.notes,
           terms: quote.terms,
           paymentMethod: quote.paymentMethod,
-          templateId: quote.templateId,
           customerId: quote.customerId,
           customerName: quote.customer?.name || '',
           customerPhone: quote.customer?.phone || '',

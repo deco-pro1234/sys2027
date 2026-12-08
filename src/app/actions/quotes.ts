@@ -91,7 +91,6 @@ export async function createQuote(formData: FormData) {
   const notes = String(formData.get('notes') || '').trim()
   const terms = String(formData.get('terms') || '').trim()
   const paymentMethod = String(formData.get('paymentMethod') || '').trim()
-  const templateId = String(formData.get('templateId') || '').trim() || null
   const lines = parseLines(formData.get('linesJson'))
   if (!title) throw new Error('請填寫報價標題')
   if (lines.length === 0) throw new Error('請至少新增一行明細')
@@ -120,7 +119,6 @@ export async function createQuote(formData: FormData) {
       notes: notes || null,
       terms: terms || null,
       paymentMethod: paymentMethod || null,
-      templateId,
       status: 'DRAFT',
       customerId,
       createdById: session.userId,
@@ -166,7 +164,6 @@ export async function updateQuote(quoteId: string, formData: FormData) {
   const notes = String(formData.get('notes') || '').trim()
   const terms = String(formData.get('terms') || '').trim()
   const paymentMethod = String(formData.get('paymentMethod') || '').trim()
-  const templateId = String(formData.get('templateId') || '').trim() || null
   const lines = parseLines(formData.get('linesJson'))
   if (!title) throw new Error('請填寫報價標題')
   if (lines.length === 0) throw new Error('請至少新增一行明細')
@@ -199,7 +196,6 @@ export async function updateQuote(quoteId: string, formData: FormData) {
         notes: notes || null,
         terms: terms || null,
         paymentMethod: paymentMethod || null,
-        templateId,
         customerId,
         ownerId,
         lines: {

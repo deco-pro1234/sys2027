@@ -21,10 +21,10 @@ export default async function CompanySettingsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold text-zinc-900">本公司資料</h1>
+        <h2 className="text-base font-semibold text-zinc-900">本公司資料</h2>
         <p className="mt-1 text-sm text-zinc-500">
-          用於報價／後加單／付款通知文件名頭、頁尾、預設條款、付款資料、水印，以及 Ledger
-          收入／支出分類。
+          用於報價／後加單／付款通知文件名頭、頁尾、預設條款、付款資料、水印。Ledger
+          分類亦可在財務「分類設置」調整。
         </p>
       </div>
       <CompanySettingsForm action={saveCompanyProfile} initial={profile} />
