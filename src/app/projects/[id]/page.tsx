@@ -8,6 +8,7 @@ import { listStaffOptions } from '@/lib/staff'
 import { addProjectUpdate, updateProjectOwner } from '@/app/actions/projects'
 import ProjectScheduleSection from '@/components/ProjectScheduleSection'
 import ProjectChangeOrderSection from '@/components/ProjectChangeOrderSection'
+import ProjectReceivablesSection from '@/components/ProjectReceivablesSection'
 
 export const dynamic = 'force-dynamic'
 
@@ -277,26 +278,18 @@ export default async function ProjectDetailPage({
       </section>
 
       {canSeeFinance ? (
-        <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <h2 className="text-sm font-semibold text-zinc-900">應收帳（依報價期數）</h2>
-          {project.receivables.length === 0 ? (
-            <p className="mt-2 text-sm text-zinc-500">尚無應收</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-zinc-100 text-sm">
-              {project.receivables.map((r) => (
-                <li key={r.id} className="flex justify-between gap-3 py-2">
-                  <span>
-                    {r.label}
-                    <span className="ml-2 text-xs text-zinc-400">{r.status}</span>
-                  </span>
-                  <span className="font-medium">
-                    {formatHkd(r.paidAmount)} / {formatHkd(r.amount)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <ProjectReceivablesSection
+          projectId={project.id}
+          canEditDueDates={can(session, 'manageFinance')}
+          items={project.receivables.map((r) => ({
+            id: r.id,
+            label: r.label,
+            status: r.status,
+            amount: r.amount,
+            paidAmount: r.paidAmount,
+            dueDate: r.dueDate ? r.dueDate.toISOString() : null,
+          }))}
+        />
       ) : null}
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">

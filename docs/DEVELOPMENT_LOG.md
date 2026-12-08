@@ -19,6 +19,13 @@
 
 ## 2026-12-08
 
+### 付款通知 Payment Notice
+
+- 項目應收：各期應付日期可改；確認報價時各期自動帶應付日（+7、+37…）
+- `/projects/[id]/payment-notice/print`：中英付款通知（已到期未付／未到期餘數）
+- 獨立條款（`{{N}}` 工作日）；公司預設 `defaultPaymentNoticeTerms`、`paymentNoticeWorkingDays`
+- migration `20261208090000_payment_notice_terms`
+
 ### 工作附件 WebP ＋ 單項工作 PDF
 
 - `Attachment.scheduleItemId`：每項工作可上傳施工圖

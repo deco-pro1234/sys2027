@@ -152,6 +152,10 @@ model CompanyProfile {
   defaultTerms    String? // 預設條款細則
   /** 後加／減單文件預設條款（建立時帶入，每張單可改） */
   defaultChangeOrderTerms String?
+  /** 付款通知預設條款（中英；可用 {{N}} 代入工作日數） */
+  defaultPaymentNoticeTerms String?
+  /** 付款通知：發出後須於幾個工作日內支付逾期款（預設 7） */
+  paymentNoticeWorkingDays Int @default(7)
   logoDataUrl     String? // data:image/...;base64
   watermarkDataUrl String?
   footerText      String?

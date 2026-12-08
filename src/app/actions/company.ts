@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/auth'
 import { requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
+import type { Prisma } from '@prisma/client'
 
 async function ensureCompany() {
   return prisma.companyProfile.upsert({
@@ -24,7 +25,12 @@ export async function saveCompanyProfile(formData: FormData) {
   const clearLogo = formData.get('clearLogo') === '1'
   const clearWatermark = formData.get('clearWatermark') === '1'
 
-  const data: Record<string, string | null> = {
+  const workingDaysRaw = String(formData.get('paymentNoticeWorkingDays') || '').trim()
+  const workingDays = workingDaysRaw
+    ? Math.min(60, Math.max(1, Math.round(Number(workingDaysRaw)) || 7))
+    : 7
+
+  const data: Prisma.CompanyProfileUpdateInput = {
     companyName: String(formData.get('companyName') || '').trim(),
     tagline: String(formData.get('tagline') || '').trim() || null,
     address: String(formData.get('address') || '').trim() || null,
@@ -34,6 +40,9 @@ export async function saveCompanyProfile(formData: FormData) {
     bankInfo: String(formData.get('bankInfo') || '').trim() || null,
     defaultTerms: String(formData.get('defaultTerms') || '').trim() || null,
     defaultChangeOrderTerms: String(formData.get('defaultChangeOrderTerms') || '').trim() || null,
+    defaultPaymentNoticeTerms:
+      String(formData.get('defaultPaymentNoticeTerms') || '').trim() || null,
+    paymentNoticeWorkingDays: workingDays,
     footerText: String(formData.get('footerText') || '').trim() || null,
   }
 
@@ -55,6 +64,7 @@ export async function saveCompanyProfile(formData: FormData) {
 
   revalidatePath('/settings/company')
   revalidatePath('/quotes')
+  revalidatePath('/projects')
 }
 
 export async function getCompanyProfile() {

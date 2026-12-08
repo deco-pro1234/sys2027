@@ -13,6 +13,8 @@ type Profile = {
   bankInfo: string | null
   defaultTerms: string | null
   defaultChangeOrderTerms: string | null
+  defaultPaymentNoticeTerms: string | null
+  paymentNoticeWorkingDays: number
   footerText: string | null
   logoDataUrl: string | null
   watermarkDataUrl: string | null
@@ -158,6 +160,36 @@ export default function CompanySettingsForm({ action, initial }: Props) {
         <p className="mt-1 text-[11px] text-zinc-500">
           用於後加單 PDF「變更條款」區塊。可在公司層改默認，亦可每張單覆寫。
         </p>
+      </div>
+
+      <div>
+        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          預設付款通知條款（中英）
+        </label>
+        <textarea
+          name="defaultPaymentNoticeTerms"
+          defaultValue={initial.defaultPaymentNoticeTerms || ''}
+          rows={8}
+          placeholder="留空則用系統內建中英條款；可用 {{N}} 代表工作日數。"
+          className={inputClass}
+        />
+        <p className="mt-1 text-[11px] text-zinc-500">
+          用於項目「付款通知」PDF。發出後須於 N 個工作日內支付逾期款等條款可在此改默認。
+        </p>
+      </div>
+
+      <div>
+        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          付款通知：逾期款工作日數 N
+        </label>
+        <input
+          type="number"
+          name="paymentNoticeWorkingDays"
+          min={1}
+          max={60}
+          defaultValue={initial.paymentNoticeWorkingDays ?? 7}
+          className={inputClass}
+        />
       </div>
 
       <div>

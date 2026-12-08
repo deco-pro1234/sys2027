@@ -340,9 +340,13 @@ export async function acceptQuote(quoteId: string, formData?: FormData) {
       })
     }
 
+    // Each instalment gets a due date so Payment Notice can classify overdue vs upcoming.
+    // 1st: +7 calendar days; later: +7 + 30*i days (editable later on project).
+    const acceptNow = Date.now()
     for (let i = 0; i < installments.length; i++) {
       const item = installments[i]
       if (item.amount <= 0) continue
+      const offsetDays = 7 + i * 30
       await tx.receivable.create({
         data: {
           projectId: project.id,
@@ -350,8 +354,7 @@ export async function acceptQuote(quoteId: string, formData?: FormData) {
           label: `${item.label}（${item.percent}%）`,
           amount: roundMoney(item.amount),
           status: 'DUE',
-          dueDate:
-            i === 0 ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) : null,
+          dueDate: new Date(acceptNow + offsetDays * 24 * 60 * 60 * 1000),
         },
       })
     }
