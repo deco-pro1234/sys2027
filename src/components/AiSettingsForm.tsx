@@ -118,11 +118,11 @@ export default function AiSettingsForm({
 {`OPENAI_API_KEY=sk-or-v1-…
 OPENAI_BASE_URL=https://openrouter.ai/api/v1
 OPENAI_MODEL=openai/gpt-4o-mini
-OPENAI_VISION_MODEL=qwen/qwen3-vl-32b-instruct`}
+OPENAI_VISION_MODEL=qwen/qwen3-vl-30b-a3b-instruct`}
         </pre>
         <p className="mt-2 text-xs text-zinc-500">
-          Key 只放主機環境變數；呢度只選模型。建議：文字＝gpt-4o-mini；Vision＝qwen/qwen3-vl-32b-instruct。
-          走 OpenRouter 時會對應 30B-A3B；若 BASE_URL 係你其他有 32b 嘅閘道則原樣呼叫。遇 ToS 403 會自動改用 GPT。
+          Key 只放主機環境變數；呢度只選模型。建議：文字＝gpt-4o-mini；Vision＝qwen/qwen3-vl-30b-a3b-instruct。
+          遇 ToS 403 會自動改用 GPT。
         </p>
       </div>
 
@@ -189,7 +189,7 @@ OPENAI_VISION_MODEL=qwen/qwen3-vl-32b-instruct`}
                 setCustomVision(e.target.value)
                 setVisionModel('__custom__')
               }}
-              placeholder="例如 qwen/qwen3-vl-32b-instruct"
+              placeholder="例如 qwen/qwen3-vl-30b-a3b-instruct"
               className="mt-2 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
             />
           ) : null}

@@ -75,14 +75,14 @@ export const AI_TEXT_MODEL_OPTIONS: AiModelOption[] = [
 /** Vision: ledger OCR + quote scope OCR. */
 export const AI_VISION_MODEL_OPTIONS: AiModelOption[] = [
   {
-    id: 'qwen/qwen3-vl-32b-instruct',
-    label: 'Qwen3 VL 32B Instruct',
-    note: '你常用圖像模型；OpenRouter 會自動對應 30B-A3B，其他閘道原樣傳送',
+    id: 'qwen/qwen3-vl-30b-a3b-instruct',
+    label: 'Qwen3 VL 30B-A3B',
+    note: 'OpenRouter 推薦 Vision（報價／收支 OCR 預設）',
   },
   {
-    id: 'qwen/qwen3-vl-30b-a3b-instruct',
-    label: 'Qwen3 VL 30B-A3B（OpenRouter）',
-    note: 'OpenRouter 現有 catalog 對應 32B 級',
+    id: 'qwen/qwen3-vl-32b-instruct',
+    label: 'Qwen3 VL 32B Instruct',
+    note: '其他閘道用；OpenRouter 會自動對應 30B-A3B',
   },
   {
     id: 'qwen/qwen3-vl-8b-instruct',
@@ -121,11 +121,8 @@ export const AI_VISION_MODEL_OPTIONS: AiModelOption[] = [
   },
 ]
 
-/**
- * Default Vision when env／公司未覆寫。
- * Prefer the id you use elsewhere; OpenRouter resolve remaps 32b → 30b-a3b.
- */
-export const DEFAULT_AI_VISION_MODEL = 'qwen/qwen3-vl-32b-instruct'
+/** Default Vision when env／公司未覆寫（OpenRouter 現成 id）。 */
+export const DEFAULT_AI_VISION_MODEL = 'qwen/qwen3-vl-30b-a3b-instruct'
 
 /** Used when primary Vision hits 403 / provider policy. */
 export const AI_VISION_FALLBACK_MODEL = 'openai/gpt-4o-mini'

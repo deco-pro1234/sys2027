@@ -21,9 +21,9 @@
 
 ### Vision 支援 Qwen3 VL（2026-12-09）
 
-- 預設／設定可選 `qwen/qwen3-vl-32b-instruct`（用戶常用）
-- **僅 OpenRouter**：catalog 無 32b → 對應 `qwen/qwen3-vl-30b-a3b-instruct`
-- 其他 `OPENAI_BASE_URL` 閘道：原樣傳 32b id；403 仍 fallback GPT
+- 預設 Vision：`qwen/qwen3-vl-30b-a3b-instruct`（OpenRouter）
+- 仍可選 `qwen/qwen3-vl-32b-instruct`（非 OpenRouter 原樣；OpenRouter 對應 30B-A3B）
+- 403 仍 fallback GPT
 
 ### Vision ToS 403 後備（2026-12-09）
 
