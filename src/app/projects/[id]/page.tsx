@@ -385,18 +385,6 @@ export default async function ProjectDetailPage({
 
       {activeTab === 'receivables' && canSeeFinance ? (
         <div className="space-y-4">
-          <ProjectReceivablesSection
-            projectId={project.id}
-            canManage={canManageFinance}
-            items={project.receivables.map((r) => ({
-              id: r.id,
-              label: r.label,
-              status: r.status,
-              amount: r.amount,
-              paidAmount: r.paidAmount,
-              dueDate: r.dueDate ? r.dueDate.toISOString() : null,
-            }))}
-          />
           <ProjectLedgerSection
             projectId={project.id}
             projectCode={project.code}
@@ -418,6 +406,18 @@ export default async function ProjectDetailPage({
                 sourceName: a.sourceName,
                 size: a.size,
               })),
+            }))}
+          />
+          <ProjectReceivablesSection
+            projectId={project.id}
+            canManage={canManageFinance}
+            items={project.receivables.map((r) => ({
+              id: r.id,
+              label: r.label,
+              status: r.status,
+              amount: r.amount,
+              paidAmount: r.paidAmount,
+              dueDate: r.dueDate ? r.dueDate.toISOString() : null,
             }))}
           />
         </div>

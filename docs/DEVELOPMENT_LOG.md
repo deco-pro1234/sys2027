@@ -19,6 +19,11 @@
 
 ## 2026-12-08
 
+### 財務應收 → 項目應收 tab；Ledger 置頂
+
+- 財務「應收款預算」點項目／期數 → `/projects/[id]?tab=receivables`
+- 應收 tab：先顯示「項目收支」入帳，再列應收期數
+
 ### Ledger 收支附件（可自訂名稱）
 
 - `Attachment.ledgerEntryId`；上傳流程同工作施工圖（PDF／圖→WebP）
