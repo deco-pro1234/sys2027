@@ -12,13 +12,16 @@ export const dynamic = 'force-dynamic'
 
 export default async function QuoteDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ from?: string }>
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
 
   const { id } = await params
+  const sp = await searchParams
   const quote = await prisma.quote.findUnique({
     where: { id },
     include: {
@@ -43,6 +46,8 @@ export default async function QuoteDetailPage({
   const percentSum = quote.installments.reduce((s, i) => s + i.percent, 0)
   const owner = quote.owner
   const defaultAcceptOwnerId = owner?.id || quote.createdById || session.userId
+  const linkedProject = quote.order?.project
+  const fromProject = sp.from === 'project' && linkedProject
 
   async function markSent() {
     'use server'
@@ -77,11 +82,19 @@ export default async function QuoteDetailPage({
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto">
           <div className="flex flex-wrap gap-2">
+            {linkedProject ? (
+              <Link
+                href={`/projects/${linkedProject.id}?tab=overview`}
+                className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+              >
+                ← 返回項目{fromProject ? '' : ` ${linkedProject.code}`}
+              </Link>
+            ) : null}
             <Link
               href="/quotes"
               className="rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-700"
             >
-              列表
+              報價列表
             </Link>
             {canEdit ? (
               <Link

@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can, canCreateScheduleItem } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
-import { formatHkd } from '@/lib/money'
+import { formatHkd, roundMoney } from '@/lib/money'
 import { listStaffOptions } from '@/lib/staff'
 import { addProjectUpdate, updateProjectOwner } from '@/app/actions/projects'
 import {
@@ -15,6 +15,7 @@ import ProjectScheduleSection from '@/components/ProjectScheduleSection'
 import ProjectChangeOrderSection from '@/components/ProjectChangeOrderSection'
 import ProjectReceivablesSection from '@/components/ProjectReceivablesSection'
 import ProjectLogSection from '@/components/ProjectLogSection'
+import ProjectBillingProgress, { sumQuoteLines } from '@/components/ProjectBillingProgress'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,7 +39,12 @@ export default async function ProjectDetailPage({
       owner: { select: { id: true, name: true, email: true, phoneDigits: true } },
       order: {
         include: {
-          quote: { include: { owner: { select: { name: true } } } },
+          quote: {
+            include: {
+              owner: { select: { name: true } },
+              lines: { orderBy: { sortOrder: 'asc' } },
+            },
+          },
           owner: { select: { name: true } },
         },
       },
@@ -85,6 +91,15 @@ export default async function ProjectDetailPage({
   const confirmedDelta = project.changeOrders
     .filter((c) => c.status === 'CONFIRMED')
     .reduce((s, c) => s + c.amountDelta, 0)
+  const quoteLinesForBilling =
+    project.order?.quote?.lines.map((l) => ({
+      id: l.id,
+      description: l.description,
+      quantity: l.quantity,
+      unitPrice: l.unitPrice,
+      amount: l.amount,
+    })) || []
+  const quoteTotalForBilling = sumQuoteLines(quoteLinesForBilling)
 
   const allowedTabs: ProjectDetailTab[] = ['overview', 'work']
   if (canManageChangeOrders) allowedTabs.push('changes')
@@ -219,19 +234,31 @@ export default async function ProjectDetailPage({
             ) : null}
           </section>
 
-          {project.order?.quote && canSeeQuotes ? (
-            <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
-              來源報價{' '}
-              <Link href={`/quotes/${project.order.quote.id}`} className="font-semibold underline">
-                {project.order.quote.number}
-              </Link>
-            </section>
+          {project.order?.quote && (canSeeQuotes || canSeeFinance) ? (
+            <ProjectBillingProgress
+              quoteId={project.order.quote.id}
+              quoteNumber={project.order.quote.number}
+              quoteLines={quoteLinesForBilling}
+              quoteTotal={quoteTotalForBilling}
+              changeOrders={project.changeOrders
+                .filter((c) => c.status === 'CONFIRMED')
+                .map((c) => ({
+                  id: c.id,
+                  number: c.number,
+                  title: c.title,
+                  type: c.type,
+                  amountDelta: c.amountDelta,
+                  status: c.status,
+                }))}
+              changeDelta={confirmedDelta}
+              grandTotal={roundMoney(quoteTotalForBilling + confirmedDelta)}
+            />
           ) : null}
 
           <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
             <h2 className="text-sm font-semibold text-zinc-900">本頁分類</h2>
             <p className="mt-2 text-xs text-zinc-500">
-              上方導航只顯示你角色可接觸的分類。工作／後加／日誌預設先睇列表，撳「＋」先展開新增。
+              概覽睇收費進程；「後加項」只做變更單建立／確認。「應收」係付款期數。工作／日誌撳「＋」先展開新增。
             </p>
           </section>
         </div>
