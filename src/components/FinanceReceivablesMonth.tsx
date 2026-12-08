@@ -131,7 +131,7 @@ export default function FinanceReceivablesMonth({
                       href={`/projects/${r.project.id}?tab=receivables`}
                       className="text-[10px] font-semibold text-zinc-800 underline"
                     >
-                      應收帳／入帳
+                      登記收款
                     </Link>
                     <Link
                       href={`/projects/${r.project.id}/payment-notice/print`}
@@ -185,7 +185,7 @@ export default function FinanceReceivablesMonth({
                       href={`/projects/${r.project.id}?tab=receivables`}
                       className="text-[10px] font-semibold text-zinc-700 underline"
                     >
-                      應收帳／入帳
+                      登記收款
                     </Link>
                   </div>
                 </div>

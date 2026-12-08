@@ -96,7 +96,7 @@ export default function LedgerEntryForm({
             className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
           >
             <option value="EXPENSE">支出</option>
-            <option value="INCOME">收入（非應收收款）</option>
+            <option value="INCOME">其他收入</option>
           </select>
         </label>
         <label className="block">
@@ -186,7 +186,10 @@ export default function LedgerEntryForm({
       />
 
       <p className="text-xs text-zinc-500">
-        客戶期數收款請在「應收」登記。附件流程同工作施工圖（PDF／圖轉 WebP），可自訂附件名稱。
+        {lockProject
+          ? '此處錄本項目成本／雜項。「其他收入」不是客戶期數收款——客戶付款請用下方「登記收款」。'
+          : '掛項目＝計入該項目盈虧；不掛＝公司恆常。客戶期數收款請到項目「應收 → 登記收款」，勿在此當收入重錄。'}{' '}
+        附件同工作施工圖（PDF／圖→WebP），可自訂名稱。
       </p>
 
       {status ? <p className="text-xs text-amber-800">{status}</p> : null}
