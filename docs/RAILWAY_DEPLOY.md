@@ -115,10 +115,16 @@
 3. `/quotes/new` 建報價 → 接受 → 應跳到 `/projects/...`
 4. 沒問題再告訴我，繼續 Phase 2
 
-WhatsApp inbound URL（跟 Gateway 註冊）：
+WhatsApp inbound URL（跟 Gateway 管理台註冊，Whatappbot 指引）：
 
-`https://<你的網域>/api/whatsapp/inbound`
+`https://sys2027.up.railway.app/api/whatsapp/inbound`
+
+管理台：`https://wa-bot-2424242.up.railway.app/admin/`  
+建議專案 id：`sys2027`（用戶可用 `轉#sys2027`）  
+建立後把一次顯示的 `token`／`inboundWebhookSecret` 填入 Railway 的 `WA_PROJECT_TOKEN`／`WA_INBOUND_WEBHOOK_SECRET`（切勿貼到 chat／git）。
 
 設定頁「設定 → WhatsApp」可同步 routing／探測 health。Cron：
 
 `POST /api/cron/reminders`（`Authorization: Bearer <CRON_SECRET>`）→ 應收 DM＋排程群組 digest。
+
+正式接駁文件：`docs/reference/whatappbot-integration-guide.pdf`

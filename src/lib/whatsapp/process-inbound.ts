@@ -25,7 +25,7 @@ export type InboundPayload = {
 }
 
 async function reply(to: string, text: string, eventId: string) {
-  if (!process.env.WA_PROJECT_TOKEN) {
+  if (!process.env.WA_PROJECT_TOKEN?.trim()) {
     return { ok: false as const, skipped: true as const, error: 'WA_PROJECT_TOKEN missing' }
   }
   try {
