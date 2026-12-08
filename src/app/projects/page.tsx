@@ -1,21 +1,36 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import type { ProjectStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
+import {
+  PROJECT_LIST_FILTERS,
+  PROJECT_STATUS_LABELS,
+  parseProjectListFilter,
+  projectStatusesForFilter,
+} from '@/lib/project-status'
 
 export const dynamic = 'force-dynamic'
 
-export default async function ProjectsPage() {
+export default async function ProjectsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string }>
+}) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
   if (!can(session, 'viewProjects')) redirect('/')
+
+  const sp = await searchParams
+  const filter = parseProjectListFilter(sp.filter)
+  const statusIn = projectStatusesForFilter(filter)
 
   let projects: Array<{
     id: string
     code: string
     title: string
-    status: string
+    status: ProjectStatus
     updatedAt: Date
     customer: { name: string } | null
   }> = []
@@ -23,8 +38,9 @@ export default async function ProjectsPage() {
 
   try {
     projects = await prisma.project.findMany({
+      where: statusIn ? { status: { in: statusIn } } : undefined,
       orderBy: { updatedAt: 'desc' },
-      take: 50,
+      take: 80,
       select: {
         id: true,
         code: true,
@@ -43,9 +59,28 @@ export default async function ProjectsPage() {
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">項目</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          由報價確認後自動開立。項目內可加工作排程與後加／減單（確認後調整應收）。
+          預設顯示進行中。已完成／已取消為封存狀態，不刪除資料。項目不提供硬刪。
         </p>
       </div>
+
+      <nav className="flex gap-1 overflow-x-auto border-b border-zinc-200" aria-label="項目篩選">
+        {PROJECT_LIST_FILTERS.map((f) => {
+          const active = f.id === filter
+          return (
+            <Link
+              key={f.id}
+              href={f.id === 'open' ? '/projects' : `/projects?filter=${f.id}`}
+              className={`whitespace-nowrap px-3 py-2 text-sm font-semibold ${
+                active
+                  ? 'border-b-2 border-zinc-900 text-zinc-900'
+                  : 'border-b-2 border-transparent text-zinc-500'
+              }`}
+            >
+              {f.label}
+            </Link>
+          )
+        })}
+      </nav>
 
       {dbError ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -53,11 +88,17 @@ export default async function ProjectsPage() {
         </div>
       ) : projects.length === 0 ? (
         <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
-          暫無項目。先到{' '}
-          <Link href="/quotes" className="font-semibold text-zinc-900 underline">
-            報價
-          </Link>{' '}
-          確認接受一張單。
+          {filter === 'open' ? (
+            <>
+              暫無進行中項目。先到{' '}
+              <Link href="/quotes" className="font-semibold text-zinc-900 underline">
+                報價
+              </Link>{' '}
+              確認接受一張單。
+            </>
+          ) : (
+            `此篩選下暫無項目。`
+          )}
         </div>
       ) : (
         <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
@@ -72,11 +113,13 @@ export default async function ProjectsPage() {
                     {p.code} · {p.title}
                   </div>
                   <div className="text-xs text-zinc-500">
-                    {p.status}
+                    {PROJECT_STATUS_LABELS[p.status]}
                     {p.customer ? ` · ${p.customer.name}` : ''}
                   </div>
                 </div>
-                <div className="text-xs text-zinc-400">{p.updatedAt.toISOString().slice(0, 10)}</div>
+                <div className="text-xs text-zinc-400">
+                  {p.updatedAt.toLocaleDateString('zh-HK', { timeZone: 'Asia/Hong_Kong' })}
+                </div>
               </Link>
             </li>
           ))}
