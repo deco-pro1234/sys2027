@@ -9,6 +9,10 @@
 
 ## 2026-12-10
 
+### 可維護性 Wave 6
+
+- 拆 `actions/entities.ts`（765 行）→ `entities/core`／`tasks`／`contracts`／`contacts`＋`entities-shared`；`actions/entities.ts` 保持 barrel re-export
+
 ### 可維護性 Wave 5
 
 - 拆 `QuoteForm.tsx`：`QuoteFormScopeOcr`（AI 拆解）、`QuoteFormInstallments`（付款期數）、`quote-form-types`／`quote-form-numbers`；公開 `QuoteFormLine`／`QuoteFormInstallment` 型別不變
