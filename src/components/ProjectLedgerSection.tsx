@@ -1,7 +1,10 @@
 'use client'
 
 import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
-import LedgerEntryForm, { type LedgerProjectOption } from '@/components/LedgerEntryForm'
+import LedgerEntryForm, {
+  type LedgerEntityOption,
+  type LedgerProjectOption,
+} from '@/components/LedgerEntryForm'
 import {
   LedgerAttachmentPanel,
   type LedgerAttachmentView,
@@ -42,6 +45,7 @@ export default function ProjectLedgerSection({
   entries,
   aiModuleActive = true,
   paymentMethodOptions = [],
+  entityOptions = [],
 }: {
   projectId: string
   projectCode: string
@@ -52,6 +56,7 @@ export default function ProjectLedgerSection({
   entries: ProjectLedgerRow[]
   aiModuleActive?: boolean
   paymentMethodOptions?: string[]
+  entityOptions?: LedgerEntityOption[]
 }) {
   const projects: LedgerProjectOption[] = [
     { id: projectId, code: projectCode, title: projectTitle },
@@ -78,6 +83,7 @@ export default function ProjectLedgerSection({
               defaultProjectId={projectId}
               lockProject
               aiModuleActive={aiModuleActive}
+              entityOptions={entityOptions}
             />
           </CollapsibleCreatePanel>
         </div>

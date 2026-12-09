@@ -37,7 +37,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
   {
     id: 'entities',
     label: '實體',
-    description: '代管公司／品牌：L1 掛鉤、子帳本報表、文件、事項、合約',
+    description: '代管公司／分支／單元樹：入帳關聯、向上彙總報表、文件、事項、合約',
     seedEnabled: false,
   },
 ]

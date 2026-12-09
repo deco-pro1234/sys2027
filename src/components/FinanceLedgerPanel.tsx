@@ -2,7 +2,10 @@
 
 import Link from 'next/link'
 import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
-import LedgerEntryForm, { type LedgerProjectOption } from '@/components/LedgerEntryForm'
+import LedgerEntryForm, {
+  type LedgerEntityOption,
+  type LedgerProjectOption,
+} from '@/components/LedgerEntryForm'
 import {
   LedgerAttachmentPanel,
   type LedgerAttachmentView,
@@ -49,6 +52,7 @@ export default function FinanceLedgerPanel({
   createLabel,
   aiModuleActive = true,
   paymentMethodOptions = [],
+  entityOptions = [],
 }: {
   canManage: boolean
   projects: LedgerProjectOption[]
@@ -68,6 +72,7 @@ export default function FinanceLedgerPanel({
   createLabel?: string
   aiModuleActive?: boolean
   paymentMethodOptions?: string[]
+  entityOptions?: LedgerEntityOption[]
 }) {
   const filtered =
     entryType === 'ALL' ? entries : entries.filter((e) => e.type === entryType)
@@ -133,6 +138,7 @@ export default function FinanceLedgerPanel({
                 defaultType={lockedType || 'EXPENSE'}
                 lockType={Boolean(lockedType)}
                 aiModuleActive={aiModuleActive}
+                entityOptions={entityOptions}
               />
             </CollapsibleCreatePanel>
           </div>

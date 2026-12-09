@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
+import EntitySelect from '@/components/EntitySelect'
 import { PaymentMethodSelect } from '@/components/LedgerPaymentMethodField'
 import {
   createLedgerRecurringRule,
@@ -60,6 +61,7 @@ export default function FinanceRecurringPanel({
   paymentMethodOptions,
   dueItems,
   rules,
+  entityOptions = [],
 }: {
   canManage: boolean
   canManageFinance: boolean
@@ -69,6 +71,7 @@ export default function FinanceRecurringPanel({
   paymentMethodOptions: string[]
   dueItems: DueRecurringRow[]
   rules: RecurringRuleView[]
+  entityOptions?: Array<{ id: string; label: string; depth: number }>
 }) {
   const router = useRouter()
   const [error, setError] = useState('')
@@ -307,6 +310,7 @@ export default function FinanceRecurringPanel({
                 incomeCategoryTree={incomeCategoryTree}
                 expenseCategoryTree={expenseCategoryTree}
                 paymentMethodOptions={paymentMethodOptions}
+                entityOptions={entityOptions}
                 onCreated={() => void refresh()}
               />
             </CollapsibleCreatePanel>
@@ -396,12 +400,14 @@ function RecurringRuleForm({
   incomeCategoryTree,
   expenseCategoryTree,
   paymentMethodOptions,
+  entityOptions = [],
   onCreated,
 }: {
   projects: Array<{ id: string; code: string; title: string }>
   incomeCategoryTree: LedgerCategoryNode[]
   expenseCategoryTree: LedgerCategoryNode[]
   paymentMethodOptions: string[]
+  entityOptions?: Array<{ id: string; label: string; depth: number }>
   onCreated?: () => void
 }) {
   const [pending, setPending] = useState(false)
@@ -592,6 +598,11 @@ function RecurringRuleForm({
           />
         </label>
       </div>
+
+      <EntitySelect
+        options={entityOptions}
+        hint="選填。確認入帳時會帶入實體關聯。"
+      />
 
       <div className="space-y-2 rounded-xl border border-zinc-200 bg-white p-3">
         <label className="flex items-center gap-2 text-sm">

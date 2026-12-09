@@ -7,6 +7,7 @@ import { requireCapability } from '@/lib/roles'
 import { requireModule } from '@/lib/modules'
 import { writeAudit } from '@/lib/audit'
 import { assertEntityAccess, newL1Key } from '@/lib/entities'
+import { ENTITY_MAX_DEPTH } from '@/lib/entity-tree'
 import { parseHkDateInput } from '@/lib/hk-date-input'
 import { parseHkDatetimeLocal } from '@/lib/schedule'
 import type { EntityContractStatus, EntityMemberRole, LedgerType } from '@prisma/client'
@@ -29,25 +30,45 @@ export async function createEntity(formData: FormData) {
   if (!name) throw new Error('請填寫實體名稱')
   const code = String(formData.get('code') || '').trim() || null
   const note = String(formData.get('note') || '').trim() || null
+  const parentId = String(formData.get('parentId') || '').trim() || null
+
+  let depth = 1
+  if (parentId) {
+    const parent = await prisma.entity.findUnique({
+      where: { id: parentId },
+      select: { id: true, depth: true, name: true, status: true },
+    })
+    if (!parent) throw new Error('上層實體不存在')
+    if (parent.status !== 'ACTIVE') throw new Error('上層實體已封存，不可新增分支')
+    if (parent.depth >= ENTITY_MAX_DEPTH) {
+      throw new Error(`最多 ${ENTITY_MAX_DEPTH} 層（實體／分支／單元）`)
+    }
+    depth = parent.depth + 1
+  }
 
   const row = await prisma.entity.create({
     data: {
       name,
       code,
       note,
+      depth,
+      parentId,
       createdById: session.userId,
     },
   })
 
+  const layer =
+    depth === 1 ? '實體' : depth === 2 ? '分支' : '單元'
   await writeAudit({
     entityType: 'Entity',
     entityId: row.id,
     action: 'CREATE',
-    summary: `建立實體「${name}」`,
+    summary: `建立${layer}「${name}」${parentId ? `（上層 ${parentId}）` : ''}`,
     actorId: session.userId,
   })
 
   revalidateEntityPaths(row.id)
+  if (parentId) revalidateEntityPaths(parentId)
   return row.id
 }
 

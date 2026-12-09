@@ -17,8 +17,10 @@ import {
   type LedgerCategoryNode,
 } from '@/lib/ledger-categories'
 import { prepareScheduleUploads } from '@/lib/media/client-webp'
+import EntitySelect from '@/components/EntitySelect'
 
 export type LedgerProjectOption = { id: string; code: string; title: string }
+export type LedgerEntityOption = { id: string; label: string; depth: number }
 
 function todayHkInput() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' })
@@ -40,6 +42,8 @@ export default function LedgerEntryForm({
   defaultType = 'EXPENSE',
   lockType = false,
   aiModuleActive = true,
+  entityOptions = [],
+  defaultEntityId = '',
   onCreated,
 }: {
   projects: LedgerProjectOption[]
@@ -54,6 +58,9 @@ export default function LedgerEntryForm({
   lockType?: boolean
   /** Company AI entitlement — show OCR affordance but block calls when false. */
   aiModuleActive?: boolean
+  /** Soft gate: empty = entities module off or no entities; picker hidden. */
+  entityOptions?: LedgerEntityOption[]
+  defaultEntityId?: string
   onCreated?: () => void
 }) {
   const router = useRouter()
@@ -397,6 +404,12 @@ export default function LedgerEntryForm({
           placeholder="例如：訂金收款、租吊車、運輸費（約 15 字）"
         />
       </label>
+
+      <EntitySelect
+        options={entityOptions}
+        defaultValue={defaultEntityId}
+        hint="選填。關聯後會出現在該實體報表（上層會向上彙總）。"
+      />
 
       {!lockProject ? (
         <div className="space-y-2 rounded-xl border border-zinc-200 bg-white p-3">

@@ -53,15 +53,15 @@ export default function EntityFinanceReportDocument({
           實體：{data.entity.name}
           {data.entity.code ? `（${data.entity.code}）` : ''}
           <br />
-          掛鉤：
+          範圍：本節點＋子孫帳目
           {data.entity.bindings.length
-            ? data.entity.bindings
+            ? `（舊掛鉤 ${data.entity.bindings
                 .map(
                   (b) =>
                     `${b.ledgerType === 'INCOME' ? '收入' : '支出'}「${b.l1Name}」`
                 )
-                .join('、')
-            : '（無）'}
+                .join('、')}）`
+            : ''}
           <br />
           期間：{data.periodLabel}
           <br />

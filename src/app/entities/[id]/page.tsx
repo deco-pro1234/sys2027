@@ -7,17 +7,20 @@ import {
   canEditEntity,
   listEntityLedgerEntries,
 } from '@/lib/entities'
+import { ENTITY_MAX_DEPTH, entityDepthLabel } from '@/lib/entity-tree'
 import { formatHkd } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
 import { toHkDateInputValue } from '@/lib/hk-date-input'
 import { toHkDatetimeLocal } from '@/lib/schedule'
 import { prisma } from '@/lib/prisma'
 import { updateEntity } from '@/app/actions/entities'
+import EntityCreateForm from '@/components/EntityCreateForm'
 import EntityEditForm from '@/components/EntityEditForm'
 import EntityDocumentsPanel from '@/components/EntityDocumentsPanel'
 import EntityTasksPanel from '@/components/EntityTasksPanel'
 import EntityContractsPanel from '@/components/EntityContractsPanel'
 import EntityMembersPanel from '@/components/EntityMembersPanel'
+import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
 
 export const dynamic = 'force-dynamic'
 
@@ -143,11 +146,16 @@ export default async function EntityDetailPage({
     await updateEntity(id, formData)
   }
 
+  const layer = entityDepthLabel(entity.depth)
+  const canAddChild = canManageStaff && entity.depth < ENTITY_MAX_DEPTH && entity.status === 'ACTIVE'
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">實體</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            L{entity.depth} · {layer}
+          </p>
           <h1 className="text-xl font-semibold text-zinc-900">
             {entity.name}
             {entity.code ? (
@@ -155,14 +163,24 @@ export default async function EntityDetailPage({
             ) : null}
           </h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {entity.bindings.length === 0
-              ? '尚未掛鉤 L1；請到財務分類設置綁定後，相關帳目會出現在此。'
-              : entity.bindings
+            {entity.parent ? (
+              <>
+                上層：
+                <Link href={`/entities/${entity.parent.id}`} className="underline">
+                  {entity.parent.name}
+                </Link>
+                {' · '}
+              </>
+            ) : null}
+            報表含本節點與子孫帳目
+            {entity.bindings.length
+              ? ` · 舊掛鉤：${entity.bindings
                   .map(
                     (b) =>
-                      `${b.ledgerType === 'INCOME' ? '收入' : '支出'} L1「${b.l1Name}」`
+                      `${b.ledgerType === 'INCOME' ? '收入' : '支出'}「${b.l1Name}」`
                   )
-                  .join(' · ')}
+                  .join('、')}`
+              : ''}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -215,6 +233,46 @@ export default async function EntityDetailPage({
         />
       ) : null}
 
+      {entity.children.length > 0 || canAddChild ? (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+          <h2 className="text-sm font-semibold text-zinc-900">
+            下層（{entityDepthLabel(entity.depth + 1)}）
+          </h2>
+          {entity.children.length === 0 ? (
+            <p className="mt-2 text-sm text-zinc-500">尚無下層節點。</p>
+          ) : (
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {entity.children.map((c) => (
+                <li key={c.id}>
+                  <Link
+                    href={`/entities/${c.id}`}
+                    className="block rounded-xl border border-zinc-200 px-3 py-3 text-sm active:bg-zinc-50"
+                  >
+                    <span className="font-semibold text-zinc-900">{c.name}</span>
+                    {c.code ? (
+                      <span className="ml-2 text-xs text-zinc-500">{c.code}</span>
+                    ) : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {canAddChild ? (
+            <div className="mt-3">
+              <CollapsibleCreatePanel
+                buttonLabel={`＋ 新增${entityDepthLabel(entity.depth + 1)}`}
+              >
+                <EntityCreateForm
+                  parentId={entity.id}
+                  parentName={entity.name}
+                  parentDepth={entity.depth}
+                />
+              </CollapsibleCreatePanel>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
       <EntityMembersPanel
         entityId={id}
         members={members}
@@ -235,7 +293,9 @@ export default async function EntityDetailPage({
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">
         <h2 className="text-sm font-semibold text-zinc-900">近期收支</h2>
-        <p className="mt-1 text-xs text-zinc-500">依掛鉤 L1 路徑歸屬；最多顯示 120 筆。</p>
+        <p className="mt-1 text-xs text-zinc-500">
+          含本節點與子孫直接關聯的帳目（及舊版 L1 掛鉤未遷移帳）；最多 120 筆。
+        </p>
         {rows.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">尚無符合的帳目</p>
         ) : (
