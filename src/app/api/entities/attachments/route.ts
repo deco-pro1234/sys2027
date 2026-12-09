@@ -10,11 +10,13 @@ export const dynamic = 'force-dynamic'
 
 const MAX_ENTITY_ATTACHMENTS = 40
 const MAX_CONTRACT_ATTACHMENTS = 20
+const MAX_TASK_ATTACHMENTS = 20
 const MAX_ATTACHMENT_BYTES = 3.5 * 1024 * 1024
 
 type JsonUpload = {
   entityId?: string
   entityContractId?: string
+  entityTaskId?: string
   files?: Array<{
     displayName?: string
     sourceName?: string
@@ -49,6 +51,10 @@ export async function POST(request: Request) {
     const entityId = String(body.entityId || '').trim()
     if (!entityId) return bad('缺少 entityId')
     const entityContractId = String(body.entityContractId || '').trim() || null
+    const entityTaskId = String(body.entityTaskId || '').trim() || null
+    if (entityContractId && entityTaskId) {
+      return bad('不可同時指定合約與事項附件')
+    }
 
     try {
       await assertEntityAccess(session, entityId, 'EDIT')
@@ -69,7 +75,11 @@ export async function POST(request: Request) {
         return bad(`每個合約最多 ${MAX_CONTRACT_ATTACHMENTS} 個附件`)
       }
 
-      const created = await persistUploads(uploads, { entityId, entityContractId })
+      const created = await persistUploads(uploads, {
+        entityId,
+        entityContractId,
+        entityTaskId: null,
+      })
       await writeAudit({
         entityType: 'EntityContract',
         entityId: entityContractId,
@@ -80,12 +90,46 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, count: created.length, attachments: created })
     }
 
+    if (entityTaskId) {
+      const task = await prisma.entityTask.findFirst({
+        where: { id: entityTaskId, entityId },
+        include: { _count: { select: { attachments: true } } },
+      })
+      if (!task) return bad('事項不存在', 404)
+
+      const uploads = await collectUploads(body)
+      if (uploads.length === 0) return bad('請選擇檔案（未收到上傳內容）')
+      if (task._count.attachments + uploads.length > MAX_TASK_ATTACHMENTS) {
+        return bad(`每個事項最多 ${MAX_TASK_ATTACHMENTS} 個附件`)
+      }
+
+      const created = await persistUploads(uploads, {
+        entityId,
+        entityContractId: null,
+        entityTaskId,
+      })
+      await writeAudit({
+        entityType: 'EntityTask',
+        entityId: entityTaskId,
+        action: 'ATTACH',
+        summary: `事項附件＋${created.length}`,
+        actorId: session.userId,
+      })
+      return NextResponse.json({ ok: true, count: created.length, attachments: created })
+    }
+
     const entity = await prisma.entity.findUnique({
       where: { id: entityId },
       select: {
         id: true,
         name: true,
-        _count: { select: { attachments: { where: { entityContractId: null } } } },
+        _count: {
+          select: {
+            attachments: {
+              where: { entityContractId: null, entityTaskId: null },
+            },
+          },
+        },
       },
     })
     if (!entity) return bad('實體不存在', 404)
@@ -96,7 +140,11 @@ export async function POST(request: Request) {
       return bad(`每個實體最多 ${MAX_ENTITY_ATTACHMENTS} 個文件`)
     }
 
-    const created = await persistUploads(uploads, { entityId, entityContractId: null })
+    const created = await persistUploads(uploads, {
+      entityId,
+      entityContractId: null,
+      entityTaskId: null,
+    })
     await writeAudit({
       entityType: 'Entity',
       entityId,
@@ -109,8 +157,11 @@ export async function POST(request: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     console.error('[entities/attachments]', msg)
-    if (/entityId|entityContractId|Unknown argument|column .* does not exist/i.test(msg)) {
-      return bad('資料庫尚未更新（請部署 migration：entity_hub_e4_e6／entity_attachments）', 500)
+    if (/entityId|entityContractId|entityTaskId|Unknown argument|column .* does not exist/i.test(msg)) {
+      return bad(
+        '資料庫尚未更新（請部署 migration：entity_task_attachments／entity_hub）',
+        500
+      )
     }
     return bad(`轉換／儲存失敗：${msg}`, 500)
   }
@@ -142,7 +193,11 @@ async function collectUploads(body: JsonUpload) {
 
 async function persistUploads(
   uploads: Array<{ buffer: Buffer; displayName: string; originalName: string }>,
-  scope: { entityId: string; entityContractId: string | null }
+  scope: {
+    entityId: string
+    entityContractId: string | null
+    entityTaskId: string | null
+  }
 ) {
   const created: Array<{ id: string; fileName: string | null; sourceName: string | null }> = []
   for (const file of uploads) {
@@ -164,6 +219,7 @@ async function persistUploads(
       data: {
         entityId: scope.entityId,
         entityContractId: scope.entityContractId,
+        entityTaskId: scope.entityTaskId,
         fileUrl: imageDataUrl(converted.buffer, converted.mimeType),
         fileName: `${baseName}.${ext}`,
         mimeType: converted.mimeType,

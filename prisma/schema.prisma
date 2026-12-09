@@ -719,6 +719,8 @@ model Attachment {
   entityId         String?
   /** Entity contract file (optional; also set entityId for ownership). */
   entityContractId String?
+  /** Entity task file (optional; also set entityId for ownership). */
+  entityTaskId     String?
   createdAt        DateTime @default(now())
 
   project        Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -726,12 +728,14 @@ model Attachment {
   ledgerEntry    LedgerEntry?    @relation(fields: [ledgerEntryId], references: [id], onDelete: Cascade)
   entity         Entity?         @relation(fields: [entityId], references: [id], onDelete: Cascade)
   entityContract EntityContract? @relation(fields: [entityContractId], references: [id], onDelete: Cascade)
+  entityTask     EntityTask?     @relation(fields: [entityTaskId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
   @@index([scheduleItemId])
   @@index([ledgerEntryId])
   @@index([entityId])
   @@index([entityContractId])
+  @@index([entityTaskId])
 }
 
 model WhatsAppTarget {
@@ -1001,9 +1005,10 @@ model EntityTask {
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
-  entity    Entity @relation(fields: [entityId], references: [id], onDelete: Cascade)
-  assignee  User?  @relation("EntityTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  createdBy User?  @relation("EntityTaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  entity      Entity       @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  assignee    User?        @relation("EntityTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy   User?        @relation("EntityTaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  attachments Attachment[]
 
   @@index([entityId, status, dueAt])
   @@index([dueAt, status])

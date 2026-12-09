@@ -190,7 +190,12 @@ export async function deleteEntityAttachment(entityId: string, attachmentId: str
   await assertEntityAccess(session, entityId, 'EDIT')
 
   const existing = await prisma.attachment.findFirst({
-    where: { id: attachmentId, entityId, entityContractId: null },
+    where: {
+      id: attachmentId,
+      entityId,
+      entityContractId: null,
+      entityTaskId: null,
+    },
   })
   if (!existing) throw new Error('文件不存在')
 
@@ -459,6 +464,133 @@ export async function deleteEntityContractAttachment(
     entityId: attachmentId,
     action: 'DELETE',
     summary: `刪除合約附件：${existing.sourceName || existing.fileName || attachmentId}`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+}
+
+export async function deleteEntityTaskAttachment(
+  entityId: string,
+  taskId: string,
+  attachmentId: string
+) {
+  const session = await requireSession()
+  await requireModule('entities')
+  await assertEntityAccess(session, entityId, 'EDIT')
+
+  const existing = await prisma.attachment.findFirst({
+    where: { id: attachmentId, entityId, entityTaskId: taskId },
+  })
+  if (!existing) throw new Error('附件不存在')
+
+  await prisma.attachment.delete({ where: { id: attachmentId } })
+
+  await writeAudit({
+    entityType: 'Attachment',
+    entityId: attachmentId,
+    action: 'DELETE',
+    summary: `刪除事項附件：${existing.sourceName || existing.fileName || attachmentId}`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+}
+
+/** Apply OCR-filled fields onto an existing contract (partial update). */
+export async function applyEntityContractOcr(
+  entityId: string,
+  contractId: string,
+  fields: {
+    title?: string
+    counterparty?: string
+    startAt?: string
+    endAt?: string
+    note?: string
+  }
+) {
+  const session = await requireSession()
+  await requireModule('entities')
+  await assertEntityAccess(session, entityId, 'EDIT')
+
+  const existing = await prisma.entityContract.findFirst({
+    where: { id: contractId, entityId },
+  })
+  if (!existing) throw new Error('合約不存在')
+
+  const title = String(fields.title || '').trim() || existing.title
+  const counterparty =
+    fields.counterparty !== undefined
+      ? String(fields.counterparty || '').trim() || null
+      : existing.counterparty
+  const note =
+    fields.note !== undefined ? String(fields.note || '').trim() || null : existing.note
+  const startAt =
+    fields.startAt !== undefined
+      ? parseHkDateInput(String(fields.startAt || '')) || null
+      : existing.startAt
+  const endAt =
+    fields.endAt !== undefined
+      ? parseHkDateInput(String(fields.endAt || '')) || null
+      : existing.endAt
+
+  await prisma.entityContract.update({
+    where: { id: contractId },
+    data: { title, counterparty, note, startAt, endAt },
+  })
+
+  await writeAudit({
+    entityType: 'EntityContract',
+    entityId: contractId,
+    action: 'UPDATE',
+    summary: `OCR 更新實體合約「${title}」`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+}
+
+/** Apply OCR-filled fields onto an existing task (partial update). */
+export async function applyEntityTaskOcr(
+  entityId: string,
+  taskId: string,
+  fields: { title?: string; content?: string; dueAt?: string }
+) {
+  const session = await requireSession()
+  await requireModule('entities')
+  await assertEntityAccess(session, entityId, 'EDIT')
+
+  const existing = await prisma.entityTask.findFirst({
+    where: { id: taskId, entityId },
+  })
+  if (!existing) throw new Error('事項不存在')
+
+  const title = String(fields.title || '').trim() || existing.title
+  const content =
+    fields.content !== undefined
+      ? String(fields.content || '').trim() || null
+      : existing.content
+  let dueAt = existing.dueAt
+  if (fields.dueAt !== undefined) {
+    const raw = String(fields.dueAt || '').trim()
+    if (!raw) dueAt = null
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      dueAt = parseHkDatetimeLocal(`${raw}T09:00`)
+    } else {
+      dueAt = parseHkDatetimeLocal(raw)
+    }
+  }
+
+  await prisma.entityTask.update({
+    where: { id: taskId },
+    data: { title, content, dueAt },
+  })
+
+  await writeAudit({
+    entityType: 'EntityTask',
+    entityId: taskId,
+    action: 'UPDATE',
+    summary: `OCR 更新實體事項「${title}」`,
     actorId: session.userId,
   })
 

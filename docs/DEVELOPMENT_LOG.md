@@ -9,6 +9,12 @@
 
 ## 2026-12-10
 
+### 實體附件預覽／合約事項附件＋OCR
+
+- 修文件空白預覽：`GET /api/entities/attachments/[id]` 串流 bytes（inline／download）；文件／合約／事項共用縮圖畫廊
+- 事項 `entityTaskId` 附件（migration `entity_task_attachments`）；合約／事項可上載＋可選 AI 辨識填欄（`/api/entities/doc-ocr`）
+- 文件庫列表排除合約／事項附件（`entityContractId`／`entityTaskId` 皆空）
+
 ### 可維護性 Wave 1
 
 - 共用：`resolveCompanyPeriodFromFields`／`companyPeriodPrintQuery`；`loadProjectFinanceReport`（網頁＋WA P2）

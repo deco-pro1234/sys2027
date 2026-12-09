@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { deleteEntityAttachment } from '@/app/actions/entities'
-import IconTrash from '@/components/IconTrash'
-import { prepareScheduleUploads } from '@/lib/media/client-webp'
+import EntityAttachmentGallery from '@/components/EntityAttachmentGallery'
+import { uploadEntityScopedFiles } from '@/lib/entity-attachment-upload'
 
 export type EntityDocumentView = {
   id: string
@@ -19,64 +19,6 @@ type PendingFile = {
   key: string
   file: File
   displayName: string
-}
-
-function formatBytes(n: number | null) {
-  if (!n || n <= 0) return ''
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`
-}
-
-async function uploadEntityDocuments(
-  entityId: string,
-  pending: PendingFile[],
-  onStatus?: (msg: string) => void
-) {
-  if (pending.length === 0) return
-  onStatus?.(`① 轉檔中（${pending.length}）…`)
-  const prepared = await prepareScheduleUploads(
-    pending.map((p) => p.file),
-    (msg) => onStatus?.(`① ${msg}`)
-  )
-  if (prepared.length === 0) throw new Error('轉檔失敗：沒有可上傳的內容')
-
-  const files = prepared.map((p, i) => ({
-    ...p,
-    displayName: pending[i]?.displayName?.trim() || p.sourceName.replace(/\.[^.]+$/, ''),
-  }))
-
-  onStatus?.(`② 上傳中（${files.length}）…`)
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 60000)
-  let res: Response
-  try {
-    res = await fetch('/api/entities/attachments', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ entityId, files }),
-      signal: controller.signal,
-    })
-  } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new Error('上傳逾時（60s）')
-    }
-    throw err instanceof Error ? err : new Error(String(err))
-  } finally {
-    window.clearTimeout(timer)
-  }
-
-  const rawText = await res.text()
-  let json: { error?: string; ok?: boolean } | null = null
-  try {
-    json = JSON.parse(rawText) as { error?: string; ok?: boolean }
-  } catch {
-    json = null
-  }
-  if (!res.ok || json?.ok === false) {
-    throw new Error(json?.error || `上傳失敗 HTTP ${res.status}`)
-  }
 }
 
 export default function EntityDocumentsPanel({
@@ -100,7 +42,11 @@ export default function EntityDocumentsPanel({
     setError('')
     setStatus('')
     try {
-      await uploadEntityDocuments(entityId, pending, setStatus)
+      await uploadEntityScopedFiles({
+        entityId,
+        files: pending.map((p) => p.file),
+        onStatus: setStatus,
+      })
       setPending([])
       setStatus('')
       router.refresh()
@@ -130,43 +76,27 @@ export default function EntityDocumentsPanel({
     <section className="rounded-2xl border border-zinc-200 bg-white p-4">
       <h2 className="text-sm font-semibold text-zinc-900">文件</h2>
       <p className="mt-1 text-xs text-zinc-500">
-        實體專屬文件庫（合約掃描、牌照等）。與項目／Ledger 附件分開儲存。
+        實體專屬文件庫（合約掃描、牌照等）。與項目／Ledger 附件分開儲存。預覽／下載走伺服器串流（避免空白頁）。
       </p>
 
       {documents.length === 0 ? (
         <p className="mt-3 text-sm text-zinc-500">尚無文件</p>
       ) : (
-        <ul className="mt-3 divide-y divide-zinc-100 text-sm">
-          {documents.map((doc) => (
-            <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-              <div className="min-w-0">
-                <a
-                  href={doc.fileUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium text-zinc-900 underline"
-                >
-                  {doc.sourceName || doc.fileName || doc.id}
-                </a>
-                <div className="text-xs text-zinc-500">
-                  {doc.createdAtLabel}
-                  {doc.size ? ` · ${formatBytes(doc.size)}` : ''}
-                </div>
-              </div>
-              {canManage ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void onDelete(doc.id)}
-                  className="rounded-lg border border-zinc-200 p-1.5 text-zinc-600 disabled:opacity-50"
-                  aria-label="刪除"
-                >
-                  <IconTrash className="h-4 w-4" />
-                </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-3">
+          <EntityAttachmentGallery
+            attachments={documents}
+            canManage={canManage}
+            onDelete={(id) => void onDelete(id)}
+          />
+          <ul className="mt-2 space-y-1 text-xs text-zinc-500">
+            {documents.map((doc) => (
+              <li key={`meta-${doc.id}`}>
+                {doc.sourceName || doc.fileName || doc.id}
+                {doc.createdAtLabel ? ` · ${doc.createdAtLabel}` : ''}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {canManage ? (
