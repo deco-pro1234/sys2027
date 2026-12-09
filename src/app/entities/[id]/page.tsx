@@ -66,7 +66,7 @@ export default async function EntityDetailPage({
   const [attachmentRows, taskRows, contractRows, memberRows, allUsers, contactRows, allCustomers, aiOn] =
     await Promise.all([
       prisma.attachment.findMany({
-        where: { entityId: id, entityContractId: null },
+        where: { entityId: id, entityContractId: null, entityTaskId: null },
         orderBy: { createdAt: 'desc' },
         select: {
           id: true,
@@ -80,7 +80,13 @@ export default async function EntityDetailPage({
       prisma.entityTask.findMany({
         where: { entityId: id },
         orderBy: [{ status: 'asc' }, { dueAt: 'asc' }, { createdAt: 'desc' }],
-        include: { assignee: { select: { id: true, name: true } } },
+        include: {
+          assignee: { select: { id: true, name: true } },
+          attachments: {
+            orderBy: { createdAt: 'asc' },
+            select: { id: true, fileUrl: true, fileName: true, sourceName: true, size: true },
+          },
+        },
       }),
       prisma.entityContract.findMany({
         where: { entityId: id },
@@ -88,7 +94,7 @@ export default async function EntityDetailPage({
         include: {
           attachments: {
             orderBy: { createdAt: 'asc' },
-            select: { id: true, fileUrl: true, fileName: true, sourceName: true },
+            select: { id: true, fileUrl: true, fileName: true, sourceName: true, size: true },
           },
         },
       }),
@@ -145,6 +151,7 @@ export default async function EntityDetailPage({
     status: t.status,
     assigneeName: t.assignee?.name || null,
     assigneeId: t.assigneeId,
+    attachments: t.attachments,
   }))
 
   const contracts = contractRows.map((c) => ({
@@ -405,11 +412,17 @@ export default async function EntityDetailPage({
           tasks={tasks}
           assignees={assigneeOptions}
           canEdit={canEdit}
+          aiModuleActive={Boolean(aiOn)}
         />
       ) : null}
 
       {activeTab === 'contracts' ? (
-        <EntityContractsPanel entityId={id} contracts={contracts} canEdit={canEdit} />
+        <EntityContractsPanel
+          entityId={id}
+          contracts={contracts}
+          canEdit={canEdit}
+          aiModuleActive={Boolean(aiOn)}
+        />
       ) : null}
 
       {activeTab === 'ledger' ? (
