@@ -1,66 +1,12 @@
 import { can } from '@/lib/roles'
-import {
-  buildCompanyFinanceReport,
-  parseCompanyFinancePeriod,
-} from '@/lib/company-finance-report'
-import { hkParts, parseMonthParam, shiftMonth } from '@/lib/finance-receivables'
+import { buildCompanyFinanceReport } from '@/lib/company-finance-report'
 import { formatHkd } from '@/lib/money'
 import { buildPullPdfReply } from '@/lib/whatsapp/pull-pdf'
+import {
+  companyPeriodPrintQuery,
+  resolveCompanyPeriodFromFields,
+} from '@/lib/whatsapp/period-fields'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
-
-function resolvePeriod(fields: Record<string, unknown>) {
-  const modeRaw = String(fields.mode || '').trim().toLowerCase()
-  if (modeRaw === 'year') {
-    const year =
-      typeof fields.year === 'number'
-        ? fields.year
-        : Number(fields.year) || hkParts(new Date()).year
-    return parseCompanyFinancePeriod({ mode: 'year', year: String(year) })
-  }
-  if (typeof fields.month === 'string' && /^\d{4}-\d{2}$/.test(fields.month)) {
-    const { year, month } = parseMonthParam(fields.month)
-    return parseCompanyFinancePeriod({
-      mode: 'month',
-      year: String(year),
-      month: String(month),
-    })
-  }
-  const offset = Number(fields.monthOffset ?? 0)
-  const base = hkParts(new Date())
-  const { year, month } = shiftMonth(
-    base.year,
-    base.month,
-    Number.isFinite(offset) ? offset : 0
-  )
-  return parseCompanyFinancePeriod({
-    mode: 'month',
-    year: String(year),
-    month: String(month),
-  })
-}
-
-function printQuery(fields: Record<string, unknown>) {
-  const modeRaw = String(fields.mode || '').trim().toLowerCase()
-  if (modeRaw === 'year') {
-    const year =
-      typeof fields.year === 'number'
-        ? fields.year
-        : Number(fields.year) || hkParts(new Date()).year
-    return `mode=year&year=${year}`
-  }
-  if (typeof fields.month === 'string' && /^\d{4}-\d{2}$/.test(fields.month)) {
-    const [y, m] = fields.month.split('-')
-    return `mode=month&year=${y}&month=${Number(m)}`
-  }
-  const offset = Number(fields.monthOffset ?? 0)
-  const base = hkParts(new Date())
-  const { year, month } = shiftMonth(
-    base.year,
-    base.month,
-    Number.isFinite(offset) ? offset : 0
-  )
-  return `mode=month&year=${year}&month=${month}`
-}
 
 export const companyFinanceReportSkill: WhatsAppSkill = {
   intent: 'company_finance_report',
@@ -90,7 +36,7 @@ export const companyFinanceReportSkill: WhatsAppSkill = {
 
     let period
     try {
-      period = resolvePeriod(analysis.fields)
+      period = resolveCompanyPeriodFromFields(analysis.fields)
     } catch (err) {
       return {
         ok: false,
@@ -100,7 +46,7 @@ export const companyFinanceReportSkill: WhatsAppSkill = {
     }
 
     const data = await buildCompanyFinanceReport(period)
-    const q = printQuery(analysis.fields)
+    const q = companyPeriodPrintQuery(analysis.fields)
 
     return {
       ok: true,

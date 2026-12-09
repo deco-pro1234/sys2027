@@ -18,4 +18,4 @@ export {
   requireModule,
   type EntitlementRow,
 } from './entitlements'
-export { assertModulePage, isModulePageOpen, requirePlatformAdmin } from './guard'
+export { isModulePageOpen, requirePlatformAdmin } from './guard'

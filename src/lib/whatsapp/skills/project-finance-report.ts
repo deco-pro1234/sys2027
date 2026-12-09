@@ -1,7 +1,7 @@
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
-import { buildProjectFinanceReport } from '@/lib/project-finance-report'
+import { loadProjectFinanceReport } from '@/lib/load-project-finance-report'
 import { buildPullPdfReply } from '@/lib/whatsapp/pull-pdf'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
 
@@ -91,78 +91,10 @@ export const projectFinanceReportSkill: WhatsAppSkill = {
       }
     }
 
-    const project = await prisma.project.findUnique({
-      where: { id: resolved.id },
-      include: {
-        customer: { select: { name: true, companyName: true } },
-        order: {
-          include: {
-            quote: {
-              select: { number: true, lines: { orderBy: { sortOrder: 'asc' } } },
-            },
-          },
-        },
-        changeOrders: { where: { status: 'CONFIRMED' }, orderBy: { createdAt: 'asc' } },
-        receivables: {
-          orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
-          include: {
-            payments: { where: { voidedAt: null }, orderBy: { paidAt: 'asc' } },
-          },
-        },
-        ledgerEntries: { where: { voidedAt: null }, orderBy: { date: 'asc' } },
-      },
-    })
-    if (!project) {
+    const data = await loadProjectFinanceReport(resolved.id)
+    if (!data) {
       return { ok: false, kind: 'need_info', replyText: `找不到項目「${projectKey}」。` }
     }
-
-    const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
-    const data = buildProjectFinanceReport({
-      project: {
-        id: project.id,
-        code: project.code,
-        title: project.title,
-        status: project.status,
-      },
-      customer: project.customer,
-      company,
-      quoteNumber: project.order?.quote?.number || null,
-      quoteLines: (project.order?.quote?.lines || []).map((l) => ({
-        id: l.id,
-        description: l.description,
-        quantity: l.quantity,
-        unitPrice: l.unitPrice,
-        amount: l.amount,
-      })),
-      changeOrders: project.changeOrders.map((c) => ({
-        id: c.id,
-        number: c.number,
-        title: c.title,
-        type: c.type,
-        status: c.status,
-        amountDelta: c.amountDelta,
-      })),
-      receivables: project.receivables.map((r) => ({
-        id: r.id,
-        label: r.label,
-        status: r.status,
-        amount: r.amount,
-        paidAmount: r.paidAmount,
-        dueDate: r.dueDate,
-        payments: r.payments,
-      })),
-      ledgerEntries: project.ledgerEntries.map((e) => ({
-        id: e.id,
-        type: e.type,
-        date: e.date,
-        amount: e.amount,
-        category: e.category,
-        note: e.note,
-        reducesReceivable: e.reducesReceivable,
-        isPayable: e.isPayable,
-        payablePaidAt: e.payablePaidAt,
-      })),
-    })
 
     return {
       ok: true,
@@ -173,7 +105,7 @@ export const projectFinanceReportSkill: WhatsAppSkill = {
         links: [
           {
             label: '財務報告 PDF',
-            path: `/projects/${project.id}/finance-report/print`,
+            path: `/projects/${resolved.id}/finance-report/print`,
           },
         ],
         summaryLines: [
