@@ -9,6 +9,11 @@
 
 ## 2026-12-10
 
+### 可維護性 Wave 2
+
+- 拆 `whatsapp/ai/analyze.ts` → `analyze-shared`／`analyze-heuristics`／`analyze-llm`／`analyze-followup`＋薄 orchestration；公開 API／`__test` 不變
+- `npm test` 仍覆蓋 heuristic／短碼／期間
+
 ### 實體附件預覽／合約事項附件＋OCR
 
 - 修文件空白預覽：`GET /api/entities/attachments/[id]` 串流 bytes（inline／download）；文件／合約／事項共用縮圖畫廊
