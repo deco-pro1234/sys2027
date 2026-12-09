@@ -9,6 +9,11 @@
 
 ## 2026-12-10
 
+### 可維護性 Wave 4
+
+- `finance/page.tsx`：頂部總結卡／tab badge 用輕量 aggregate／count；ledger 列表、應收、應付明細、週期規則、實體選項、項目下拉改依 `activeTab` 才載
+- 週期 badge 離 tab 時用 `count`（不跑 `ensureRecurringOccurrences`）
+
 ### 可維護性 Wave 3
 
 - 拆 `actions/finance.ts`（752 行）→ `finance/payments.ts`＋`finance/ledger.ts`＋`finance-shared`；`actions/finance.ts` 保持 barrel re-export，呼叫端不用改

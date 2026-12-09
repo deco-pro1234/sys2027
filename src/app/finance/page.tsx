@@ -80,6 +80,19 @@ export default async function FinancePage({
 
   const activeTab = parseFinanceTab(sp.tab, allowedTabs)
 
+  /** Header summary cards always need totals; heavy lists only for the active tab. */
+  const needsLedgerList = activeTab === 'income' || activeTab === 'expense'
+  const needsMyEntries = activeTab === 'my-entries' && canLedger
+  const needsFormExtras =
+    needsLedgerList || needsMyEntries || activeTab === 'recurring'
+  const needsPayablesList = activeTab === 'payables'
+  const needsReceivables = activeTab === 'receivables' && canViewFinance
+  const needsRecurring = activeTab === 'recurring' && (canLedger || canViewFinance)
+  const needsCategories = activeTab === 'categories' && canManageFinance
+  const needsEntityLedgerOpts = needsFormExtras
+  const needsEntityBindOpts = needsCategories
+  const needsOverviewSplit = activeTab === 'overview' && canViewFinance
+
   let income = 0
   let expense = 0
   let projectIncome = 0
@@ -95,7 +108,7 @@ export default async function FinancePage({
   let overdueProjects: FinanceProjectReceivableBudget[] = []
   let dueInMonthTotal = 0
   let overdueTotal = 0
-  let ledgerRows: {
+  type LedgerRow = {
     id: string
     type: 'INCOME' | 'EXPENSE'
     dateLabel: string
@@ -105,6 +118,8 @@ export default async function FinancePage({
     note: string | null
     paymentMethod: string | null
     project: { id: string; code: string; title: string } | null
+    voidedAtLabel: string | null
+    voidReason: string | null
     attachments: Array<{
       id: string
       fileUrl: string
@@ -118,8 +133,9 @@ export default async function FinancePage({
       createdAtLabel: string
       authorName: string
     }>
-  }[] = []
-  let myEntryRows: typeof ledgerRows = []
+  }
+  let ledgerRows: LedgerRow[] = []
+  let myEntryRows: LedgerRow[] = []
   let myIncomeTotal = 0
   let myExpenseTotal = 0
   let projectOptions: { id: string; code: string; title: string }[] = []
@@ -151,145 +167,51 @@ export default async function FinancePage({
     l1Name: string
     entityId: string
   }> = []
+  let incomeCount = 0
+  let expenseCount = 0
+  let payableCount = 0
+  let recurringDueCount = 0
+  let myEntriesCount = 0
   const canBindEntities =
     canManageFinance && can(session, 'manageEntities')
 
-  try {
-    const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
-    incomeCategoryTree = resolveLedgerCategoryTree('INCOME', company)
-    expenseCategoryTree = resolveLedgerCategoryTree('EXPENSE', company)
-    categorySettings = resolveInitialCategoryLists(
-      company?.ledgerIncomeCategories,
-      company?.ledgerExpenseCategories
-    )
-    paymentMethodOptions = resolveLedgerPaymentMethods(company)
-    paymentMethodSettings = company?.ledgerPaymentMethods?.trim()
-      ? paymentMethodOptions
-      : [...paymentMethodOptions]
+  const ledgerInclude = {
+    project: { select: { id: true, code: true, title: true } },
+    attachments: { orderBy: { createdAt: 'asc' as const } },
+    statusUpdates: {
+      orderBy: { createdAt: 'desc' as const },
+      include: { author: { select: { name: true } } },
+    },
+  }
 
-    if (canLedger || canManageFinance) {
-      try {
-        const { isModuleActive } = await import('@/lib/modules')
-        if (await isModuleActive('entities')) {
-          const { flattenEntityOptions, loadEntityForestForUser } = await import(
-            '@/lib/entity-tree'
-          )
-          const { isEntityStaff } = await import('@/lib/entities')
-          const forest = await loadEntityForestForUser({
-            staff: isEntityStaff(session),
-            userId: session.userId,
-          })
-          entityLedgerOptions = flattenEntityOptions(forest)
-          if (canManageFinance) {
-            const [ents, binds] = await Promise.all([
-              prisma.entity.findMany({
-                where: { status: 'ACTIVE' },
-                orderBy: [{ depth: 'asc' }, { name: 'asc' }],
-                select: { id: true, name: true, code: true },
-              }),
-              prisma.entityCategoryBinding.findMany({
-                select: { ledgerType: true, l1Name: true, entityId: true },
-              }),
-            ])
-            entityBindOptions = ents
-            entityL1Bindings = binds
-          }
-        }
-      } catch {
-        // Entity tables may not exist yet before migration.
-      }
-    }
-
-    if (canViewFinance) {
-      const [
-        incomeAgg,
-        expenseAgg,
-        projectIncomeAgg,
-        projectExpenseAgg,
-        companyIncomeAgg,
-        companyExpenseAgg,
-        arRows,
-      ] = await Promise.all([
-        prisma.ledgerEntry.aggregate({
-          where: { ...LEDGER_NOT_VOIDED, type: 'INCOME' },
-          _sum: { amount: true },
-        }),
-        prisma.ledgerEntry.aggregate({
-          where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE' },
-          _sum: { amount: true },
-        }),
-        prisma.ledgerEntry.aggregate({
-          where: { ...LEDGER_NOT_VOIDED, type: 'INCOME', projectId: { not: null } },
-          _sum: { amount: true },
-        }),
-        prisma.ledgerEntry.aggregate({
-          where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE', projectId: { not: null } },
-          _sum: { amount: true },
-        }),
-        prisma.ledgerEntry.aggregate({
-          where: { ...LEDGER_NOT_VOIDED, type: 'INCOME', projectId: null },
-          _sum: { amount: true },
-        }),
-        prisma.ledgerEntry.aggregate({
-          where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE', projectId: null },
-          _sum: { amount: true },
-        }),
-        prisma.receivable.findMany({
-          where: { status: { not: 'WAIVED' } },
-          select: { amount: true, paidAmount: true },
-        }),
-      ])
-
-      income = roundMoney(incomeAgg._sum.amount || 0)
-      expense = roundMoney(expenseAgg._sum.amount || 0)
-      projectIncome = roundMoney(projectIncomeAgg._sum.amount || 0)
-      projectExpense = roundMoney(projectExpenseAgg._sum.amount || 0)
-      companyIncome = roundMoney(companyIncomeAgg._sum.amount || 0)
-      companyExpense = roundMoney(companyExpenseAgg._sum.amount || 0)
-      for (const r of arRows) {
-        arBilled += r.amount
-        arCollected += r.paidAmount
-      }
-      arBilled = roundMoney(arBilled)
-      arCollected = roundMoney(arCollected)
-    }
-
-    const entries = await prisma.ledgerEntry.findMany({
-      where: canViewFinance ? undefined : { createdById: session.userId },
-      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-      take: 80,
-      include: {
-        project: { select: { id: true, code: true, title: true } },
-        attachments: { orderBy: { createdAt: 'asc' } },
-        statusUpdates: {
-          orderBy: { createdAt: 'desc' },
-          include: { author: { select: { name: true } } },
-        },
-      },
-    })
-
-    if (!canViewFinance) {
-      for (const e of entries) {
-        if (e.voidedAt) continue
-        if (e.type === 'INCOME') {
-          income += e.amount
-          if (e.projectId) projectIncome += e.amount
-          else companyIncome += e.amount
-        } else {
-          expense += e.amount
-          if (e.projectId) projectExpense += e.amount
-          else companyExpense += e.amount
-        }
-      }
-      income = roundMoney(income)
-      expense = roundMoney(expense)
-      projectIncome = roundMoney(projectIncome)
-      projectExpense = roundMoney(projectExpense)
-      companyIncome = roundMoney(companyIncome)
-      companyExpense = roundMoney(companyExpense)
-    }
-
-    const mapEntry = (e: (typeof entries)[number]) => ({
+  function mapEntry(e: {
+    id: string
+    type: 'INCOME' | 'EXPENSE'
+    date: Date
+    amount: number
+    category: string | null
+    content: string | null
+    note: string | null
+    paymentMethod: string | null
+    projectId: string | null
+    voidedAt: Date | null
+    voidReason: string | null
+    project: { id: string; code: string; title: string } | null
+    attachments: Array<{
+      id: string
+      fileUrl: string
+      fileName: string | null
+      sourceName: string | null
+      size: number | null
+    }>
+    statusUpdates: Array<{
+      id: string
+      body: string
+      createdAt: Date
+      author: { name: string }
+    }>
+  }): LedgerRow {
+    return {
       id: e.id,
       type: e.type,
       dateLabel: formatHkDate(e.date),
@@ -311,90 +233,307 @@ export default async function FinancePage({
       updates: e.statusUpdates.map((u) => ({
         id: u.id,
         body: u.body,
-        createdAtLabel: u.createdAt.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' }),
+        createdAtLabel: u.createdAt.toLocaleString('zh-HK', {
+          timeZone: 'Asia/Hong_Kong',
+        }),
         authorName: u.author.name,
       })),
-    })
+    }
+  }
 
-    ledgerRows = entries.map(mapEntry)
+  try {
+    const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+    incomeCategoryTree = resolveLedgerCategoryTree('INCOME', company)
+    expenseCategoryTree = resolveLedgerCategoryTree('EXPENSE', company)
+    categorySettings = resolveInitialCategoryLists(
+      company?.ledgerIncomeCategories,
+      company?.ledgerExpenseCategories
+    )
+    paymentMethodOptions = resolveLedgerPaymentMethods(company)
+    paymentMethodSettings = company?.ledgerPaymentMethods?.trim()
+      ? paymentMethodOptions
+      : [...paymentMethodOptions]
 
-    if (canLedger) {
+    // Header cards + tab badge counts (cheap aggregates／counts — every tab).
+    if (canViewFinance) {
+      const [
+        incomeAgg,
+        expenseAgg,
+        projectIncomeAgg,
+        projectExpenseAgg,
+        companyIncomeAgg,
+        companyExpenseAgg,
+        arRows,
+        incomeCnt,
+        expenseCnt,
+        payableCnt,
+      ] = await Promise.all([
+        prisma.ledgerEntry.aggregate({
+          where: { ...LEDGER_NOT_VOIDED, type: 'INCOME' },
+          _sum: { amount: true },
+        }),
+        prisma.ledgerEntry.aggregate({
+          where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE' },
+          _sum: { amount: true },
+        }),
+        needsOverviewSplit
+          ? prisma.ledgerEntry.aggregate({
+              where: {
+                ...LEDGER_NOT_VOIDED,
+                type: 'INCOME',
+                projectId: { not: null },
+              },
+              _sum: { amount: true },
+            })
+          : Promise.resolve({ _sum: { amount: null as number | null } }),
+        needsOverviewSplit
+          ? prisma.ledgerEntry.aggregate({
+              where: {
+                ...LEDGER_NOT_VOIDED,
+                type: 'EXPENSE',
+                projectId: { not: null },
+              },
+              _sum: { amount: true },
+            })
+          : Promise.resolve({ _sum: { amount: null as number | null } }),
+        needsOverviewSplit
+          ? prisma.ledgerEntry.aggregate({
+              where: { ...LEDGER_NOT_VOIDED, type: 'INCOME', projectId: null },
+              _sum: { amount: true },
+            })
+          : Promise.resolve({ _sum: { amount: null as number | null } }),
+        needsOverviewSplit
+          ? prisma.ledgerEntry.aggregate({
+              where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE', projectId: null },
+              _sum: { amount: true },
+            })
+          : Promise.resolve({ _sum: { amount: null as number | null } }),
+        prisma.receivable.findMany({
+          where: { status: { not: 'WAIVED' } },
+          select: { amount: true, paidAmount: true },
+        }),
+        prisma.ledgerEntry.count({
+          where: { ...LEDGER_NOT_VOIDED, type: 'INCOME' },
+        }),
+        prisma.ledgerEntry.count({
+          where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE' },
+        }),
+        prisma.ledgerEntry.count({
+          where: {
+            ...LEDGER_NOT_VOIDED,
+            type: 'EXPENSE',
+            isPayable: true,
+            payablePaidAt: null,
+          },
+        }),
+      ])
+
+      income = roundMoney(incomeAgg._sum.amount || 0)
+      expense = roundMoney(expenseAgg._sum.amount || 0)
+      projectIncome = roundMoney(projectIncomeAgg._sum.amount || 0)
+      projectExpense = roundMoney(projectExpenseAgg._sum.amount || 0)
+      companyIncome = roundMoney(companyIncomeAgg._sum.amount || 0)
+      companyExpense = roundMoney(companyExpenseAgg._sum.amount || 0)
+      for (const r of arRows) {
+        arBilled += r.amount
+        arCollected += r.paidAmount
+      }
+      arBilled = roundMoney(arBilled)
+      arCollected = roundMoney(arCollected)
+      incomeCount = incomeCnt
+      expenseCount = expenseCnt
+      payableCount = payableCnt
+      openPayableTotal = await sumOpenPayables()
+    } else if (canLedger) {
+      const [myIncomeAgg, myExpenseAgg, myCnt, payableCnt] = await Promise.all([
+        prisma.ledgerEntry.aggregate({
+          where: {
+            ...LEDGER_NOT_VOIDED,
+            type: 'INCOME',
+            createdById: session.userId,
+          },
+          _sum: { amount: true },
+        }),
+        prisma.ledgerEntry.aggregate({
+          where: {
+            ...LEDGER_NOT_VOIDED,
+            type: 'EXPENSE',
+            createdById: session.userId,
+          },
+          _sum: { amount: true },
+        }),
+        prisma.ledgerEntry.count({
+          where: { createdById: session.userId },
+        }),
+        prisma.ledgerEntry.count({
+          where: {
+            ...LEDGER_NOT_VOIDED,
+            type: 'EXPENSE',
+            isPayable: true,
+            payablePaidAt: null,
+            createdById: session.userId,
+          },
+        }),
+      ])
+      income = roundMoney(myIncomeAgg._sum.amount || 0)
+      expense = roundMoney(myExpenseAgg._sum.amount || 0)
+      myIncomeTotal = income
+      myExpenseTotal = expense
+      myEntriesCount = myCnt
+      payableCount = payableCnt
+      openPayableTotal = await sumOpenPayables({ createdById: session.userId })
+    }
+
+    if (canLedger && canViewFinance) {
+      myEntriesCount = await prisma.ledgerEntry.count({
+        where: { createdById: session.userId },
+      })
+    }
+
+    if (canLedger || canViewFinance) {
+      if (needsRecurring) {
+        recurringDue = await listDueRecurringOccurrences()
+        recurringDueCount = recurringDue.length
+        const rules = await listRecurringRules()
+        recurringRules = rules.map((r) => ({
+          id: r.id,
+          type: r.type,
+          category: r.category,
+          content: r.content,
+          amount: r.amount,
+          active: r.active,
+          cadence: formatRecurringCadence(r.intervalUnit, r.intervalCount),
+          nextDueLabel: formatHkDate(r.nextDueDate),
+          remindDaysBefore: r.remindDaysBefore,
+          isPayable: r.isPayable,
+          paymentMethod: r.paymentMethod,
+          project: r.project,
+          occurrenceCount: r._count.occurrences,
+        }))
+      } else {
+        // Badge only — skip ensureRecurringOccurrences side-effects off this tab.
+        recurringDueCount = await prisma.ledgerRecurringOccurrence.count({
+          where: { status: { in: ['DUE', 'SNOOZED'] } },
+        })
+      }
+    }
+
+    if (needsEntityLedgerOpts || needsEntityBindOpts) {
+      try {
+        if (await isModuleActive('entities')) {
+          if (needsEntityLedgerOpts) {
+            const { flattenEntityOptions, loadEntityForestForUser } = await import(
+              '@/lib/entity-tree'
+            )
+            const { isEntityStaff } = await import('@/lib/entities')
+            const forest = await loadEntityForestForUser({
+              staff: isEntityStaff(session),
+              userId: session.userId,
+            })
+            entityLedgerOptions = flattenEntityOptions(forest)
+          }
+          if (needsEntityBindOpts && canManageFinance) {
+            const [ents, binds] = await Promise.all([
+              prisma.entity.findMany({
+                where: { status: 'ACTIVE' },
+                orderBy: [{ depth: 'asc' }, { name: 'asc' }],
+                select: { id: true, name: true, code: true },
+              }),
+              prisma.entityCategoryBinding.findMany({
+                select: { ledgerType: true, l1Name: true, entityId: true },
+              }),
+            ])
+            entityBindOptions = ents
+            entityL1Bindings = binds
+          }
+        }
+      } catch {
+        // Entity tables may not exist yet before migration.
+      }
+    }
+
+    if (needsFormExtras) {
+      projectOptions = await prisma.project.findMany({
+        where: { status: { in: ['ACTIVE', 'ON_HOLD'] } },
+        orderBy: { updatedAt: 'desc' },
+        take: 200,
+        select: { id: true, code: true, title: true },
+      })
+    }
+
+    if (needsLedgerList) {
+      const entries = await prisma.ledgerEntry.findMany({
+        where: canViewFinance ? undefined : { createdById: session.userId },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        take: 80,
+        include: ledgerInclude,
+      })
+      ledgerRows = entries.map(mapEntry)
+    }
+
+    if (needsMyEntries) {
       const mine = await prisma.ledgerEntry.findMany({
         where: { createdById: session.userId },
         orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 100,
-        include: {
-          project: { select: { id: true, code: true, title: true } },
-          attachments: { orderBy: { createdAt: 'asc' } },
-          statusUpdates: {
-            orderBy: { createdAt: 'desc' },
-            include: { author: { select: { name: true } } },
-          },
-        },
+        include: ledgerInclude,
       })
       myEntryRows = mine.map(mapEntry)
-      for (const e of mine) {
-        if (e.voidedAt) continue
-        if (e.type === 'INCOME') myIncomeTotal += e.amount
-        else myExpenseTotal += e.amount
+      // Totals: reuse header aggregates for non-finance users; finance users
+      // need personal sums only on this tab.
+      if (canViewFinance) {
+        const [mi, me] = await Promise.all([
+          prisma.ledgerEntry.aggregate({
+            where: {
+              ...LEDGER_NOT_VOIDED,
+              type: 'INCOME',
+              createdById: session.userId,
+            },
+            _sum: { amount: true },
+          }),
+          prisma.ledgerEntry.aggregate({
+            where: {
+              ...LEDGER_NOT_VOIDED,
+              type: 'EXPENSE',
+              createdById: session.userId,
+            },
+            _sum: { amount: true },
+          }),
+        ])
+        myIncomeTotal = roundMoney(mi._sum.amount || 0)
+        myExpenseTotal = roundMoney(me._sum.amount || 0)
       }
-      myIncomeTotal = roundMoney(myIncomeTotal)
-      myExpenseTotal = roundMoney(myExpenseTotal)
     }
 
-    projectOptions = await prisma.project.findMany({
-      where: { status: { in: ['ACTIVE', 'ON_HOLD'] } },
-      orderBy: { updatedAt: 'desc' },
-      take: 200,
-      select: { id: true, code: true, title: true },
-    })
-
-    if (canLedger || canViewFinance) {
-      recurringDue = await listDueRecurringOccurrences()
-      const rules = await listRecurringRules()
-      recurringRules = rules.map((r) => ({
-        id: r.id,
-        type: r.type,
-        category: r.category,
-        content: r.content,
-        amount: r.amount,
-        active: r.active,
-        cadence: formatRecurringCadence(r.intervalUnit, r.intervalCount),
-        nextDueLabel: formatHkDate(r.nextDueDate),
-        remindDaysBefore: r.remindDaysBefore,
-        isPayable: r.isPayable,
-        paymentMethod: r.paymentMethod,
-        project: r.project,
-        occurrenceCount: r._count.occurrences,
-      }))
-    }
-
-    if (canViewFinance) {
-      const budgets = await listProjectReceivableBudgets({ monthFrom: from, monthTo: to })
+    if (needsReceivables) {
+      const budgets = await listProjectReceivableBudgets({
+        monthFrom: from,
+        monthTo: to,
+      })
       dueInMonthProjects = budgets.dueInMonthProjects
       overdueProjects = budgets.overdueProjects
       dueInMonthTotal = budgets.dueInMonthTotal
       overdueTotal = budgets.overdueTotal
-      openPayables = await listOpenPayables()
-      openPayableTotal = await sumOpenPayables()
-    } else if (canLedger) {
-      openPayables = await listOpenPayables({ createdById: session.userId })
-      openPayableTotal = await sumOpenPayables({ createdById: session.userId })
+    }
+
+    if (needsPayablesList) {
+      openPayables = canViewFinance
+        ? await listOpenPayables()
+        : await listOpenPayables({ createdById: session.userId })
+      payableCount = openPayables.length
     }
   } catch (error) {
     dbError = error instanceof Error ? error.message : 'database_unavailable'
   }
 
   const arOutstanding = roundMoney(Math.max(0, arBilled - arCollected))
-  const incomeCount = ledgerRows.filter((e) => e.type === 'INCOME').length
-  const expenseCount = ledgerRows.filter((e) => e.type === 'EXPENSE').length
 
   const tabCounts: Partial<Record<FinanceTab, number>> = {
     income: incomeCount,
     expense: expenseCount,
-    payables: openPayables.length,
-    recurring: recurringDue.length,
-    'my-entries': myEntryRows.length,
+    payables: payableCount,
+    recurring: recurringDueCount,
+    'my-entries': myEntriesCount,
   }
 
   return (
