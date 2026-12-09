@@ -1,5 +1,3 @@
-'use server'
-
 import { revalidatePath } from 'next/cache'
 import { normalizeCompanyName } from '@/lib/customer-ar'
 

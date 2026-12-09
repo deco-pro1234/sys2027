@@ -1,5 +1,3 @@
-'use server'
-
 import { revalidatePath } from 'next/cache'
 
 export function revalidateEntityPaths(entityId?: string | null) {

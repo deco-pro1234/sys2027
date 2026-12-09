@@ -9,6 +9,11 @@
 
 ## 2026-12-10
 
+### 修復：server actions barrel 導致 Railway build 失敗
+
+- Next/Turbopack 對 `export { fn } from './mod'` 的 `'use server'` 會變成「無匯出」→ client 組件 import 炸
+- `actions/finance.ts`／`actions/entities.ts` 改為薄 wrapper 再 export（實作仍在子模組）
+
 ### 可維護性 Wave 6
 
 - 拆 `actions/entities.ts`（765 行）→ `entities/core`／`tasks`／`contracts`／`contacts`＋`entities-shared`；`actions/entities.ts` 保持 barrel re-export

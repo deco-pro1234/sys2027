@@ -11,7 +11,7 @@
 | 層 | 放什麼 | 不要做什麼 |
 |----|--------|------------|
 | `src/app/**/page.tsx` | RSC：auth、組裝 props、render | 重計算／長 Prisma include（抽到 `lib/`） |
-| `src/app/actions/*.ts` | Server actions：權限、驗證、寫入、`revalidate` | 複製同一段 include／報表 mapping；過大時拆子模組並用 barrel re-export（例：`actions/finance.ts`） |
+| `src/app/actions/*.ts` | Server actions：權限、驗證、寫入、`revalidate` | 複製同一段 include／報表 mapping；過大時拆子模組。Barrel 須用薄 `async` wrapper 再 export（勿 `export { fn } from`——Next/Turbopack 會掉 action metadata）。純 helper（`revalidate*Paths`）檔案不要加 `'use server'` |
 | `src/lib/*` | 領域邏輯、報表 builder、loader | 直接碰 React UI |
 | `src/lib/whatsapp/skills/*` | 意圖 → 呼叫 lib → 回 WhatsApp 文案 | 再寫一份與網頁不同的報表算法 |
 | `src/components/*` | 客戶端／展示元件 | `import` Prisma |

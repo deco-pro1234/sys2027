@@ -1,21 +1,79 @@
 'use server'
 
 /**
- * Finance server actions barrel — prefer importing from here so call sites stay stable.
- * Implementation: ./finance/payments.ts, ./finance/ledger.ts, ./finance/finance-shared.ts
+ * Finance server actions barrel — call sites import from here.
+ * Next/Turbopack drops `export { x } from` for server actions, so we
+ * re-export via thin wrappers that keep action metadata on this module.
  */
-export {
-  updateReceivableDueDate,
-  recordPayment,
-  createPaymentBatch,
+import {
+  updateReceivableDueDate as updateReceivableDueDateImpl,
+  recordPayment as recordPaymentImpl,
+  createPaymentBatch as createPaymentBatchImpl,
 } from './finance/payments'
-
-export {
-  createLedgerEntry,
-  voidLedgerEntry,
-  markLedgerPayablePaid,
-  updateLedgerPaymentMethod,
-  deleteLedgerAttachment,
-  addLedgerEntryUpdate,
-  applyLedgerOcrFields,
+import {
+  createLedgerEntry as createLedgerEntryImpl,
+  voidLedgerEntry as voidLedgerEntryImpl,
+  markLedgerPayablePaid as markLedgerPayablePaidImpl,
+  updateLedgerPaymentMethod as updateLedgerPaymentMethodImpl,
+  deleteLedgerAttachment as deleteLedgerAttachmentImpl,
+  addLedgerEntryUpdate as addLedgerEntryUpdateImpl,
+  applyLedgerOcrFields as applyLedgerOcrFieldsImpl,
 } from './finance/ledger'
+
+export async function updateReceivableDueDate(
+  ...args: Parameters<typeof updateReceivableDueDateImpl>
+) {
+  return updateReceivableDueDateImpl(...args)
+}
+
+export async function recordPayment(...args: Parameters<typeof recordPaymentImpl>) {
+  return recordPaymentImpl(...args)
+}
+
+export async function createPaymentBatch(
+  ...args: Parameters<typeof createPaymentBatchImpl>
+) {
+  return createPaymentBatchImpl(...args)
+}
+
+export async function createLedgerEntry(
+  ...args: Parameters<typeof createLedgerEntryImpl>
+) {
+  return createLedgerEntryImpl(...args)
+}
+
+export async function voidLedgerEntry(
+  ...args: Parameters<typeof voidLedgerEntryImpl>
+) {
+  return voidLedgerEntryImpl(...args)
+}
+
+export async function markLedgerPayablePaid(
+  ...args: Parameters<typeof markLedgerPayablePaidImpl>
+) {
+  return markLedgerPayablePaidImpl(...args)
+}
+
+export async function updateLedgerPaymentMethod(
+  ...args: Parameters<typeof updateLedgerPaymentMethodImpl>
+) {
+  return updateLedgerPaymentMethodImpl(...args)
+}
+
+export async function deleteLedgerAttachment(
+  ...args: Parameters<typeof deleteLedgerAttachmentImpl>
+) {
+  return deleteLedgerAttachmentImpl(...args)
+}
+
+export async function addLedgerEntryUpdate(
+  ...args: Parameters<typeof addLedgerEntryUpdateImpl>
+) {
+  return addLedgerEntryUpdateImpl(...args)
+}
+
+export async function applyLedgerOcrFields(
+  ...args: Parameters<typeof applyLedgerOcrFieldsImpl>
+) {
+  return applyLedgerOcrFieldsImpl(...args)
+}
