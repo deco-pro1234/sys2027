@@ -341,6 +341,15 @@ export async function createLedgerEntry(formData: FormData) {
 
   const { resolveOptionalEntityId } = await import('@/lib/entities')
   const entityId = await resolveOptionalEntityId(formData.get('entityId'))
+  let entityLabel: string | null = null
+  if (entityId) {
+    const { formatEntityLabel } = await import('@/lib/reminders/relation-labels')
+    const entity = await prisma.entity.findUnique({
+      where: { id: entityId },
+      select: { name: true, code: true },
+    })
+    entityLabel = formatEntityLabel(entity)
+  }
 
   const entryId = await prisma.$transaction(async (tx) => {
     const entry = await tx.ledgerEntry.create({
@@ -398,10 +407,15 @@ export async function createLedgerEntry(formData: FormData) {
       headline: `【${type === 'INCOME' ? '收入' : '支出'}入帳】${formatHkd(amount)}`,
       lines: [
         `${category}${projectCode ? ` · ${projectCode}` : ' · 公司恆常'}`,
+        entityLabel ? `關聯實體：${entityLabel}` : '',
         reducesReceivable ? '已 FIFO 沖減應收' : '',
         isPayable ? '標記應付款' : '',
       ].filter(Boolean),
-      linkPath: projectId ? `/projects/${projectId}` : '/finance',
+      linkPath: entityId
+        ? `/entities/${entityId}`
+        : projectId
+          ? `/projects/${projectId}`
+          : '/finance',
       actorName: session.name,
       projectId,
     })

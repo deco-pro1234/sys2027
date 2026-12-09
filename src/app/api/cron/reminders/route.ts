@@ -5,10 +5,11 @@ import { runFinanceChangesDigestPass } from '@/lib/reminders/finance-changes-dig
 import { runScheduleDigestPass } from '@/lib/reminders/schedule-digest'
 import { runOpenItemsDigestPass } from '@/lib/reminders/open-items-digest'
 import { runEntityTaskDigestPass } from '@/lib/reminders/entity-task-digest'
+import { runEntityContractDigestPass } from '@/lib/reminders/entity-contract-digest'
 
 /**
  * Cron: AR/AP daily DM + finance-changes DM + schedule D-7 group digests + open-items DMs
- * + entity-task due digests.
+ * + entity-task due digests + entity-contract expiry digests.
  * Protect with CRON_SECRET header: Authorization: Bearer <CRON_SECRET>
  * Skips WhatsApp-delivered digests when whatsapp module is off; skips finance/schedule/
  * entities segments when their modules are off. Does not delete logs.
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
   const openItems =
     quotesOn || projectsOn || financeOn ? await runOpenItemsDigestPass() : null
   const entityTasks = entitiesOn ? await runEntityTaskDigestPass() : null
+  const entityContracts = entitiesOn ? await runEntityContractDigestPass() : null
 
   return NextResponse.json({
     ok: true,
@@ -103,6 +105,16 @@ export async function POST(request: Request) {
           results: entityTasks.results,
           skipped: 'skipped' in entityTasks ? entityTasks.skipped : false,
           reason: 'reason' in entityTasks ? entityTasks.reason : undefined,
+        }
+      : { skipped: true, reason: 'entities_module_disabled' },
+    entityContracts: entityContracts
+      ? {
+          dayKey: entityContracts.dayKey,
+          contractCount: entityContracts.contractCount,
+          count: entityContracts.results.length,
+          results: entityContracts.results,
+          skipped: 'skipped' in entityContracts ? entityContracts.skipped : false,
+          reason: 'reason' in entityContracts ? entityContracts.reason : undefined,
         }
       : { skipped: true, reason: 'entities_module_disabled' },
   })
