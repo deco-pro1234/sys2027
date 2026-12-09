@@ -30,17 +30,17 @@ async function main() {
 
   console.log(`[ensure-admin] OK id=${admin.id} email=${admin.email}`)
 
-  const platformEmail = String(process.env.PLATFORM_ADMIN_EMAIL || '')
-    .trim()
-    .toLowerCase()
-  if (platformEmail) {
-    const result = await prisma.user.updateMany({
-      where: { email: platformEmail, isPlatformAdmin: false },
-      data: { isPlatformAdmin: true },
-    })
-    if (result.count > 0) {
-      console.log(`[ensure-admin] marked platform admin: ${platformEmail}`)
-    }
+  const token = String(
+    process.env.PLATFORM_ADMIN_TOKEN || process.env.SUPER_ADMIN_PASSWORD || ''
+  ).trim()
+  if (!token) {
+    console.log(
+      '[ensure-admin] tip: set PLATFORM_ADMIN_TOKEN (≥8 chars) for /super/login'
+    )
+  } else if (token.length < 8) {
+    console.log('[ensure-admin] warn: PLATFORM_ADMIN_TOKEN should be ≥8 chars')
+  } else {
+    console.log('[ensure-admin] PLATFORM_ADMIN_TOKEN configured for /super/login')
   }
 }
 
