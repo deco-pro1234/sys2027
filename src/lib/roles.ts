@@ -30,6 +30,10 @@ const CAPABILITIES = {
   /** 公司／項目盈虧、Ledger 全覽、客戶應收彙總（業務員不可見） */
   viewFinance: ['ADMIN', 'FINANCE'],
   manageFinance: ['ADMIN', 'FINANCE'],
+
+  /** 實體 Hub（代管公司／品牌子帳本） */
+  viewEntities: ['ADMIN', 'FINANCE'],
+  manageEntities: ['ADMIN', 'FINANCE'],
   /**
    * 項目應收／未收（不含盈虧）。
    * 業務員另受 canViewProjectReceivables（須為該項目負責人）限制。
@@ -122,6 +126,7 @@ export function navLinksFor(
     { href: '/projects', label: '項目', cap: 'viewProjects' as Capability | null },
     { href: '/schedule', label: '排程', cap: 'viewProjects' as Capability | null },
     { href: '/finance', label: '財務', cap: 'viewFinance' as Capability | null },
+    { href: '/entities', label: '實體', cap: 'viewEntities' as Capability | null },
     { href: '/settings', label: '設定', cap: null as Capability | null },
   ]
   return all.filter((item) => {

@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { saveLedgerCategories } from '@/app/actions/company'
+import { setEntityCategoryBinding } from '@/app/actions/entities'
 import {
   MAX_CATEGORY_DEPTH,
   RECEIVABLE_INCOME_CATEGORY,
@@ -11,6 +12,15 @@ import {
   serializeCategoryTree,
   type LedgerCategoryNode,
 } from '@/lib/ledger-categories'
+import type { LedgerType } from '@prisma/client'
+
+export type EntityBindOption = { id: string; name: string; code: string | null }
+
+export type EntityL1BindingView = {
+  ledgerType: LedgerType
+  l1Name: string
+  entityId: string
+}
 
 function cloneTree(nodes: LedgerCategoryNode[]): LedgerCategoryNode[] {
   return nodes.map((n) => ({
@@ -25,15 +35,26 @@ function TreeNodeEditor({
   pathLabel,
   onChange,
   onRemove,
+  ledgerType,
+  entityOptions,
+  boundEntityId,
+  canBindEntity,
 }: {
   node: LedgerCategoryNode
   depth: number
   pathLabel: string
   onChange: (next: LedgerCategoryNode) => void
   onRemove: () => void
+  ledgerType: LedgerType
+  entityOptions: EntityBindOption[]
+  boundEntityId: string | null
+  canBindEntity: boolean
 }) {
+  const router = useRouter()
   const [name, setName] = useState(node.name)
   const [draftChild, setDraftChild] = useState('')
+  const [bindPending, setBindPending] = useState(false)
+  const [bindError, setBindError] = useState('')
   const children = node.children || []
   const canAddChild = depth < MAX_CATEGORY_DEPTH
 
@@ -44,6 +65,24 @@ function TreeNodeEditor({
       return
     }
     onChange({ ...node, name: s })
+  }
+
+  async function onBindChange(entityId: string) {
+    if (!canBindEntity || depth !== 1) return
+    setBindPending(true)
+    setBindError('')
+    try {
+      const fd = new FormData()
+      fd.set('ledgerType', ledgerType)
+      fd.set('l1Name', node.name)
+      fd.set('entityId', entityId)
+      await setEntityCategoryBinding(fd)
+      router.refresh()
+    } catch (err) {
+      setBindError(err instanceof Error ? err.message : '掛鉤失敗')
+    } finally {
+      setBindPending(false)
+    }
   }
 
   function addChild() {
@@ -108,6 +147,34 @@ function TreeNodeEditor({
       </div>
       <p className="mt-1 text-[11px] text-zinc-400">{pathLabel}</p>
 
+      {depth === 1 && canBindEntity ? (
+        <div className="mt-2">
+          <label className="block text-[11px] text-zinc-500">
+            實體掛鉤（代管公司／品牌）
+            <select
+              className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm"
+              value={boundEntityId || ''}
+              disabled={bindPending || entityOptions.length === 0}
+              onChange={(e) => void onBindChange(e.target.value)}
+            >
+              <option value="">不掛鉤</option>
+              {entityOptions.map((ent) => (
+                <option key={ent.id} value={ent.id}>
+                  {ent.name}
+                  {ent.code ? `（${ent.code}）` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          {entityOptions.length === 0 ? (
+            <p className="mt-1 text-[11px] text-zinc-400">
+              尚未建立實體（請到「實體」板塊新增）。
+            </p>
+          ) : null}
+          {bindError ? <p className="mt-1 text-xs text-red-600">{bindError}</p> : null}
+        </div>
+      ) : null}
+
       {children.length > 0 ? (
         <ul className="mt-2 space-y-2 border-l-2 border-zinc-200 pl-3">
           {children.map((child, i) => (
@@ -118,6 +185,10 @@ function TreeNodeEditor({
               pathLabel={`${pathLabel} / ${child.name}`}
               onChange={(next) => updateChild(i, next)}
               onRemove={() => removeChild(i)}
+              ledgerType={ledgerType}
+              entityOptions={entityOptions}
+              boundEntityId={null}
+              canBindEntity={false}
             />
           ))}
         </ul>
@@ -187,12 +258,20 @@ function CategoryTreeEditor({
   tree,
   onChange,
   warnMissing,
+  ledgerType,
+  entityOptions,
+  bindings,
+  canBindEntity,
 }: {
   title: string
   hint: string
   tree: LedgerCategoryNode[]
   onChange: (next: LedgerCategoryNode[]) => void
   warnMissing?: string | null
+  ledgerType: LedgerType
+  entityOptions: EntityBindOption[]
+  bindings: EntityL1BindingView[]
+  canBindEntity: boolean
 }) {
   const [draft, setDraft] = useState('')
 
@@ -205,6 +284,13 @@ function CategoryTreeEditor({
     }
     onChange([...tree, { name: s, children: [] }])
     setDraft('')
+  }
+
+  function boundIdFor(l1Name: string) {
+    return (
+      bindings.find((b) => b.ledgerType === ledgerType && b.l1Name === l1Name)?.entityId ||
+      null
+    )
   }
 
   return (
@@ -234,6 +320,10 @@ function CategoryTreeEditor({
                 onChange(list)
               }}
               onRemove={() => onChange(tree.filter((_, idx) => idx !== i))}
+              ledgerType={ledgerType}
+              entityOptions={entityOptions}
+              boundEntityId={boundIdFor(node.name)}
+              canBindEntity={canBindEntity}
             />
           ))
         )}
@@ -267,9 +357,15 @@ function CategoryTreeEditor({
 export default function FinanceCategorySettingsForm({
   initialIncome,
   initialExpense,
+  entityOptions = [],
+  entityBindings = [],
+  canBindEntity = false,
 }: {
   initialIncome: LedgerCategoryNode[]
   initialExpense: LedgerCategoryNode[]
+  entityOptions?: EntityBindOption[]
+  entityBindings?: EntityL1BindingView[]
+  canBindEntity?: boolean
 }) {
   const router = useRouter()
   const [income, setIncome] = useState(() => cloneTree(initialIncome))
@@ -329,16 +425,24 @@ export default function FinanceCategorySettingsForm({
       <div className="grid gap-4 lg:grid-cols-2">
         <CategoryTreeEditor
           title="收入分類（多層）"
-          hint="入帳選「收入」時逐級選擇。可加子層至 L4。"
+          hint="入帳選「收入」時逐級選擇。可加子層至 L4。L1 可掛實體。"
           tree={income}
           onChange={setIncome}
           warnMissing={incomeWarn}
+          ledgerType="INCOME"
+          entityOptions={entityOptions}
+          bindings={entityBindings}
+          canBindEntity={canBindEntity}
         />
         <CategoryTreeEditor
           title="支出分類（多層）"
-          hint="入帳選「支出」時逐級選擇。與收入分類完全獨立。"
+          hint="入帳選「支出」時逐級選擇。與收入分類完全獨立。L1 可掛實體。"
           tree={expense}
           onChange={setExpense}
+          ledgerType="EXPENSE"
+          entityOptions={entityOptions}
+          bindings={entityBindings}
+          canBindEntity={canBindEntity}
         />
       </div>
 
