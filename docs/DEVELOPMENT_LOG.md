@@ -16,6 +16,13 @@
 - 行號命名：`attachments/{####}_{YYYY-MM-DD}_{id8}/`；本版未打包附件本體（HTML 可列印另存 PDF）
 - 出口：公司／實體報表篩選與列印頁、項目財務、我的帳目
 
+### WhatsApp 實體財報自然句（P9）
+
+- 新 intent／技能：`entity_finance_report`（短碼 P9）；模組 `entities`
+- 名稱模糊搜尋：`src/lib/whatsapp/resolve-entity.ts`（權限內；多筆則請澄清）
+- 啟發式／LLM：「我想要ABC公司十二月份的財務報表」→ 實體＋期間；與綜合／項目財報分流
+- 中文月份「十二月」等按當年解析（`period-fields.ts`）
+
 ---
 
 ## 怎樣繼續開發（給下一位／下一次 Agent）

@@ -14,6 +14,7 @@ import { listQuotesSkill } from './list-quotes'
 import { openScheduleSkill } from './open-schedule'
 import { projectFinanceReportSkill } from './project-finance-report'
 import { companyFinanceReportSkill } from './company-finance-report'
+import { entityFinanceReportSkill } from './entity-finance-report'
 import { pullMenuSkill } from './pull-menu'
 import { uploadMenuSkill } from './upload-menu'
 import { openLedgerEntrySkill } from './open-ledger-entry'
@@ -33,6 +34,7 @@ const skills: WhatsAppSkill[] = [
   withModule(paymentNoticeSkill, 'finance'),
   withModule(projectFinanceReportSkill, 'finance'),
   withModule(companyFinanceReportSkill, 'finance'),
+  withModule(entityFinanceReportSkill, 'entities'),
   withModule(openScheduleSkill, 'projects'),
   withModule(listProjectsSkill, 'projects'),
   withModule(listQuotesSkill, 'quotes'),
