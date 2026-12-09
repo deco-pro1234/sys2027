@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/auth'
 import { can, canCreateScheduleItem, requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
+import { nextProjectCode } from '@/lib/ids'
 import { resolveOwnerId } from '@/lib/staff'
 import { parseHkDatetimeLocal, scheduleKindLabel, SCHEDULE_KINDS } from '@/lib/schedule'
 import { PROJECT_STATUS_LABELS } from '@/lib/project-status'
@@ -44,9 +45,63 @@ function readScheduleForm(formData: FormData) {
   return { kind, title, location, notes, startsAt, endsAt }
 }
 
+/** Create a project without a quote/order (projects module standalone). */
+export async function createProject(formData: FormData) {
+  const session = await requireSession()
+  await requireModule('projects')
+  requireCapability(session, 'manageQuotes')
+
+  const title = String(formData.get('title') || '').trim()
+  if (!title) throw new Error('請填寫項目名稱')
+  const notes = String(formData.get('notes') || '').trim() || null
+  const customerIdRaw = String(formData.get('customerId') || '').trim()
+  const customerId = customerIdRaw || null
+  if (customerId) {
+    const c = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })
+    if (!c) throw new Error('聯絡人不存在')
+  }
+
+  const ownerId = await resolveOwnerId(formData.get('ownerId'), session.userId)
+  const code = await nextProjectCode()
+
+  const project = await prisma.project.create({
+    data: {
+      code,
+      title,
+      status: 'ACTIVE',
+      customerId,
+      ownerId,
+      notes,
+      members: {
+        create: { userId: ownerId, roleLabel: 'owner' },
+      },
+    },
+  })
+
+  if (session.userId !== ownerId) {
+    await prisma.projectMember.upsert({
+      where: { projectId_userId: { projectId: project.id, userId: session.userId } },
+      update: {},
+      create: { projectId: project.id, userId: session.userId, roleLabel: 'member' },
+    })
+  }
+
+  await writeAudit({
+    entityType: 'Project',
+    entityId: project.id,
+    action: 'CREATE',
+    summary: `建立項目 ${project.code}（獨立，無報價）`,
+    projectId: project.id,
+    actorId: session.userId,
+  })
+
+  revalidatePath('/projects')
+  return project.id
+}
+
 export async function addProjectUpdate(projectId: string, formData: FormData) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   await addProjectUpdateForActor(session, {
     projectId,
     body: String(formData.get('body') || ''),
@@ -59,7 +114,7 @@ export async function addProjectUpdate(projectId: string, formData: FormData) {
 /** Bind / clear project WhatsApp group for ops reminders. */
 export async function updateProjectWhatsAppGroup(projectId: string, formData: FormData) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   if (!can(session, 'manageQuotes') && !can(session, 'viewFinance') && !can(session, 'manageWhatsApp')) {
     throw new Error('權限不足')
   }
@@ -99,7 +154,7 @@ export async function updateProjectWhatsAppGroup(projectId: string, formData: Fo
 /** Change project-stage owner; optionally mirror to linked order. */
 export async function updateProjectOwner(projectId: string, formData: FormData) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   // Ops leads can reassign; UPDATER cannot.
   if (!can(session, 'manageQuotes') && !can(session, 'viewFinance')) {
     throw new Error('權限不足')
@@ -150,7 +205,7 @@ export async function updateProjectOwner(projectId: string, formData: FormData) 
  */
 export async function updateProjectStatus(projectId: string, formData: FormData) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   if (!can(session, 'viewFinance') && !can(session, 'manageUsers')) {
     throw new Error('權限不足（需財務員／管理員變更項目狀態）')
   }
@@ -211,7 +266,7 @@ export async function updateProjectStatus(projectId: string, formData: FormData)
 
 export async function addProjectScheduleItem(projectId: string, formData: FormData) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   requireCapability(session, 'updateProjectLog')
 
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
@@ -275,7 +330,7 @@ export async function updateProjectScheduleItem(
   formData: FormData
 ) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   requireCapability(session, 'updateProjectLog')
 
   const existing = await prisma.scheduleItem.findFirst({
@@ -322,7 +377,7 @@ export async function updateProjectScheduleItem(
 
 export async function toggleProjectScheduleComplete(projectId: string, itemId: string) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   requireCapability(session, 'updateProjectLog')
 
   const existing = await prisma.scheduleItem.findFirst({
@@ -362,7 +417,7 @@ export async function toggleProjectScheduleComplete(projectId: string, itemId: s
 
 export async function deleteProjectScheduleItem(projectId: string, itemId: string) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   requireCapability(session, 'updateProjectLog')
 
   const existing = await prisma.scheduleItem.findFirst({
@@ -435,7 +490,7 @@ export async function uploadScheduleItemAttachments(
   formData: FormData
 ) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   requireCapability(session, 'updateProjectLog')
 
   const item = await prisma.scheduleItem.findFirst({
@@ -526,7 +581,7 @@ export async function deleteScheduleItemAttachment(
   attachmentId: string
 ) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   requireCapability(session, 'updateProjectLog')
 
   const existing = await prisma.attachment.findFirst({

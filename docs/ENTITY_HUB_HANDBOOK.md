@@ -21,11 +21,11 @@
 | 議題 | 決策 |
 |------|------|
 | 形態 | 同一 codebase／DB；新 `moduleId: entities`（顯示名「實體」） |
-| 依賴 | 建議至少已開通 `finance`；文件／合約／事項不依賴 `quotes-ops` |
+| 依賴 | 建議至少已開通 `finance`；文件／合約／事項不依賴 `quotes`／`projects` |
 | 實體本體 | **一等公民表 `Entity`**，不是只在分類 JSON 上貼 flag |
 | 分類關係 | L1 **掛鉤**（binding），可改名／解綁；歷史帳靠 path 或快取 `entityId` 歸屬 |
 | 收入／支出 | 一個 Entity **可同時**綁收入 L1 與支出 L1（名稱可不同） |
-| 與項目 | **正交**：項目屬 `quotes-ops`；帳目可同時有 `projectId` + 實體歸屬 |
+| 與項目 | **正交**：項目屬 `projects`；帳目可同時有 `projectId` + 實體歸屬 |
 | 應收（AR） | 第一版實體報表以 **Ledger 現金／應付視角**為主；項目應收仍在項目／財務應收 |
 | 未掛鉤 L1 | 只出現在總財務；實體列表不顯示 |
 | UI／開通 | 遵守雙軸：角色隱藏；未開通板塊 show+lock |
@@ -148,7 +148,7 @@ Voided 帳目：與總財務一致——軟撤銷者不進合計（若已合入 
           ┌─────────────────────┼─────────────────────┐
           │                     │                     │
      總財務 /finance      實體篩選報表           projectId → 項目
-     (finance 板塊)       (entities 板塊)         (quotes-ops)
+     (finance 板塊)       (entities 板塊)         (projects)
 ```
 
 | 場景 | 去哪裡 |

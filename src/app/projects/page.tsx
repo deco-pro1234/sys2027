@@ -4,6 +4,7 @@ import type { ProjectStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
+import { listStaffOptions } from '@/lib/staff'
 import {
   PROJECT_LIST_FILTERS,
   PROJECT_STATUS_LABELS,
@@ -11,6 +12,8 @@ import {
   projectStatusesForFilter,
 } from '@/lib/project-status'
 import ProjectListCard from '@/components/ProjectListCard'
+import ProjectCreateForm from '@/components/ProjectCreateForm'
+import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
 import {
   earliestSetupStartsAt,
   resolveProjectCardDate,
@@ -30,6 +33,7 @@ export default async function ProjectsPage({
   const sp = await searchParams
   const filter = parseProjectListFilter(sp.filter)
   const statusIn = projectStatusesForFilter(filter)
+  const canCreate = can(session, 'manageQuotes')
 
   let projects: Array<{
     id: string
@@ -42,30 +46,42 @@ export default async function ProjectsPage({
     owner: { name: string } | null
     scheduleItems: Array<{ kind: string; startsAt: Date }>
   }> = []
+  let customers: Array<{ id: string; name: string; companyName: string | null }> = []
+  let staff: Awaited<ReturnType<typeof listStaffOptions>> = []
   let dbError = ''
 
   try {
-    projects = await prisma.project.findMany({
-      where: statusIn ? { status: { in: statusIn } } : undefined,
-      orderBy: { updatedAt: 'desc' },
-      take: 80,
-      select: {
-        id: true,
-        code: true,
-        title: true,
-        status: true,
-        startDate: true,
-        createdAt: true,
-        customer: { select: { name: true, companyName: true } },
-        owner: { select: { name: true } },
-        scheduleItems: {
-          where: { kind: 'SET' },
-          select: { kind: true, startsAt: true },
-          orderBy: { startsAt: 'asc' },
-          take: 1,
+    ;[projects, customers, staff] = await Promise.all([
+      prisma.project.findMany({
+        where: statusIn ? { status: { in: statusIn } } : undefined,
+        orderBy: { updatedAt: 'desc' },
+        take: 80,
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          status: true,
+          startDate: true,
+          createdAt: true,
+          customer: { select: { name: true, companyName: true } },
+          owner: { select: { name: true } },
+          scheduleItems: {
+            where: { kind: 'SET' },
+            select: { kind: true, startsAt: true },
+            orderBy: { startsAt: 'asc' },
+            take: 1,
+          },
         },
-      },
-    })
+      }),
+      canCreate
+        ? prisma.customer.findMany({
+            orderBy: { name: 'asc' },
+            take: 300,
+            select: { id: true, name: true, companyName: true },
+          })
+        : Promise.resolve([]),
+      canCreate ? listStaffOptions() : Promise.resolve([]),
+    ])
   } catch (error) {
     dbError = error instanceof Error ? error.message : 'database_unavailable'
   }
@@ -75,9 +91,15 @@ export default async function ProjectsPage({
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">項目</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          預設顯示進行中。已完成／已取消為封存狀態，不刪除資料。項目不提供硬刪。
+          預設顯示進行中。可獨立新增，或由已確認報價／訂單晉升。已完成／已取消為封存狀態。
         </p>
       </div>
+
+      {canCreate ? (
+        <CollapsibleCreatePanel buttonLabel="＋ 新增項目">
+          <ProjectCreateForm staff={staff} customers={customers} />
+        </CollapsibleCreatePanel>
+      ) : null}
 
       <nav className="flex gap-1 overflow-x-auto border-b border-zinc-200" aria-label="項目篩選">
         {PROJECT_LIST_FILTERS.map((f) => {
@@ -106,11 +128,11 @@ export default async function ProjectsPage({
         <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
           {filter === 'open' ? (
             <>
-              暫無進行中項目。先到{' '}
+              暫無進行中項目。可按上方「新增項目」，或到{' '}
               <Link href="/quotes" className="font-semibold text-zinc-900 underline">
                 報價
               </Link>{' '}
-              確認接受一張單。
+              確認接受一張單（報價＋項目都開通時會一步建項目）。
             </>
           ) : (
             `此篩選下暫無項目。`

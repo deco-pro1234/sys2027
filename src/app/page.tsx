@@ -8,14 +8,8 @@ import { can, canAccessSettings } from '@/lib/roles'
 
 function shortcutModule(href: string): ModuleId | null {
   if (href.startsWith('/finance')) return 'finance'
-  if (
-    href.startsWith('/quotes') ||
-    href.startsWith('/contacts') ||
-    href.startsWith('/projects') ||
-    href.startsWith('/schedule')
-  ) {
-    return 'quotes-ops'
-  }
+  if (href.startsWith('/quotes') || href.startsWith('/contacts')) return 'quotes'
+  if (href.startsWith('/projects') || href.startsWith('/schedule')) return 'projects'
   return null
 }
 

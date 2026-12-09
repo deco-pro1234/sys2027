@@ -38,9 +38,9 @@ export async function applyEntitlementPreset(preset: 'finance-only' | 'finance-o
 
   const enabledSet =
     preset === 'all'
-      ? new Set<ModuleId>(['finance', 'quotes-ops', 'whatsapp'])
+      ? new Set<ModuleId>(['finance', 'quotes', 'projects', 'whatsapp'])
       : preset === 'finance-ops'
-        ? new Set<ModuleId>(['finance', 'quotes-ops'])
+        ? new Set<ModuleId>(['finance', 'quotes', 'projects'])
         : new Set<ModuleId>(['finance'])
 
   for (const def of MODULE_CATALOG) {

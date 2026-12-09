@@ -20,10 +20,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
 
-  const [whatsappOn, financeOn, quotesOn, entitiesOn] = await Promise.all([
+  const [whatsappOn, financeOn, quotesOn, projectsOn, entitiesOn] = await Promise.all([
     isModuleActive('whatsapp'),
     isModuleActive('finance'),
-    isModuleActive('quotes-ops'),
+    isModuleActive('quotes'),
+    isModuleActive('projects'),
     isModuleActive('entities'),
   ])
 
@@ -37,8 +38,9 @@ export async function POST(request: Request) {
 
   const arAp = financeOn ? await runFinanceArApDigestPass() : null
   const financeChanges = financeOn ? await runFinanceChangesDigestPass() : null
-  const schedule = quotesOn ? await runScheduleDigestPass() : null
-  const openItems = quotesOn || financeOn ? await runOpenItemsDigestPass() : null
+  const schedule = projectsOn ? await runScheduleDigestPass() : null
+  const openItems =
+    quotesOn || projectsOn || financeOn ? await runOpenItemsDigestPass() : null
   const entityTasks = entitiesOn ? await runEntityTaskDigestPass() : null
 
   return NextResponse.json({
@@ -46,7 +48,8 @@ export async function POST(request: Request) {
     modules: {
       whatsapp: whatsappOn,
       finance: financeOn,
-      'quotes-ops': quotesOn,
+      quotes: quotesOn,
+      projects: projectsOn,
       entities: entitiesOn,
     },
     financeArAp: arAp

@@ -104,7 +104,7 @@ async function applyDeltaToReceivables(
 
 export async function createChangeOrder(projectId: string, formData: FormData) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   requireCapability(session, 'manageQuotes')
 
   const project = await prisma.project.findUnique({ where: { id: projectId } })
@@ -187,7 +187,7 @@ export async function createChangeOrder(projectId: string, formData: FormData) {
 
 export async function confirmChangeOrder(projectId: string, changeOrderId: string) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   requireCapability(session, 'manageQuotes')
 
   const order = await prisma.changeOrder.findFirst({
@@ -239,7 +239,7 @@ export async function updateChangeOrderContent(
   formData: FormData
 ) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   requireCapability(session, 'manageQuotes')
 
   const order = await prisma.changeOrder.findFirst({
@@ -275,7 +275,7 @@ export async function updateChangeOrderContent(
 
 export async function voidChangeOrder(projectId: string, changeOrderId: string) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('projects')
   requireCapability(session, 'manageQuotes')
 
   const order = await prisma.changeOrder.findFirst({

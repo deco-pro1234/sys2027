@@ -33,13 +33,13 @@ const skills: WhatsAppSkill[] = [
   withModule(paymentNoticeSkill, 'finance'),
   withModule(projectFinanceReportSkill, 'finance'),
   withModule(companyFinanceReportSkill, 'finance'),
-  withModule(openScheduleSkill, 'quotes-ops'),
-  withModule(listProjectsSkill, 'quotes-ops'),
-  withModule(listQuotesSkill, 'quotes-ops'),
+  withModule(openScheduleSkill, 'projects'),
+  withModule(listProjectsSkill, 'projects'),
+  withModule(listQuotesSkill, 'quotes'),
   withModule(openLedgerEntrySkill, 'finance'),
-  withModule(createContactSkill, 'quotes-ops'),
+  withModule(createContactSkill, 'quotes'),
   withModule(recordPaymentSkill, 'finance'),
-  withModule(addProjectUpdateSkill, 'quotes-ops'),
+  withModule(addProjectUpdateSkill, 'projects'),
   withModule(resetPasswordSkill, null),
 ]
 
