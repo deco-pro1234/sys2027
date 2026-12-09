@@ -5,6 +5,7 @@ import { appPath } from '@/lib/app-url'
 import { buildPaymentNoticeDocument } from '@/lib/payment-notice'
 import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
+import { fieldsFor, projectCodeFromFields } from './intent-fields'
 
 async function resolveProject(raw: string) {
   const q = raw.trim()
@@ -60,9 +61,8 @@ export const paymentNoticeSkill: WhatsAppSkill = {
       }
     }
 
-    const projectKey = String(
-      analysis.fields.projectCode || analysis.fields.project || analysis.fields.code || ''
-    ).trim()
+    const fields = fieldsFor(analysis, 'payment_notice')
+    const projectKey = projectCodeFromFields(fields)
     if (!projectKey) {
       return {
         ok: false,

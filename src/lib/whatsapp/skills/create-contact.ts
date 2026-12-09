@@ -1,8 +1,10 @@
 import { can } from '@/lib/roles'
 import { createContactRecord, CONTACT_CAPABILITY, normalizeContactInput } from '@/lib/contacts'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
+import type { IntentFieldsMap } from './intent-fields'
+import { fieldsFor } from './intent-fields'
 
-function contactPreviewLines(fields: Record<string, unknown>) {
+function contactPreviewLines(fields: IntentFieldsMap['create_contact']) {
   const data = normalizeContactInput(fields as Parameters<typeof normalizeContactInput>[0])
   return [
     `公司：${data.companyName || '（無）'}`,
@@ -39,7 +41,10 @@ export const createContactSkill: WhatsAppSkill = {
       }
     }
 
-    const data = normalizeContactInput(analysis.fields as Parameters<typeof normalizeContactInput>[0])
+    const fields = fieldsFor(analysis, 'create_contact')
+    const data = normalizeContactInput(
+      fields as Parameters<typeof normalizeContactInput>[0]
+    )
     if (!data.name) {
       return {
         ok: false,
@@ -48,7 +53,7 @@ export const createContactSkill: WhatsAppSkill = {
       }
     }
 
-    const previewBody = contactPreviewLines(data)
+    const previewBody = contactPreviewLines(fields)
     return {
       ok: true,
       intent: 'create_contact',

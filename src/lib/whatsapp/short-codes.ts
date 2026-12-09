@@ -1,5 +1,9 @@
 import { listAllSkills } from '@/lib/whatsapp/skills/registry'
-import type { AnalyzeResult, WhatsAppIntent } from '@/lib/whatsapp/skills/types'
+import type {
+  AnalyzeResult,
+  IntentFieldsBag,
+  WhatsAppIntent,
+} from '@/lib/whatsapp/skills/types'
 import {
   extractCompanyPeriodFields,
   extractMonthFields,
@@ -64,7 +68,7 @@ function extractQuoteKey(text: string): string {
 }
 
 function fieldsForIntent(intent: WhatsAppIntent, rest: string): {
-  fields: Record<string, unknown>
+  fields: IntentFieldsBag
   missing: string[]
 } {
   const t = rest.trim()

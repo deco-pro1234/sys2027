@@ -2,8 +2,10 @@ import { can } from '@/lib/roles'
 import { hkParts } from '@/lib/schedule-hub'
 import { buildPullPdfReply } from '@/lib/whatsapp/pull-pdf'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
+import type { MonthFields } from './intent-fields'
+import { fieldsFor } from './intent-fields'
 
-function monthParamFromFields(fields: Record<string, unknown>) {
+function monthParamFromFields(fields: MonthFields) {
   if (typeof fields.month === 'string' && /^\d{4}-\d{2}$/.test(fields.month)) {
     return fields.month
   }
@@ -40,7 +42,7 @@ export const openScheduleSkill: WhatsAppSkill = {
       }
     }
 
-    const month = monthParamFromFields(analysis.fields)
+    const month = monthParamFromFields(fieldsFor(analysis, 'open_schedule'))
     const qs = new URLSearchParams({ mode: 'month', month })
 
     return {

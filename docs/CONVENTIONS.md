@@ -43,7 +43,7 @@
 
 ## 4. WhatsApp 技能
 
-1. 在 `skills/types.ts` 加 `WhatsAppIntent`
+1. 在 `skills/intent-fields.ts` 加 `WhatsAppIntent`＋`IntentFieldsMap` 欄位；`types.ts` re-export。新 skill 用 `fieldsFor(analysis, intent)` 讀欄，勿再當 `Record<string, unknown>`
 2. 新增 `skills/<name>.ts`（`prepare`／`execute`）
 3. `registry.ts` 註冊＋`moduleId`
 4. 需要短碼：`shortCodes`（最長優先；`P10` 不會被 `P1` 吃掉）

@@ -7,6 +7,7 @@ import { buildEntityDetailTabHref } from '@/lib/entity-detail-tabs'
 import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
 import { resolveEntityForActor } from '@/lib/whatsapp/resolve-entity'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
+import { fieldsFor, entityQueryFromFields } from './intent-fields'
 
 function formatEntityLabel(e: { name: string; code: string | null }) {
   return e.code ? `${e.name}（${e.code}）` : e.name
@@ -73,13 +74,8 @@ export const listEntityContactsSkill: WhatsAppSkill = {
       }
     }
 
-    const entityQuery = String(
-      analysis.fields.entityQuery ||
-        analysis.fields.entityName ||
-        analysis.fields.entity ||
-        analysis.fields.entityCode ||
-        ''
-    ).trim()
+    const fields = fieldsFor(analysis, 'list_entity_contacts')
+    const entityQuery = entityQueryFromFields(fields)
 
     if (!entityQuery) {
       return {
@@ -126,7 +122,7 @@ export const listEntityContactsSkill: WhatsAppSkill = {
       }
     }
 
-    const nameFilter = String(analysis.fields.contactQuery || '').trim()
+    const nameFilter = String(fields.contactQuery || '').trim()
     const rows = await prisma.entityContact.findMany({
       where: {
         entityId: entity.id,

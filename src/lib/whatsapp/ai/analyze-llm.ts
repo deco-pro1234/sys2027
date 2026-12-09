@@ -1,5 +1,6 @@
 /** Optional LLM mapping for WhatsApp intents. */
 import type { AnalyzeResult } from '../skills/types'
+import { coerceIntentFields } from '../skills/intent-fields'
 import { pickIntent } from './analyze-shared'
 
 type AiJson = {
@@ -84,7 +85,7 @@ pull_menu / upload_menu / open_ledger_entry / remind_receivables / query_overdue
     return {
       intent,
       confidence: typeof parsed.confidence === 'number' ? parsed.confidence : 0.75,
-      fields: parsed.fields && typeof parsed.fields === 'object' ? parsed.fields : {},
+      fields: coerceIntentFields(intent, parsed.fields),
       missing: Array.isArray(parsed.missing) ? parsed.missing.map(String) : [],
       notes: recentContext ? 'llm+context' : 'llm',
     }

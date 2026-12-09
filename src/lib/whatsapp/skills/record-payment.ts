@@ -4,6 +4,7 @@ import { formatHkd, roundMoney } from '@/lib/money'
 import { hkTodayYmd } from '@/lib/hk-date-input'
 import { recordPaymentForActor } from '@/lib/receivable-payments'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
+import { fieldsFor, projectCodeFromFields } from './intent-fields'
 
 async function resolveProject(raw: string) {
   const q = raw.trim()
@@ -58,9 +59,8 @@ export const recordPaymentSkill: WhatsAppSkill = {
       }
     }
 
-    const projectKey = String(
-      analysis.fields.projectCode || analysis.fields.project || analysis.fields.code || ''
-    ).trim()
+    const fields = fieldsFor(analysis, 'record_payment')
+    const projectKey = projectCodeFromFields(fields)
     if (!projectKey) {
       return {
         ok: false,
@@ -93,7 +93,7 @@ export const recordPaymentSkill: WhatsAppSkill = {
       }
     }
 
-    const amountRaw = analysis.fields.amount
+    const amountRaw = fields.amount
     const amount = roundMoney(Number(amountRaw))
     if (!(amount > 0)) {
       return {
@@ -104,7 +104,7 @@ export const recordPaymentSkill: WhatsAppSkill = {
     }
 
     const labelHint = String(
-      analysis.fields.receivableLabel || analysis.fields.label || analysis.fields.installment || ''
+      fields.receivableLabel || fields.label || fields.installment || ''
     ).trim()
 
     const receivables = await prisma.receivable.findMany({
@@ -164,9 +164,9 @@ export const recordPaymentSkill: WhatsAppSkill = {
       }
     }
 
-    const paidAt = String(analysis.fields.paidAt || analysis.fields.date || '').trim() || hkTodayYmd()
-    const method = String(analysis.fields.method || '').trim() || null
-    const note = String(analysis.fields.note || analysis.fields.remark || '').trim() || null
+    const paidAt = String(fields.paidAt || fields.date || '').trim() || hkTodayYmd()
+    const method = String(fields.method || '').trim() || null
+    const note = String(fields.note || fields.remark || '').trim() || null
 
     const payload = {
       projectId: resolved.id,

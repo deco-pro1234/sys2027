@@ -7,6 +7,7 @@ import {
   resolveCompanyPeriodFromFields,
 } from '@/lib/whatsapp/period-fields'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
+import { fieldsFor } from './intent-fields'
 
 export const companyFinanceReportSkill: WhatsAppSkill = {
   intent: 'company_finance_report',
@@ -34,9 +35,10 @@ export const companyFinanceReportSkill: WhatsAppSkill = {
       }
     }
 
+    const fields = fieldsFor(analysis, 'company_finance_report')
     let period
     try {
-      period = resolveCompanyPeriodFromFields(analysis.fields)
+      period = resolveCompanyPeriodFromFields(fields)
     } catch (err) {
       return {
         ok: false,
@@ -46,7 +48,7 @@ export const companyFinanceReportSkill: WhatsAppSkill = {
     }
 
     const data = await buildCompanyFinanceReport(period)
-    const q = companyPeriodPrintQuery(analysis.fields)
+    const q = companyPeriodPrintQuery(fields)
 
     return {
       ok: true,

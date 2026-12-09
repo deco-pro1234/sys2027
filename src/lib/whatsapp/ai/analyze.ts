@@ -2,6 +2,7 @@
 import { matchShortCodeIntent } from '@/lib/whatsapp/short-codes'
 import { extractMonthFields } from '@/lib/whatsapp/period-fields'
 import type { AnalyzeResult } from '../skills/types'
+import { coerceIntentFields } from '../skills/intent-fields'
 import { extractProjectKey } from './analyze-shared'
 import { heuristicAnalyze } from './analyze-heuristics'
 import { llmAnalyze } from './analyze-llm'
@@ -37,7 +38,10 @@ export async function analyzeWhatsAppText(
       if (heuristic.intent === llm.intent && Object.keys(heuristic.fields || {}).length) {
         return {
           ...llm,
-          fields: { ...heuristic.fields, ...llm.fields },
+          fields: coerceIntentFields(llm.intent, {
+            ...heuristic.fields,
+            ...llm.fields,
+          }),
           missing:
             Array.isArray(llm.missing) && llm.missing.length
               ? llm.missing
