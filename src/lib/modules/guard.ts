@@ -1,12 +1,16 @@
 import { notFound, redirect } from 'next/navigation'
-import { requireSession, type SessionUser } from '@/lib/auth'
+import { getSession, type SessionUser } from '@/lib/auth'
 import type { ModuleId } from '@/lib/modules/catalog'
 import { isModuleActive } from '@/lib/modules/entitlements'
 import { prisma } from '@/lib/prisma'
 
 export async function requirePlatformAdmin(): Promise<SessionUser> {
-  const session = await requireSession()
+  const session = await getSession().catch(() => null)
+  if (!session) {
+    redirect('/login?next=/super')
+  }
   if (!session.isPlatformAdmin) {
+    // Do not advertise that /super exists to non–platform admins.
     notFound()
   }
   return session
