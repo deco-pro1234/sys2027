@@ -9,6 +9,12 @@
 
 ## 2026-12-10
 
+### 接手文件對齊
+
+- 更新 `DEVELOPMENT_REPORT`（日期、§4 Entity／可維護性、§5.1 Waves、架構表、§6 接手優先）
+- `DEVELOPMENT_LOG` 開工 checklist：`build`／intent-fields／actions barrel 規則
+- `SHIPPING_ROADMAP`：P9／P10、Entity Hub、Waves 1–9
+
 ### 可維護性 Wave 9
 
 - 拆 `FinanceRecurringPanel` → `FinanceRecurringRuleForm`＋`finance-recurring-dates`
@@ -95,11 +101,12 @@
 
 ## 怎樣繼續開發（給下一位／下一次 Agent）
 
-1. 讀 [`DEVELOPMENT_REPORT.md`](./DEVELOPMENT_REPORT.md) §4–§6 確認目前 Phase  
+1. 讀 [`CONVENTIONS.md`](./CONVENTIONS.md)＋[`DEVELOPMENT_REPORT.md`](./DEVELOPMENT_REPORT.md) §4–§6／§5.1  
 2. `git checkout main && git pull`；功能分支：`cursor/<name>-3027`  
-3. 改完：`npx tsc --noEmit` → commit → push → PR → **可直接 merge 並告知用戶**（用戶已授權）  
+3. 改完：`npx tsc --noEmit` →（若動到 `actions/*` 或 client import actions）`npm run build` → commit → push → PR → **可直接 merge 並告知用戶**（用戶已授權）  
 4. Schema 變更必須加 `prisma/migrations/…`；Railway `start:prod` 會 `migrate deploy`  
-5. WhatsApp／AI 相關：無 token 時規則後備仍要可用；寫入要確認流  
+5. WhatsApp／AI：無 token 時規則後備仍要可用；寫入要確認流；fields 走 `IntentFieldsMap`／`fieldsFor`  
+6. Server actions barrel：**禁止** `export { fn } from`；用 async wrapper；shared helper 檔不要 `'use server'`  
 
 ---
 
