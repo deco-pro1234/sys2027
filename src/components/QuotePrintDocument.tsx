@@ -375,6 +375,18 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
                       {meta ? (
                         <div style={{ marginTop: 4, fontSize: 10, color: '#71717a' }}>{meta}</div>
                       ) : null}
+                      {line.workNotes ? (
+                        <div
+                          style={{
+                            marginTop: 4,
+                            fontSize: 10,
+                            color: '#52525b',
+                            whiteSpace: 'pre-wrap',
+                          }}
+                        >
+                          工作內容：{line.workNotes}
+                        </div>
+                      ) : null}
                     </td>
                     <td>{line.quantity}</td>
                     <td>{formatHkd(line.unitPrice)}</td>

@@ -250,6 +250,8 @@ model QuoteLine {
   workDate    DateTime?
   /** 施工／活動地點 */
   location    String?
+  /** 工作內容／施工備註（派工用；可與報價說明不同） */
+  workNotes   String?
 
   quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 

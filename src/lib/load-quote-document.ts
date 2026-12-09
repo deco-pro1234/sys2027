@@ -36,6 +36,7 @@ export async function loadQuoteDocument(quoteId: string): Promise<QuoteDocumentD
       amount: line.amount,
       workDate: line.workDate,
       location: line.location,
+      workNotes: line.workNotes,
     })),
     installments: quote.installments,
     customer: quote.customer,

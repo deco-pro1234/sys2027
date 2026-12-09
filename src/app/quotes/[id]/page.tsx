@@ -137,6 +137,9 @@ export default async function QuoteDetailPage({
                     .join(' · ')}
                 </div>
               )}
+              {line.workNotes ? (
+                <div className="mt-1 whitespace-pre-wrap text-xs text-zinc-600">{line.workNotes}</div>
+              ) : null}
               <div className="mt-1 text-zinc-500">
                 {line.quantity} × {formatHkd(line.unitPrice)}
               </div>
@@ -150,6 +153,7 @@ export default async function QuoteDetailPage({
               <th className="px-4 py-3">說明</th>
               <th className="px-4 py-3">施工日期</th>
               <th className="px-4 py-3">地點</th>
+              <th className="px-4 py-3">工作內容</th>
               <th className="px-4 py-3">數量</th>
               <th className="px-4 py-3">單價</th>
               <th className="px-4 py-3 text-right">小計</th>
@@ -163,6 +167,9 @@ export default async function QuoteDetailPage({
                   {line.workDate ? formatDocDate(line.workDate) : '—'}
                 </td>
                 <td className="px-4 py-3 text-zinc-600">{line.location || '—'}</td>
+                <td className="px-4 py-3 whitespace-pre-wrap text-zinc-600">
+                  {line.workNotes || '—'}
+                </td>
                 <td className="px-4 py-3">{line.quantity}</td>
                 <td className="px-4 py-3">{formatHkd(line.unitPrice)}</td>
                 <td className="px-4 py-3 text-right">{formatHkd(line.amount)}</td>

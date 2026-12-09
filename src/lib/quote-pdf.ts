@@ -83,9 +83,10 @@ export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array
           ? `施工 ${new Date(line.workDate).toLocaleDateString('zh-HK', { timeZone: 'Asia/Hong_Kong' })}`
           : null,
         line.location ? `地點 ${line.location}` : null,
+        line.workNotes ? `工作內容：${line.workNotes}` : null,
       ]
         .filter(Boolean)
-        .join(' · ')
+        .join('\n')
       return [
         meta ? `${line.description}\n${meta}` : line.description,
         String(line.quantity),

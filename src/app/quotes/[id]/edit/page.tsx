@@ -82,6 +82,7 @@ export default async function EditQuotePage({
             unitPrice: line.unitPrice,
             workDate: toHkDateInputValue(line.workDate),
             location: line.location || '',
+            workNotes: line.workNotes || '',
           })),
           installments: quote.installments.map((item) => ({
             label: item.label,

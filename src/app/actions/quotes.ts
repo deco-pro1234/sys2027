@@ -32,6 +32,7 @@ export type QuoteLineInput = {
   unitPrice: number
   workDate: Date | null
   location: string | null
+  workNotes: string | null
 }
 
 function parseLineWorkDate(raw: unknown): Date | null {
@@ -58,6 +59,7 @@ function parseLines(raw: FormDataEntryValue | null): QuoteLineInput[] {
         unitPrice: Number(line.unitPrice) || 0,
         workDate: parseLineWorkDate(line.workDate),
         location: String(line.location || '').trim() || null,
+        workNotes: String(line.workNotes || '').trim() || null,
       }))
       .filter((line) => line.description && line.quantity > 0)
   } catch {
@@ -159,6 +161,7 @@ export async function createQuote(formData: FormData) {
           amount: roundMoney(line.quantity * line.unitPrice),
           workDate: line.workDate,
           location: line.location,
+          workNotes: line.workNotes,
         })),
       },
       installments: {
@@ -246,6 +249,7 @@ export async function updateQuote(quoteId: string, formData: FormData) {
             amount: roundMoney(line.quantity * line.unitPrice),
             workDate: line.workDate,
             location: line.location,
+            workNotes: line.workNotes,
           })),
         },
         installments: {
@@ -426,11 +430,12 @@ export async function acceptQuote(quoteId: string, formData?: FormData) {
           endsAt: null,
           allDay: true,
           notes: [
+            line.workNotes?.trim() || null,
             `由報價明細帶入（${quote.number}）`,
             line.quantity ? `數量 ${line.quantity}` : null,
           ]
             .filter(Boolean)
-            .join(' · '),
+            .join('\n'),
           sortOrder: i + 1,
         },
       })
