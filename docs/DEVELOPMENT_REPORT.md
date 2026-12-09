@@ -1,9 +1,10 @@
 # deco sys（sys2027）開發報告
 
-> 更新日期：2026-12-08（Asia/Hong_Kong）  
+> 更新日期：2026-12-10（Asia/Hong_Kong）  
 > 產品名稱：**deco sys**｜程式庫／部署仍多用 `sys2027`  
 > 即時路線圖：[`SHIPPING_ROADMAP.md`](./SHIPPING_ROADMAP.md)  
 > 逐日記錄：[`DEVELOPMENT_LOG.md`](./DEVELOPMENT_LOG.md)  
+> 程式慣例（接手必讀）：[`CONVENTIONS.md`](./CONVENTIONS.md)  
 > 早期產品規格：[`ops-system-greenfield-dev-report.md`](./ops-system-greenfield-dev-report.md)
 
 ---
@@ -64,7 +65,9 @@ Greenfield 工程作業系統，主線：
 | **3b** | 全站排程總覽（列表／月曆／雙 PDF；提醒渠道預留） | ✅ 完成 |
 | **4** | 收款入帳、收支／應收深 UI、項目財務總結 | ✅ Web 已打通 |
 | **5** | WhatsApp 催收上線＋多意圖指令（入帳／項目更新等） | 🟢 **程式已接**（待 Gateway env E2E） |
-| **6+** | AI 報價／時序草稿等（資料夠才做） | ⬜ 未開始 |
+| **Entity Hub** | 實體樹、合約／事項／通訊錄、財報、附件 OCR | ✅ Web＋WA P9／P10 已接 |
+| **可維護性** | 拆大檔、懶載、typed WA fields、vitest | ✅ Wave 1–9（見 §5.1） |
+| **6+** | AI 報價／時序草稿等（資料夠才做） | 🟡 報價 scope OCR／Vision 已上；其餘草稿未做 |
 
 ### Phase 2 已交付（驗收點）
 
@@ -174,6 +177,7 @@ B. 其他 Ledger（每筆都有 category）：
 | AI／規則解析＋確認流 | 固定指令選單式 UX 可再打磨 |
 | 技能：聯絡人／應收／逾期／付款通知／催收 | — |
 | 技能：`record_payment`、`add_project_update`（共用 Web lib） | — |
+| 技能：綜合／項目／實體財報（P1／P2／P9）、實體通訊錄（P10）、短碼選單 | — |
 | 項目群／大眾群 JID＋排程 digest cron | EMAIL／Resend 仍預留 |
 
 **建議下一步：** 填 Railway `WA_PROJECT_TOKEN`／webhook secret → 設定頁探測＋同步 → 用白名單號碼實測「幫助／查應收／登記收款」。
@@ -182,22 +186,42 @@ B. 其他 Ledger（每筆都有 category）：
 
 ## 5. 架構速查（之後開工用）
 
+接手優先：**勿重寫架構**。先讀 [`CONVENTIONS.md`](./CONVENTIONS.md)，再改意圖路由／抽共用 loader；大檔已拆的用現有 barrel／子模組。
+
+### 5.1 可維護性 Waves（2026-12-10）
+
+| Wave | 內容 | 注意 |
+|------|------|------|
+| 1 | 共用 period／財報 loader；死碼；`CONVENTIONS`；vitest | — |
+| 2 | 拆 `whatsapp/ai/analyze*` | 入口仍 `analyzeWhatsAppText` |
+| 3 | 拆 `actions/finance` → payments／ledger | **barrel 必須 async wrapper**（見 #129） |
+| 4 | `/finance` 按 tab 懶載 | 頂部總結卡仍每頁 aggregate |
+| 5 | 拆 `QuoteForm` OCR／期數 | — |
+| 6 | 拆 `actions/entities` | 同上 barrel 規則 |
+| 7 | WA `IntentFieldsMap`／`fieldsFor` | 新 skill 勿再用 `Record<string, unknown>` |
+| 8 | 拆 `actions/quotes`／`projects` | 同上 barrel 規則 |
+| 9 | 拆週期／分類財務面板 | — |
+| hotfix | #129 server-action barrel | 禁止 `export { fn } from`；shared helper 勿加 `'use server'` |
+
 ### 核心目錄
 
 | 路徑 | 用途 |
 |------|------|
 | `src/app/quotes/` | 報價列表／新建／詳情／列印 |
-| `src/app/projects/` | 項目詳情：日誌、排程、後加單 |
+| `src/app/projects/` | 項目詳情：日誌、排程、後加單、財務 |
 | `src/app/contacts/` | 聯絡人 |
-| `src/app/finance/` | 財務總覽（仍薄） |
-| `src/app/settings/` | 公司、模版、用戶、WhatsApp |
+| `src/app/entities/` | 實體樹／合約／事項／通訊錄／財報 |
+| `src/app/finance/` | 財務 Tab（overview／ledger／應收應付／週期／分類／報表） |
+| `src/app/settings/` | 公司、模版、用戶、WhatsApp、AI、模組 |
+| `src/app/actions/{finance,entities,quotes,projects}/` | Server actions 子模組；對外仍從 `actions/*.ts` barrel import |
 | `src/app/api/whatsapp/inbound` | Gateway webhook |
 | `src/lib/roles.ts` | 權限 |
+| `src/lib/modules/` | 模組 entitlement |
 | `src/lib/installments.ts` | 期數 %／金額 |
 | `src/lib/schedule.ts` | 排程種類／HKT 時間 |
 | `src/lib/change-orders.ts` + `change-order-defaults.ts` | 後加單類型／默認條款 |
 | `src/lib/quote-pdf-dom.ts` | 客戶端 PDF（強制 A4 截圖闊） |
-| `src/lib/whatsapp/` | actor、pending、AI analyze、skills、process-inbound |
+| `src/lib/whatsapp/` | actor、pending、AI analyze、skills、`intent-fields`、process-inbound |
 | `src/lib/contacts.ts` | Web／WA 共用建聯絡人 |
 | `prisma/schema.prisma` | 資料模型 |
 
@@ -206,8 +230,10 @@ B. 其他 Ledger（每筆都有 category）：
 - `Quote`／`QuoteLine`／`QuoteInstallment` → accept → `Order`＋`Project`＋`Receivable`
 - `ScheduleItem`：項目工作（kind／location／startsAt…）
 - `ChangeOrder`＋`ChangeOrderLine`：status PENDING／CONFIRMED／VOID；`terms`／`remarks`
+- `LedgerEntry`／`LedgerRecurringRule`／多層分類（`CompanyProfile` 序列化樹）
+- `Entity`／`EntityContract`／`EntityTask`／`EntityContact`／`Attachment`
 - `WhatsAppTarget`、`InboundWhatsAppEvent`、`WhatsAppPendingAction`
-- `CompanyProfile.defaultChangeOrderTerms`
+- `CompanyProfile.defaultChangeOrderTerms`、模組 entitlement
 
 ### PDF 慣例
 
@@ -219,15 +245,24 @@ B. 其他 Ledger（每筆都有 category）：
 
 ## 6. 建議下一步（優先序）
 
+### 產品／營運
+
 1. **Phase 5 營運 E2E**：Railway 填 `WA_*` → Gateway 註冊 inbound → 設定頁同步 routing → 實機指令／cron
 2. **群組綁定**：公司大眾群＋重點項目專屬群；驗證排程 digest 路由
 3. **EMAIL／Resend**（可選）：`SCHEDULE_DUE` 雙渠道
-4. **Phase 6+**：AI 報價／時序草稿（資料夠才做）
+4. **Phase 6+**：更多 AI 草稿（報價 scope OCR／Vision 已可用）
+
+### 工程接手（可平行）
+
+1. 讀 `CONVENTIONS.md`＋本檔 §5.1；**不要**為整理而重寫產品架構
+2. 仍偏大的 UI：`LedgerEntryForm`、`ProjectScheduleSection`、`projects/[id]/page`（可再拆）
+3. 改 server actions：子模組實作＋barrel **async wrapper**；改完跑 `npm run build`（勿只靠 `tsc`）
+4. WhatsApp：新 intent 同步 `IntentFieldsMap`／`VALID_INTENTS`／短碼／heuristic／LLM 提示；先補 vitest
 
 ---
 
 ## 7. 維護本報告
 
-- 每完成一個 Phase 或大型 PR：更新本檔 §4 狀態表＋寫一行 [`DEVELOPMENT_LOG.md`](./DEVELOPMENT_LOG.md)
+- 每完成一個 Phase 或大型 PR：更新本檔 §4／§5.1 狀態表＋寫一行 [`DEVELOPMENT_LOG.md`](./DEVELOPMENT_LOG.md)
 - 細節規格變更：同步 `SHIPPING_ROADMAP.md`
 - 勿把 secrets 寫進文件

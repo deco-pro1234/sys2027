@@ -87,3 +87,14 @@
 | Cron：應收 DM＋排程群組 digest（項目群→大眾群） | ✅ |
 | 設定頁：同步 Routing／探測 Gateway | ✅ |
 | Gateway 正式 env＋營運 E2E | 🟡 部署填 `WA_*` 後驗收 |
+| 短碼 P1–P10／U／PW；實體財報 P9、通訊錄 P10 | ✅ |
+| Intent fields 分型（`IntentFieldsMap`） | ✅ |
+
+## Entity Hub ＋可維護性（2026-12-10）✅
+
+- 實體樹／合約／事項／通訊錄／財報／附件 OCR：見 `ENTITY_HUB_HANDBOOK.md`
+- 模組 entitlement：見 `MODULE_ENTITLEMENTS_HANDBOOK.md`
+- Maintainability Waves 1–9：拆 analyze／actions／QuoteForm／finance 懶載／面板；詳見 `DEVELOPMENT_REPORT.md` §5.1
+- Railway：server actions barrel 必須用 async wrapper（勿 `export { } from`）
+
+**下一優先：** Phase 5 營運 E2E；工程上可繼續拆 `LedgerEntryForm` 等大 UI（非阻塞上線）。
