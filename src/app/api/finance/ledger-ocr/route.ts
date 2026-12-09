@@ -78,6 +78,7 @@ export async function POST(request: Request) {
       metrics: {
         hasAmount: result.amount != null,
         hasDate: Boolean(result.date),
+        hasContent: Boolean(result.content),
         hasNote: Boolean(result.note),
       },
     })
@@ -86,6 +87,7 @@ export async function POST(request: Request) {
       ok: true,
       amount: result.amount,
       date: result.date,
+      content: result.content,
       note: result.note,
       merchant: result.merchant,
       currency: result.currency,

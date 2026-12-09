@@ -68,7 +68,13 @@ export default async function ProjectDetailPage({
       ledgerEntries: {
         orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 50,
-        include: { attachments: { orderBy: { createdAt: 'asc' } } },
+        include: {
+          attachments: { orderBy: { createdAt: 'asc' } },
+          statusUpdates: {
+            orderBy: { createdAt: 'desc' },
+            include: { author: { select: { name: true } } },
+          },
+        },
       },
       changeOrders: {
         orderBy: { createdAt: 'desc' },
@@ -149,6 +155,7 @@ export default async function ProjectDetailPage({
       dateLabel: formatHkDate(e.date),
       amount: e.amount,
       category: e.category,
+      content: e.content,
       note: e.note,
       isPayable: e.isPayable,
       payablePaidAtLabel: e.payablePaidAt ? formatHkDate(e.payablePaidAt) : null,
@@ -160,6 +167,12 @@ export default async function ProjectDetailPage({
         fileName: a.fileName,
         sourceName: a.sourceName,
         size: a.size,
+      })),
+      updates: e.statusUpdates.map((u) => ({
+        id: u.id,
+        body: u.body,
+        createdAtLabel: u.createdAt.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' }),
+        authorName: u.author.name,
       })),
     }
   }

@@ -1,5 +1,8 @@
 import { roundMoney } from '@/lib/money'
-import { createPaymentWithLedger } from '@/lib/payment-ledger'
+import {
+  createPaymentWithLedger,
+  createSharedCollectionLedger,
+} from '@/lib/payment-ledger'
 import type { Prisma, ReceivableStatus } from '@prisma/client'
 
 function statusAfterPaid(amount: number, paidAmount: number): ReceivableStatus {
@@ -23,8 +26,8 @@ function sortReceivablesFifo<
 
 /**
  * Apply a collection to a project's receivables FIFO by due date
- * (null dueDate last), then createdAt. Creates Payment + Ledger rows
- * (or links Payments to existingLedgerEntryId when provided).
+ * (null dueDate last), then createdAt. Creates Payment rows linked to
+ * one shared Ledger (existingLedgerEntryId or newly created for full amount).
  */
 export async function applyCollectionToReceivablesFifo(
   tx: Prisma.TransactionClient,
@@ -34,6 +37,7 @@ export async function applyCollectionToReceivablesFifo(
     paidAt: Date
     method?: string | null
     note?: string | null
+    content?: string | null
     recordedById?: string | null
     batchId?: string | null
     /** Ledger「應收收款」入帳：Payments 回指同一筆 Ledger，勿再鏡射新帳。 */
@@ -41,7 +45,19 @@ export async function applyCollectionToReceivablesFifo(
   }
 ) {
   let remaining = roundMoney(opts.amount)
-  if (!(remaining > 0)) return { applied: 0, leftover: 0 }
+  if (!(remaining > 0)) return { applied: 0, leftover: 0, ledgerEntryId: null as string | null }
+
+  let sharedLedgerId = opts.existingLedgerEntryId || null
+  if (!sharedLedgerId) {
+    sharedLedgerId = await createSharedCollectionLedger(tx, {
+      amount: opts.amount,
+      paidAt: opts.paidAt,
+      projectId: opts.projectId,
+      note: opts.note,
+      content: opts.content,
+      recordedById: opts.recordedById,
+    })
+  }
 
   const rows = await tx.receivable.findMany({
     where: { projectId: opts.projectId, status: { not: 'WAIVED' } },
@@ -65,7 +81,7 @@ export async function applyCollectionToReceivablesFifo(
       note: opts.note ?? null,
       recordedById: opts.recordedById ?? null,
       batchId: opts.batchId ?? null,
-      existingLedgerEntryId: opts.existingLedgerEntryId ?? null,
+      existingLedgerEntryId: sharedLedgerId,
       receivableLabel: row.label,
     })
     await tx.receivable.update({
@@ -79,12 +95,12 @@ export async function applyCollectionToReceivablesFifo(
     remaining = roundMoney(remaining - take)
   }
 
-  return { applied, leftover: remaining }
+  return { applied, leftover: remaining, ledgerEntryId: sharedLedgerId }
 }
 
 /**
  * Cross-project FIFO: earliest due installment among selected projects first.
- * Each Payment mirrors a Ledger INCOME so finance totals stay complete.
+ * One cash Ledger for the full collection; Payments split for AR only.
  */
 export async function applyCollectionAcrossProjects(
   tx: Prisma.TransactionClient,
@@ -94,6 +110,7 @@ export async function applyCollectionAcrossProjects(
     paidAt: Date
     method?: string | null
     note?: string | null
+    content?: string | null
     recordedById?: string | null
     batchId?: string | null
     /** Manual splits: receivableId → amount */
@@ -104,11 +121,25 @@ export async function applyCollectionAcrossProjects(
 ) {
   let remaining = roundMoney(opts.amount)
   if (!(remaining > 0)) {
-    return { applied: 0, leftover: 0, lines: [] as Array<{ receivableId: string; amount: number }> }
+    return {
+      applied: 0,
+      leftover: 0,
+      lines: [] as Array<{ receivableId: string; amount: number }>,
+      ledgerEntryId: null as string | null,
+    }
   }
 
   const projectIds = [...new Set(opts.projectIds.filter(Boolean))]
   if (projectIds.length === 0) throw new Error('請選擇至少一個項目')
+
+  const sharedLedgerId = await createSharedCollectionLedger(tx, {
+    amount: opts.amount,
+    paidAt: opts.paidAt,
+    projectId: projectIds.length === 1 ? projectIds[0] : null,
+    note: opts.note,
+    content: opts.content,
+    recordedById: opts.recordedById,
+  })
 
   const lines: Array<{ receivableId: string; amount: number }> = []
 
@@ -133,6 +164,7 @@ export async function applyCollectionAcrossProjects(
       note: opts.note ?? null,
       recordedById: opts.recordedById ?? null,
       batchId: opts.batchId ?? null,
+      existingLedgerEntryId: sharedLedgerId,
       receivableLabel: row.label,
     })
     await tx.receivable.update({
@@ -169,5 +201,5 @@ export async function applyCollectionAcrossProjects(
   }
 
   const applied = roundMoney(opts.amount - remaining)
-  return { applied, leftover: remaining, lines }
+  return { applied, leftover: remaining, lines, ledgerEntryId: sharedLedgerId }
 }

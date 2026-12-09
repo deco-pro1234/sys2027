@@ -291,6 +291,8 @@ export async function createLedgerEntry(formData: FormData) {
   const date = requireHkDateInput(String(formData.get('date') || ''))
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
   const category = parseLedgerCategoryForType(formData.get('category'), type, company)
+  const contentRaw = String(formData.get('content') || '').trim()
+  const content = contentRaw ? contentRaw.slice(0, 40) : null
   const note = String(formData.get('note') || '').trim() || null
   const linkProject = String(formData.get('linkProject') || '').trim() === '1'
   const projectIdRaw = String(formData.get('projectId') || '').trim()
@@ -339,6 +341,7 @@ export async function createLedgerEntry(formData: FormData) {
         date,
         amount,
         category,
+        content,
         note,
         projectId,
         reducesReceivable,
@@ -355,6 +358,7 @@ export async function createLedgerEntry(formData: FormData) {
         paidAt: date,
         method: 'ledger',
         note: note ? `Ledger／${category}：${note}` : `Ledger／${category}`,
+        content,
         recordedById: session.userId,
         existingLedgerEntryId: entry.id,
       })
@@ -557,4 +561,105 @@ export async function deleteLedgerAttachment(ledgerEntryId: string, attachmentId
   })
 
   revalidateFinancePaths(existing.ledgerEntry?.projectId ?? existing.projectId)
+}
+
+/** Append-only status note on a saved ledger entry (like project log). */
+export async function addLedgerEntryUpdate(ledgerEntryId: string, formData: FormData) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const id = String(ledgerEntryId || '').trim()
+  if (!id) throw new Error('缺少帳目')
+  const body = String(formData.get('body') || '').trim()
+  if (!body) throw new Error('請輸入備註內容')
+
+  const entry = await prisma.ledgerEntry.findUnique({
+    where: { id },
+    select: { id: true, projectId: true, voidedAt: true, category: true, amount: true },
+  })
+  if (!entry) throw new Error('帳目不存在')
+  if (entry.voidedAt) throw new Error('已撤銷的帳目不可新增備註')
+
+  const update = await prisma.ledgerEntryUpdate.create({
+    data: {
+      ledgerEntryId: id,
+      authorId: session.userId,
+      body: body.slice(0, 2000),
+    },
+  })
+
+  await writeAudit({
+    entityType: 'LedgerEntryUpdate',
+    entityId: update.id,
+    projectId: entry.projectId,
+    action: 'CREATE',
+    summary: `收支備註：${body.slice(0, 80)}`,
+    actorId: session.userId,
+    payload: { ledgerEntryId: id },
+  })
+
+  revalidateFinancePaths(entry.projectId)
+  return update.id
+}
+
+/**
+ * Apply OCR-suggested content/note onto an existing ledger (empty fields only,
+ * unless overwrite is set). Amount/date are not changed after save.
+ */
+export async function applyLedgerOcrFields(
+  ledgerEntryId: string,
+  fields: { content?: string | null; note?: string | null; overwrite?: boolean }
+) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const id = String(ledgerEntryId || '').trim()
+  if (!id) throw new Error('缺少帳目')
+
+  const entry = await prisma.ledgerEntry.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      projectId: true,
+      voidedAt: true,
+      content: true,
+      note: true,
+      createdById: true,
+    },
+  })
+  if (!entry) throw new Error('帳目不存在')
+  if (entry.voidedAt) throw new Error('已撤銷的帳目不可套用辨識')
+
+  const isOwner = entry.createdById === session.userId
+  if (!isOwner && !can(session, 'manageFinance')) {
+    throw new Error('只能更新自己建立的帳目，或由財務／管理員更新')
+  }
+
+  const overwrite = Boolean(fields.overwrite)
+  const nextContent = fields.content?.trim()
+    ? fields.content.trim().slice(0, 40)
+    : null
+  const nextNote = fields.note?.trim() || null
+
+  const data: { content?: string; note?: string } = {}
+  if (nextContent && (overwrite || !entry.content)) data.content = nextContent
+  if (nextNote && (overwrite || !entry.note)) {
+    data.note = overwrite || !entry.note
+      ? nextNote.slice(0, 280)
+      : `${entry.note}；${nextNote}`.slice(0, 280)
+  }
+  if (Object.keys(data).length === 0) return
+
+  await prisma.ledgerEntry.update({ where: { id }, data })
+  await writeAudit({
+    entityType: 'LedgerEntry',
+    entityId: id,
+    projectId: entry.projectId,
+    action: 'UPDATE',
+    summary: `套用 AI 辨識欄位${data.content ? '／內容' : ''}${data.note ? '／備註' : ''}`,
+    actorId: session.userId,
+  })
+  revalidateFinancePaths(entry.projectId)
 }

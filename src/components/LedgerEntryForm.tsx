@@ -65,12 +65,15 @@ export default function LedgerEntryForm({
   const [pathParts, setPathParts] = useState<string[]>([])
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(todayHkInput())
+  const [content, setContent] = useState('')
   const [note, setNote] = useState('')
   const [aiFilled, setAiFilled] = useState<{
     amount?: boolean
     date?: boolean
+    content?: boolean
     note?: boolean
   }>({})
+  const [aiBusyKey, setAiBusyKey] = useState<string | null>(null)
   const [linkProject, setLinkProject] = useState(Boolean(defaultProjectId) || lockProject)
   const [reducesReceivable, setReducesReceivable] = useState(false)
   const [isPayable, setIsPayable] = useState(false)
@@ -117,25 +120,29 @@ export default function LedgerEntryForm({
     return childrenAtPath(tree, pathParts.slice(0, levelIndex))
   }
 
-  async function runOcrOnFiles(files: File[]) {
-    const candidate = files.find(
-      (f) =>
-        f.type.startsWith('image/') ||
-        f.type === 'application/pdf' ||
-        /\.(png|jpe?g|webp|pdf)$/i.test(f.name)
-    )
-    if (!candidate) return
+  async function runOcrOnFile(file: File, key: string) {
+    if (
+      !(
+        file.type.startsWith('image/') ||
+        file.type === 'application/pdf' ||
+        /\.(png|jpe?g|webp|pdf)$/i.test(file.name)
+      )
+    ) {
+      setError('此檔案類型不支援 AI 辨識')
+      return
+    }
 
     if (!aiModuleActive) {
-      setError('「AI」板塊尚未開通，無法自動辨識收據；請人手填寫。')
+      setError('「AI」板塊尚未開通，無法辨識收據；請人手填寫。')
       setStatus('')
       return
     }
 
+    setAiBusyKey(key)
     setStatus('AI 辨識收據中…')
     setError('')
     try {
-      const prepared = await prepareScheduleUploads([candidate], (msg) =>
+      const prepared = await prepareScheduleUploads([file], (msg) =>
         setStatus(`AI 辨識：${msg}`)
       )
       const first = prepared[0]
@@ -168,6 +175,7 @@ export default function LedgerEntryForm({
         error?: string
         amount?: number | null
         date?: string | null
+        content?: string | null
         note?: string | null
       }
       if (!res.ok || !json.ok) {
@@ -184,6 +192,10 @@ export default function LedgerEntryForm({
       if (json.date && /^\d{4}-\d{2}-\d{2}$/.test(json.date)) {
         setDate(json.date)
         nextAi.date = true
+      }
+      if (json.content?.trim()) {
+        setContent(json.content.trim().slice(0, 40))
+        nextAi.content = true
       }
       if (json.note?.trim()) {
         setNote((prev) => {
@@ -203,6 +215,8 @@ export default function LedgerEntryForm({
       } else {
         setError(err instanceof Error ? err.message : 'AI 辨識失敗')
       }
+    } finally {
+      setAiBusyKey(null)
     }
   }
 
@@ -218,6 +232,7 @@ export default function LedgerEntryForm({
       fd.set('category', category)
       fd.set('amount', amount)
       fd.set('date', date)
+      fd.set('content', content)
       fd.set('note', note)
       fd.set('linkProject', linkProject || lockProject ? '1' : '0')
       fd.set('reducesReceivable', showReduce && reducesReceivable ? '1' : '0')
@@ -232,6 +247,7 @@ export default function LedgerEntryForm({
       setPathParts([])
       setAmount('')
       setDate(todayHkInput())
+      setContent('')
       setNote('')
       setAiFilled({})
       setLinkProject(Boolean(defaultProjectId) || lockProject)
@@ -360,6 +376,28 @@ export default function LedgerEntryForm({
         </label>
       </div>
 
+      <label className="block">
+        <span className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
+          內容（簡述來歷）
+          {aiFilled.content ? (
+            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+              AI
+            </span>
+          ) : null}
+        </span>
+        <input
+          name="content"
+          value={content}
+          maxLength={40}
+          onChange={(e) => {
+            setContent(e.target.value)
+            setAiFilled((s) => ({ ...s, content: false }))
+          }}
+          className={fieldClass(aiFilled.content)}
+          placeholder="例如：訂金收款、租吊車、運輸費（約 15 字）"
+        />
+      </label>
+
       {!lockProject ? (
         <div className="space-y-2 rounded-xl border border-zinc-200 bg-white p-3">
           <label className="flex items-center gap-2 text-sm">
@@ -404,7 +442,7 @@ export default function LedgerEntryForm({
           <span>
             沖減項目應收（先進先出）
             <span className="mt-0.5 block text-xs text-zinc-500">
-              由最早到期期數起自動計入已收。分類「{RECEIVABLE_INCOME_CATEGORY}」會自動勾選。勿與同一筆「登記收款」重複。
+              由最早到期期數起自動計入已收；會計仍記一筆完整收入。分類「{RECEIVABLE_INCOME_CATEGORY}」會自動勾選。勿與同一筆「登記收款」重複。
             </span>
           </span>
         </label>
@@ -456,7 +494,7 @@ export default function LedgerEntryForm({
             setAiFilled((s) => ({ ...s, note: false }))
           }}
           className={fieldClass(aiFilled.note)}
-          placeholder="商戶／品項等 AI 摘要會寫在這裡"
+          placeholder="較詳說明、發票號等（可與內容欄互補）"
         />
       </label>
 
@@ -464,17 +502,19 @@ export default function LedgerEntryForm({
         pending={attachments}
         onChange={setAttachments}
         disabled={pending}
-        onFilesAdded={(files) => void runOcrOnFiles(files)}
+        aiModuleActive={aiModuleActive}
+        aiBusyKey={aiBusyKey}
+        onAiRecognize={(file, key) => void runOcrOnFile(file, key)}
       />
 
       <p className="text-xs text-zinc-500">
         {lockProject
           ? '已關聯本項目。客戶款可選收入＋「沖減項目應收」，或用「登記收款」指定某一期。'
-          : '勾選關聯項目＝納入該項目結算；沖減應收會按到期日由早到晚扣期數。'}{' '}
+          : '勾選關聯項目＝納入該項目結算；沖減應收會按到期日由早到晚扣期數，收入帳仍記一整筆。'}{' '}
         附件同工作施工圖（PDF／圖→WebP）
         {aiModuleActive
-          ? '；琥珀色欄位為 AI 建議，儲存前請核對。'
-          : '。「AI」板塊未開通時不會自動辨識收據，請人手填寫。'}
+          ? '；每個附件需按「AI 辨識」才會填欄，琥珀色為建議值。'
+          : '。「AI」板塊未開通時請人手填寫。'}
       </p>
 
       {status ? <p className="text-xs text-amber-800">{status}</p> : null}

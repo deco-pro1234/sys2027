@@ -51,6 +51,7 @@ export default async function MyLedgerEntriesPage({
     dateLabel: string
     amount: number
     category: string | null
+    content: string | null
     note: string | null
     project: { id: string; code: string; title: string } | null
   }[] = []
@@ -92,6 +93,7 @@ export default async function MyLedgerEntriesPage({
       dateLabel: formatHkDate(e.date),
       amount: e.amount,
       category: e.category,
+      content: e.content,
       note: e.voidedAt
         ? `${e.note ? `${e.note} · ` : ''}已撤銷${e.voidReason ? `：${e.voidReason}` : ''}`
         : e.note,
@@ -215,6 +217,9 @@ export default async function MyLedgerEntriesPage({
                       <div className="font-medium text-zinc-900">
                         {e.type === 'INCOME' ? '收入' : '支出'} · {e.category || '—'}
                       </div>
+                      {e.content ? (
+                        <div className="mt-0.5 text-sm text-zinc-800">{e.content}</div>
+                      ) : null}
                       <div className="mt-0.5 text-xs text-zinc-500">
                         {e.dateLabel}
                         {e.project ? (

@@ -143,6 +143,7 @@ model User {
   auditEvents       AuditEvent[]
   ledgerEntries     LedgerEntry[]
   ledgerEntriesVoided LedgerEntry[]      @relation("LedgerEntryVoidedBy")
+  ledgerEntryUpdates LedgerEntryUpdate[]
   paymentsRecorded  Payment[]
   paymentBatches    PaymentBatch[]
   changeOrders      ChangeOrder[]        @relation("ChangeOrderCreator")
@@ -515,11 +516,14 @@ model LedgerEntry {
   date        DateTime
   amount      Float
   category    String?
+  /** 簡述款項來歷／名目（與備註分開；AI 建議約 15 字內） */
+  content     String?
   note        String?
   projectId   String?
   /**
    * 收入且掛項目：沖減應收（FIFO 寫 Payment）。
    * 登記收款／整筆分拆亦會建立 reducesReceivable=true 的 Ledger，令現金帳與應收同步。
+   * 一筆實收只對應一筆 Ledger；多期 Payment 回指同一 ledgerEntryId。
    */
   reducesReceivable Boolean @default(false)
   /**
@@ -547,12 +551,27 @@ model LedgerEntry {
   attachments Attachment[]
   /** 由此帳目沖應收，或登記收款時鏡射建立的 Payment */
   collectionPayments Payment[]
+  statusUpdates LedgerEntryUpdate[]
 
   @@index([projectId, date])
   @@index([type, date])
   @@index([projectId, reducesReceivable])
   @@index([isPayable, payablePaidAt])
   @@index([voidedAt])
+}
+
+/** 收支入帳後可追加的狀況備註（不可改原欄，只能新增） */
+model LedgerEntryUpdate {
+  id            String   @id @default(uuid())
+  ledgerEntryId String
+  authorId      String
+  body          String
+  createdAt     DateTime @default(now())
+
+  ledgerEntry LedgerEntry @relation(fields: [ledgerEntryId], references: [id], onDelete: Cascade)
+  author      User        @relation(fields: [authorId], references: [id])
+
+  @@index([ledgerEntryId, createdAt])
 }
 
 /** 項目工作排程（set／拆／演出等）— 與報價加項分開，負責何時何地做什麼 */

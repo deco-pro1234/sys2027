@@ -299,7 +299,9 @@ export default function ProjectFinanceReportDocument({
                           : '支出'}
                   </td>
                   <td>{e.category || '—'}</td>
-                  <td>{e.note || '—'}</td>
+                  <td>
+                    {[e.content, e.note].filter(Boolean).join(' · ') || '—'}
+                  </td>
                   <td className="right">{money(e.amount)}</td>
                 </tr>
               ))}
