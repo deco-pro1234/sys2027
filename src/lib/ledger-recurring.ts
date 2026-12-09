@@ -174,6 +174,7 @@ export type DueRecurringRow = {
   paymentMethod: string | null
   cadence: string
   project: { id: string; code: string; title: string } | null
+  entity: { id: string; name: string; code: string | null } | null
   remindDaysBefore: number
   overdue: boolean
   dueSoon: boolean
@@ -199,6 +200,7 @@ export async function listDueRecurringOccurrences(opts?: { includePostedDays?: n
       rule: {
         include: {
           project: { select: { id: true, code: true, title: true } },
+          entity: { select: { id: true, name: true, code: true } },
         },
       },
     },
@@ -227,6 +229,7 @@ export async function listDueRecurringOccurrences(opts?: { includePostedDays?: n
       paymentMethod: row.rule.paymentMethod,
       cadence: formatRecurringCadence(row.rule.intervalUnit, row.rule.intervalCount),
       project: row.rule.project,
+      entity: row.rule.entity,
       remindDaysBefore: row.rule.remindDaysBefore,
       overdue: ymdCompare(row.dueDate, today) < 0,
       dueSoon: ymdCompare(row.dueDate, today) >= 0,

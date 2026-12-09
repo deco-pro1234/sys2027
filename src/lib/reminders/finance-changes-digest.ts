@@ -10,6 +10,7 @@ import {
   listWhatsAppTargetsByRoles,
   type DigestDispatchResult,
 } from './dispatch-whatsapp'
+import { formatRelationInline } from './relation-labels'
 
 function dayKeyFrom(d: Date) {
   const hp = hkParts(d)
@@ -34,7 +35,11 @@ export async function runFinanceChangesDigestPass(opts?: { forceDigestKey?: stri
   const [ledgerRows, payments, targets] = await Promise.all([
     prisma.ledgerEntry.findMany({
       where: { voidedAt: null, date: { gte: from, lt: to } },
-      include: { project: { select: { code: true } }, createdBy: { select: { name: true } } },
+      include: {
+        project: { select: { code: true, title: true } },
+        entity: { select: { name: true, code: true } },
+        createdBy: { select: { name: true } },
+      },
       orderBy: [{ type: 'asc' }, { createdAt: 'asc' }],
       take: 120,
     }),
@@ -44,7 +49,8 @@ export async function runFinanceChangesDigestPass(opts?: { forceDigestKey?: stri
         receivable: {
           select: {
             label: true,
-            project: { select: { code: true } },
+            project: { select: { code: true, title: true } },
+            entity: { select: { name: true, code: true } },
           },
         },
         recordedBy: { select: { name: true } },
@@ -77,9 +83,9 @@ export async function runFinanceChangesDigestPass(opts?: { forceDigestKey?: stri
     if (income.length) {
       lines.push('— 收入 —')
       for (const e of income.slice(0, 8)) {
-        const proj = e.project?.code ? `${e.project.code} ` : ''
+        const rel = formatRelationInline({ project: e.project, entity: e.entity })
         lines.push(
-          `· ${proj}${e.category || '收入'} ${formatHkd(e.amount)}${e.note ? ` · ${e.note.slice(0, 24)}` : ''}`
+          `· ${rel ? `${rel} · ` : ''}${e.category || '收入'} ${formatHkd(e.amount)}${e.note ? ` · ${e.note.slice(0, 24)}` : ''}`
         )
       }
       if (income.length > 8) lines.push(`…另有 ${income.length - 8} 筆`)
@@ -89,10 +95,10 @@ export async function runFinanceChangesDigestPass(opts?: { forceDigestKey?: stri
     if (expense.length) {
       lines.push('— 支出 —')
       for (const e of expense.slice(0, 8)) {
-        const proj = e.project?.code ? `${e.project.code} ` : ''
+        const rel = formatRelationInline({ project: e.project, entity: e.entity })
         const ap = e.isPayable && !e.payablePaidAt ? '（應付）' : ''
         lines.push(
-          `· ${proj}${e.category || '支出'} ${formatHkd(e.amount)}${ap}${e.note ? ` · ${e.note.slice(0, 24)}` : ''}`
+          `· ${rel ? `${rel} · ` : ''}${e.category || '支出'} ${formatHkd(e.amount)}${ap}${e.note ? ` · ${e.note.slice(0, 24)}` : ''}`
         )
       }
       if (expense.length > 8) lines.push(`…另有 ${expense.length - 8} 筆`)
@@ -102,9 +108,12 @@ export async function runFinanceChangesDigestPass(opts?: { forceDigestKey?: stri
     if (payments.length) {
       lines.push('— 應收收款 —')
       for (const p of payments.slice(0, 8)) {
-        const code = p.receivable.project.code
+        const rel = formatRelationInline({
+          project: p.receivable.project,
+          entity: p.receivable.entity,
+        })
         lines.push(
-          `· ${code} ${p.receivable.label} ${formatHkd(p.amount)} · ${formatHkDate(p.paidAt)}`
+          `· ${rel ? `${rel} · ` : ''}${p.receivable.label} ${formatHkd(p.amount)} · ${formatHkDate(p.paidAt)}`
         )
       }
       if (payments.length > 8) lines.push(`…另有 ${payments.length - 8} 筆`)

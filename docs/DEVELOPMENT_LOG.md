@@ -128,6 +128,12 @@
 入口：`POST /api/cron/reminders`（`CRON_SECRET`）。共用投遞：`src/lib/reminders/dispatch-whatsapp.ts`。  
 事件驅動：`src/lib/reminders/event-notify.ts`（`notifyProjectOpsGroup`／`notifyFinanceStaff`／`notifyAdmins`；寫入後 fire-and-forget，失敗唔影響業務）。
 
+### 實體提醒＋關聯標籤（2026-12-10）
+
+- 共用文案：`src/lib/reminders/relation-labels.ts`（`關聯項目`／`關聯實體`；有則顯示）
+- 應付應收日報、財務變動日報、重複收支待入帳列、實體事項 digest、Ledger 入帳事件推送：補關聯實體（及項目）
+- 新增合約到期 digest：`entity-contract-digest.ts`（ACTIVE、`endAt` ≤ 今日+7；ADMIN／FINANCE＋實體 EDIT 成員）
+
 ### WhatsApp 提醒階段 C（事件驅動＋財務員報價變動）（2026-12-08）
 
 - **群組**：排程新增／變更／完成／刪除、項目日誌 → 項目群（無則大眾群）

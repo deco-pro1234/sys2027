@@ -8,6 +8,7 @@ import {
   listWhatsAppTargetsByRoles,
   type DigestDispatchResult,
 } from './dispatch-whatsapp'
+import { formatRelationLines } from './relation-labels'
 
 function dayKeyFrom(d: Date) {
   const hp = hkParts(d)
@@ -79,17 +80,14 @@ export async function runEntityTaskDigestPass(opts?: { forceDigestKey?: string }
   for (const task of tasks) {
     const dueLabel = task.dueAt ? formatHkDate(task.dueAt) : '—'
     const overdue = task.dueAt && task.dueAt < today
-    const entityLabel = task.entity.code
-      ? `${task.entity.name}（${task.entity.code}）`
-      : task.entity.name
     const text = [
       `【實體事項${overdue ? '逾期' : '到期'} · ${dayKey}】`,
-      entityLabel,
+      ...formatRelationLines({ entity: task.entity }),
       task.title,
       task.content ? task.content.slice(0, 120) : null,
       `到期：${dueLabel}`,
       task.assignee ? `負責人：${task.assignee.name}` : null,
-      `連結：${appPath(`/entities/${task.entity.id}`)}`,
+      `連結：${appPath(`/entities/${task.entity.id}?tab=tasks`)}`,
     ]
       .filter(Boolean)
       .join('\n')

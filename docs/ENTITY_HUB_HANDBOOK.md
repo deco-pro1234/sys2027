@@ -201,8 +201,9 @@ Seed：既有 entitlement 表有列時，新模組列需 `ensureEntitlementRowsS
 | **E1** | `Entity` + Binding + 分類 UI 掛鉤 + `/entities` 列表／詳情收支表 | 能按實體列出 Ledger、合計正確 |
 | **E2** | 實體期間 PDF／列印報表 | 與公司財報資訊同位階、範圍僅該實體 |
 | **E3** | 文件區（`Attachment.entityId`） | 上傳／列表／刪除；`manageEntities`；與項目／Ledger 附件分屬 |
-| **E4** | 事項 + 到期提醒（WhatsApp 可選） | `EntityTask`；cron `entity-task:due:{day}:{taskId}:{addr}` 幂等 |
+| **E4** | 事項 + 到期提醒（WhatsApp 可選） | `EntityTask`；cron `entity-task:due:{day}:{taskId}:{addr}` 幂等；文案含「關聯實體」 |
 | **E5** | 合約 | `EntityContract`＋`Attachment.entityContractId`；不產生 Ledger |
+| **E5b** | 合約到期提醒 | ACTIVE 且 `endAt` ≤ 今日+7 日（含已過期未改狀態）；`entity-contract:due:{day}:{contractId}:{addr}`；收件 ADMIN／FINANCE＋實體 EDIT 成員 |
 | **E6** | EntityMember 範圍權限 | ADMIN／FINANCE 見全部；QUOTER 僅 membership（VIEW／EDIT） |
 
 **售賣最小集：** E0＋E1＋E2（子帳本價值）。文件／事項／合約為加價或同包伸延。
