@@ -160,3 +160,26 @@ export async function setEntityCategoryBinding(formData: FormData) {
 
   revalidateEntityPaths(entityId)
 }
+
+export async function deleteEntityAttachment(entityId: string, attachmentId: string) {
+  const session = await requireSession()
+  await requireModule('entities')
+  requireCapability(session, 'manageEntities')
+
+  const existing = await prisma.attachment.findFirst({
+    where: { id: attachmentId, entityId },
+  })
+  if (!existing) throw new Error('文件不存在')
+
+  await prisma.attachment.delete({ where: { id: attachmentId } })
+
+  await writeAudit({
+    entityType: 'Attachment',
+    entityId: attachmentId,
+    action: 'DELETE',
+    summary: `刪除實體文件：${existing.sourceName || existing.fileName || attachmentId}`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+}

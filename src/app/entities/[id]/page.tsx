@@ -4,8 +4,11 @@ import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { listEntityLedgerEntries } from '@/lib/entities'
 import { formatHkd } from '@/lib/money'
+import { formatHkDate } from '@/lib/working-days'
+import { prisma } from '@/lib/prisma'
 import { updateEntity } from '@/app/actions/entities'
 import EntityEditForm from '@/components/EntityEditForm'
+import EntityDocumentsPanel from '@/components/EntityDocumentsPanel'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +32,27 @@ export default async function EntityDetailPage({
   }
 
   const { entity, rows, incomeTotal, expenseTotal, openPayableTotal } = data
+
+  const attachmentRows = await prisma.attachment.findMany({
+    where: { entityId: id },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true,
+      fileUrl: true,
+      fileName: true,
+      sourceName: true,
+      size: true,
+      createdAt: true,
+    },
+  })
+  const documents = attachmentRows.map((a) => ({
+    id: a.id,
+    fileUrl: a.fileUrl,
+    fileName: a.fileName,
+    sourceName: a.sourceName,
+    size: a.size,
+    createdAtLabel: formatHkDate(a.createdAt),
+  }))
 
   async function save(formData: FormData) {
     'use server'
@@ -106,6 +130,8 @@ export default async function EntityDetailPage({
           }}
         />
       ) : null}
+
+      <EntityDocumentsPanel entityId={id} documents={documents} canManage={canManage} />
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">
         <h2 className="text-sm font-semibold text-zinc-900">近期收支</h2>

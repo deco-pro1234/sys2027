@@ -574,15 +574,19 @@ model Attachment {
   quoteId        String?
   scheduleItemId String?
   ledgerEntryId  String?
+  /** Entity Hub documents (not project/ledger attachments). */
+  entityId       String?
   createdAt      DateTime @default(now())
 
   project      Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   scheduleItem ScheduleItem? @relation(fields: [scheduleItemId], references: [id], onDelete: Cascade)
   ledgerEntry  LedgerEntry?  @relation(fields: [ledgerEntryId], references: [id], onDelete: Cascade)
+  entity       Entity?       @relation(fields: [entityId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
   @@index([scheduleItemId])
   @@index([ledgerEntryId])
+  @@index([entityId])
 }
 
 model WhatsAppTarget {
@@ -796,8 +800,9 @@ model Entity {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
-  createdBy User?                   @relation("EntityCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  bindings  EntityCategoryBinding[]
+  createdBy   User?                   @relation("EntityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  bindings    EntityCategoryBinding[]
+  attachments Attachment[]
 
   @@index([status, name])
   @@index([code])

@@ -200,7 +200,7 @@ Seed：既有 entitlement 表有列時，新模組列需 `ensureEntitlementRowsS
 | **E0** | 手冊（本文件）＋ catalog／開通位（可先關） | Super 見「實體」開關 |
 | **E1** | `Entity` + Binding + 分類 UI 掛鉤 + `/entities` 列表／詳情收支表 | 能按實體列出 Ledger、合計正確 |
 | **E2** | 實體期間 PDF／列印報表 | 與公司財報資訊同位階、範圍僅該實體 |
-| **E3** | 文件區 | 上傳／列表／刪除；權限正確 |
+| **E3** | 文件區（`Attachment.entityId`） | 上傳／列表／刪除；`manageEntities`；與項目／Ledger 附件分屬 |
 | **E4** | 事項 + 到期提醒（WhatsApp 可選） | 建立／完成；提醒幂等 |
 | **E5** | 合約 | CRUD＋附件；狀態 |
 | **E6** | EntityMember 範圍權限 | 非財務角色只見授權實體 |
