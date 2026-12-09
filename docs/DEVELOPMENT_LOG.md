@@ -9,6 +9,10 @@
 
 ## 2026-12-10
 
+### 可維護性 Wave 5
+
+- 拆 `QuoteForm.tsx`：`QuoteFormScopeOcr`（AI 拆解）、`QuoteFormInstallments`（付款期數）、`quote-form-types`／`quote-form-numbers`；公開 `QuoteFormLine`／`QuoteFormInstallment` 型別不變
+
 ### 可維護性 Wave 4
 
 - `finance/page.tsx`：頂部總結卡／tab badge 用輕量 aggregate／count；ledger 列表、應收、應付明細、週期規則、實體選項、項目下拉改依 `activeTab` 才載
