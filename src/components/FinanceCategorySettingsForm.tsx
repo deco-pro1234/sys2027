@@ -29,6 +29,22 @@ function cloneTree(nodes: LedgerCategoryNode[]): LedgerCategoryNode[] {
   }))
 }
 
+function countDescendants(node: LedgerCategoryNode): number {
+  const kids = node.children || []
+  return kids.reduce((sum, c) => sum + 1 + countDescendants(c), 0)
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <span
+      className={`inline-block text-zinc-500 transition-transform ${open ? 'rotate-90' : ''}`}
+      aria-hidden
+    >
+      ▸
+    </span>
+  )
+}
+
 function TreeNodeEditor({
   node,
   depth,
@@ -57,6 +73,10 @@ function TreeNodeEditor({
   const [bindError, setBindError] = useState('')
   const children = node.children || []
   const canAddChild = depth < MAX_CATEGORY_DEPTH
+  const hasBody = children.length > 0 || canAddChild || (depth === 1 && canBindEntity)
+  /** Parents start collapsed so deep trees stay short; leaves stay open for quick edit. */
+  const [open, setOpen] = useState(() => children.length === 0)
+  const descendantCount = countDescendants(node)
 
   function commitName() {
     const s = name.trim()
@@ -97,6 +117,7 @@ function TreeNodeEditor({
       children: [...children, { name: s, children: [] }],
     })
     setDraftChild('')
+    setOpen(true)
   }
 
   function updateChild(i: number, next: LedgerCategoryNode) {
@@ -122,6 +143,21 @@ function TreeNodeEditor({
   return (
     <li className="rounded-xl border border-zinc-100 bg-zinc-50/80 p-3">
       <div className="flex flex-wrap items-center gap-2">
+        {hasBody ? (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-sm"
+            aria-expanded={open}
+            aria-label={open ? '摺疊' : '展開'}
+          >
+            <Chevron open={open} />
+          </button>
+        ) : (
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-zinc-300">
+            ·
+          </span>
+        )}
         <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-600">
           L{depth}
         </span>
@@ -137,6 +173,16 @@ function TreeNodeEditor({
           }}
           className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm font-medium"
         />
+        {!open && descendantCount > 0 ? (
+          <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+            {descendantCount} 子項
+          </span>
+        ) : null}
+        {!open && depth === 1 && boundEntityId ? (
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+            已掛實體
+          </span>
+        ) : null}
         <button
           type="button"
           onClick={onRemove}
@@ -145,106 +191,110 @@ function TreeNodeEditor({
           刪除
         </button>
       </div>
-      <p className="mt-1 text-[11px] text-zinc-400">{pathLabel}</p>
+      <p className="mt-1 pl-10 text-[11px] text-zinc-400">{pathLabel}</p>
 
-      {depth === 1 && canBindEntity ? (
-        <div className="mt-2">
-          <label className="block text-[11px] text-zinc-500">
-            實體掛鉤（代管公司／品牌）
-            <select
-              className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm"
-              value={boundEntityId || ''}
-              disabled={bindPending || entityOptions.length === 0}
-              onChange={(e) => void onBindChange(e.target.value)}
-            >
-              <option value="">不掛鉤</option>
-              {entityOptions.map((ent) => (
-                <option key={ent.id} value={ent.id}>
-                  {ent.name}
-                  {ent.code ? `（${ent.code}）` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          {entityOptions.length === 0 ? (
-            <p className="mt-1 text-[11px] text-zinc-400">
-              尚未建立實體（請到「實體」板塊新增）。
-            </p>
+      {open ? (
+        <div className="mt-2 space-y-2">
+          {depth === 1 && canBindEntity ? (
+            <div>
+              <label className="block text-[11px] text-zinc-500">
+                實體掛鉤（代管公司／品牌）
+                <select
+                  className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm"
+                  value={boundEntityId || ''}
+                  disabled={bindPending || entityOptions.length === 0}
+                  onChange={(e) => void onBindChange(e.target.value)}
+                >
+                  <option value="">不掛鉤</option>
+                  {entityOptions.map((ent) => (
+                    <option key={ent.id} value={ent.id}>
+                      {ent.name}
+                      {ent.code ? `（${ent.code}）` : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {entityOptions.length === 0 ? (
+                <p className="mt-1 text-[11px] text-zinc-400">
+                  尚未建立實體（請到「實體」板塊新增）。
+                </p>
+              ) : null}
+              {bindError ? <p className="mt-1 text-xs text-red-600">{bindError}</p> : null}
+            </div>
           ) : null}
-          {bindError ? <p className="mt-1 text-xs text-red-600">{bindError}</p> : null}
-        </div>
-      ) : null}
 
-      {children.length > 0 ? (
-        <ul className="mt-2 space-y-2 border-l-2 border-zinc-200 pl-3">
-          {children.map((child, i) => (
-            <TreeNodeEditor
-              key={`${pathLabel}/${child.name}-${i}`}
-              node={child}
-              depth={depth + 1}
-              pathLabel={`${pathLabel} / ${child.name}`}
-              onChange={(next) => updateChild(i, next)}
-              onRemove={() => removeChild(i)}
-              ledgerType={ledgerType}
-              entityOptions={entityOptions}
-              boundEntityId={null}
-              canBindEntity={false}
-            />
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-2 text-[11px] text-zinc-500">
-          此為可選入帳的末端分類（葉節點）
-          {canAddChild ? '；亦可新增下一層子分類。' : '（已達最高層級）。'}
-        </p>
-      )}
-
-      {canAddChild ? (
-        <div className="mt-2 flex flex-wrap gap-2">
-          <input
-            value={draftChild}
-            onChange={(e) => setDraftChild(e.target.value)}
-            placeholder={`新增 L${depth + 1} 子分類`}
-            className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                addChild()
-              }
-            }}
-          />
-          <button
-            type="button"
-            onClick={addChild}
-            className="rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white"
-          >
-            加子層
-          </button>
-          {children.length > 1 ? (
-            <span className="flex gap-1">
-              {children.map((_, i) => (
-                <span key={i} className="flex gap-0.5">
-                  {i > 0 ? (
-                    <button
-                      type="button"
-                      className="rounded border border-zinc-200 px-1 text-[10px]"
-                      onClick={() => moveChild(i, -1)}
-                    >
-                      ↑
-                    </button>
-                  ) : null}
-                  {i < children.length - 1 ? (
-                    <button
-                      type="button"
-                      className="rounded border border-zinc-200 px-1 text-[10px]"
-                      onClick={() => moveChild(i, 1)}
-                    >
-                      ↓
-                    </button>
-                  ) : null}
-                </span>
+          {children.length > 0 ? (
+            <ul className="space-y-2 border-l-2 border-zinc-200 pl-3">
+              {children.map((child, i) => (
+                <TreeNodeEditor
+                  key={`${pathLabel}/${child.name}-${i}`}
+                  node={child}
+                  depth={depth + 1}
+                  pathLabel={`${pathLabel} / ${child.name}`}
+                  onChange={(next) => updateChild(i, next)}
+                  onRemove={() => removeChild(i)}
+                  ledgerType={ledgerType}
+                  entityOptions={entityOptions}
+                  boundEntityId={null}
+                  canBindEntity={false}
+                />
               ))}
-            </span>
+            </ul>
+          ) : (
+            <p className="text-[11px] text-zinc-500">
+              此為可選入帳的末端分類（葉節點）
+              {canAddChild ? '；亦可新增下一層子分類。' : '（已達最高層級）。'}
+            </p>
+          )}
+
+          {canAddChild ? (
+            <div className="flex flex-wrap gap-2">
+              <input
+                value={draftChild}
+                onChange={(e) => setDraftChild(e.target.value)}
+                placeholder={`新增 L${depth + 1} 子分類`}
+                className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    addChild()
+                  }
+                }}
+              />
+              <button
+                type="button"
+                onClick={addChild}
+                className="rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white"
+              >
+                加子層
+              </button>
+              {children.length > 1 ? (
+                <span className="flex gap-1">
+                  {children.map((_, i) => (
+                    <span key={i} className="flex gap-0.5">
+                      {i > 0 ? (
+                        <button
+                          type="button"
+                          className="rounded border border-zinc-200 px-1 text-[10px]"
+                          onClick={() => moveChild(i, -1)}
+                        >
+                          ↑
+                        </button>
+                      ) : null}
+                      {i < children.length - 1 ? (
+                        <button
+                          type="button"
+                          className="rounded border border-zinc-200 px-1 text-[10px]"
+                          onClick={() => moveChild(i, 1)}
+                        >
+                          ↓
+                        </button>
+                      ) : null}
+                    </span>
+                  ))}
+                </span>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -262,6 +312,7 @@ function CategoryTreeEditor({
   entityOptions,
   bindings,
   canBindEntity,
+  defaultSectionOpen = true,
 }: {
   title: string
   hint: string
@@ -272,8 +323,10 @@ function CategoryTreeEditor({
   entityOptions: EntityBindOption[]
   bindings: EntityL1BindingView[]
   canBindEntity: boolean
+  defaultSectionOpen?: boolean
 }) {
   const [draft, setDraft] = useState('')
+  const [sectionOpen, setSectionOpen] = useState(defaultSectionOpen)
 
   function addRoot() {
     const s = draft.trim()
@@ -284,6 +337,7 @@ function CategoryTreeEditor({
     }
     onChange([...tree, { name: s, children: [] }])
     setDraft('')
+    setSectionOpen(true)
   }
 
   function boundIdFor(l1Name: string) {
@@ -295,61 +349,82 @@ function CategoryTreeEditor({
 
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-      <h2 className="text-sm font-semibold text-zinc-900">{title}</h2>
-      <p className="mt-1 text-xs text-zinc-500">{hint}</p>
+      <button
+        type="button"
+        onClick={() => setSectionOpen((v) => !v)}
+        className="flex w-full items-start gap-2 text-left"
+        aria-expanded={sectionOpen}
+      >
+        <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-sm">
+          <Chevron open={sectionOpen} />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-zinc-900">{title}</span>
+          <span className="mt-1 block text-xs text-zinc-500">{hint}</span>
+          {!sectionOpen ? (
+            <span className="mt-1 block text-[11px] font-medium text-zinc-400">
+              已摺疊 · {tree.length} 個 L1
+            </span>
+          ) : null}
+        </span>
+      </button>
 
-      {warnMissing ? (
-        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          {warnMissing}
-        </p>
-      ) : null}
+      {sectionOpen ? (
+        <>
+          {warnMissing ? (
+            <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              {warnMissing}
+            </p>
+          ) : null}
 
-      <ul className="mt-3 space-y-2">
-        {tree.length === 0 ? (
-          <li className="py-2 text-sm text-zinc-500">尚無分類（請至少新增一項末端分類）</li>
-        ) : (
-          tree.map((node, i) => (
-            <TreeNodeEditor
-              key={`root-${node.name}-${i}`}
-              node={node}
-              depth={1}
-              pathLabel={node.name}
-              onChange={(next) => {
-                const list = [...tree]
-                list[i] = next
-                onChange(list)
+          <ul className="mt-3 space-y-2">
+            {tree.length === 0 ? (
+              <li className="py-2 text-sm text-zinc-500">尚無分類（請至少新增一項末端分類）</li>
+            ) : (
+              tree.map((node, i) => (
+                <TreeNodeEditor
+                  key={`root-${node.name}-${i}`}
+                  node={node}
+                  depth={1}
+                  pathLabel={node.name}
+                  onChange={(next) => {
+                    const list = [...tree]
+                    list[i] = next
+                    onChange(list)
+                  }}
+                  onRemove={() => onChange(tree.filter((_, idx) => idx !== i))}
+                  ledgerType={ledgerType}
+                  entityOptions={entityOptions}
+                  boundEntityId={boundIdFor(node.name)}
+                  canBindEntity={canBindEntity}
+                />
+              ))
+            )}
+          </ul>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="新增第 1 層分類"
+              className="min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  addRoot()
+                }
               }}
-              onRemove={() => onChange(tree.filter((_, idx) => idx !== i))}
-              ledgerType={ledgerType}
-              entityOptions={entityOptions}
-              boundEntityId={boundIdFor(node.name)}
-              canBindEntity={canBindEntity}
             />
-          ))
-        )}
-      </ul>
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="新增第 1 層分類"
-          className="min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-sm"
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              addRoot()
-            }
-          }}
-        />
-        <button
-          type="button"
-          onClick={addRoot}
-          className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
-        >
-          新增
-        </button>
-      </div>
+            <button
+              type="button"
+              onClick={addRoot}
+              className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+            >
+              新增
+            </button>
+          </div>
+        </>
+      ) : null}
     </section>
   )
 }
@@ -411,7 +486,8 @@ export default function FinanceCategorySettingsForm({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="text-sm text-zinc-500">
           支援最多 {MAX_CATEGORY_DEPTH}{' '}
-          層（例如：支出 → 材料 → 木材 → 進口）。有子分類的節點只作分組；真正入帳選末端分類。收入／支出分開管理。
+          層（例如：支出 → 材料 → 木材 → 進口）。有子分類的節點只作分組；真正入帳選末端分類。收入／支出分開管理。點 ▸
+          可摺疊各層與整塊區塊。
         </p>
         <button
           type="button"
@@ -425,7 +501,7 @@ export default function FinanceCategorySettingsForm({
       <div className="grid gap-4 lg:grid-cols-2">
         <CategoryTreeEditor
           title="收入分類（多層）"
-          hint="入帳選「收入」時逐級選擇。可加子層至 L4。L1 可掛實體。"
+          hint="入帳選「收入」時逐級選擇。可加子層至 L4。L1 可掛實體。有子層的節點預設摺起。"
           tree={income}
           onChange={setIncome}
           warnMissing={incomeWarn}
@@ -436,7 +512,7 @@ export default function FinanceCategorySettingsForm({
         />
         <CategoryTreeEditor
           title="支出分類（多層）"
-          hint="入帳選「支出」時逐級選擇。與收入分類完全獨立。L1 可掛實體。"
+          hint="入帳選「支出」時逐級選擇。與收入分類完全獨立。L1 可掛實體。有子層的節點預設摺起。"
           tree={expense}
           onChange={setExpense}
           ledgerType="EXPENSE"
