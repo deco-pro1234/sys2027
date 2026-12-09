@@ -43,6 +43,7 @@
 | `quotes-ops` | 報價＋訂單／項目／工作 | `/quotes/**`、`/projects/**`、`/schedule/**`、後加單、項目應收 |
 | `whatsapp` | WhatsApp 通道 | `/settings/whatsapp`、inbound、reminders／skills |
 | `contacts` | 聯絡人 | 第一版**綁定** `quotes-ops`（或之後獨立 moduleId） |
+| `entities` | 實體（規劃） | 代管公司／品牌：L1 掛鉤、子帳本報表、文件、事項、合約 — 見 `ENTITY_HUB_HANDBOOK.md` |
 | `platform` | 平台核心 | 登入、用戶、公司資料、`/super`、稽核 — **永遠開啟、不可關** |
 
 **依賴建議：** `whatsapp` 至少要求 `finance` 或 `quotes-ops` 之一已開通；否則技能註冊為空，設定頁可提示。
@@ -195,6 +196,7 @@ canUse(feature) =
 
 ### P4 — 新板塊（可選）
 
+- **實體 Hub（`entities`）：** 見 `ENTITY_HUB_HANDBOOK.md`（L1 掛鉤、子帳本、文件／事項／合約）。  
 - 私人記事／記帳、公司文件庫：新 `moduleId`＋**新表**（明確 ownership）。  
 - 禁止直接把私人帳寫入公司 `LedgerEntry`，除非明確「報銷」動作。  
 - 開通完全重用 Super Admin。
