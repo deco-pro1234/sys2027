@@ -19,9 +19,10 @@ export const globalSearchSkill: WhatsAppSkill = {
     '【全局搜尋】短代號 P11。例：',
     '· P11 ABC',
     '· 搜尋 P-2026-001',
-    '· 搜索 九龍',
+    '· 幫我搵吓九龍嗰個項目',
+    '· 唔該揾下 ABC 公司',
     '',
-    '依權限搜項目／報價／聯絡人／實體等；WhatsApp 回頂部結果＋直達連結，並附上網頁搜尋頁。',
+    '可用短代號或口語；AI／規則會抽關鍵字。依權限搜項目／報價／聯絡人／實體等；回頂部結果＋直達連結，並附上網頁搜尋頁。',
   ].join('\n'),
 
   async prepare(actor, analysis: AnalyzeResult) {

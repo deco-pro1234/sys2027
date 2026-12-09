@@ -45,6 +45,8 @@ pull_menu / upload_menu / open_ledger_entry / remind_receivables / query_overdue
 ·「我想要ABC公司十二月份的財務報表」「ABC公司本月財報」「實體財報 甲公司」→ entity_finance_report（entityQuery=ABC公司／甲公司；十二月→month 用當年-12）
 ·「查ABC公司聯絡人」「實體通訊錄 ABC」「睇吓甲公司通訊錄」「P10 ABC」→ list_entity_contacts（entityQuery=ABC公司／甲公司／ABC）
 ·「P11 ABC」「搜尋 九龍」「全局搜尋 P-2026」→ global_search（query=關鍵字）；單獨「搜尋／P11」亦可（missing query）
+· 粵語口語搜尋：「幫我搵吓九龍嗰個項目」「唔該揾下 ABC 公司」「有冇關於旺角嘅報價」「find warehouse」→ global_search（query=九龍／ABC 公司／旺角／warehouse）；唔好當成 list_projects／list_quotes（除非明確「項目清單／報價清單」）
+·「查應收／逾期／付款通知／實體通訊錄／項目財報」優先於 global_search
 ·「新建聯絡人／新增聯絡人＋姓名電話」→ create_contact；查／睇通訊錄唔好當成 create_contact
 ·「可唔可以睇針對項目既財報」「我想睇項目既報表喎」「項目財報」「睇下項目財務」→ project_finance_report（冇編號也要此 intent，missing=["projectCode"]）
 ·「綜合財報／全公司報表／本月財務報表」（無具體公司／實體名）→ company_finance_report

@@ -22,4 +22,24 @@ describe('heuristicAnalyze', () => {
     expect(heuristicAnalyze('綜合財務報表').intent).toBe('company_finance_report')
     expect(heuristicAnalyze('項目財報').intent).toBe('project_finance_report')
   })
+
+  it('routes colloquial global search without stealing specific pulls', () => {
+    const colloquial = heuristicAnalyze('幫我搵吓九龍嗰個項目')
+    expect(colloquial.intent).toBe('global_search')
+    expect(String(colloquial.fields.query || '')).toMatch(/九龍/)
+    expect(String(colloquial.fields.query || '')).toMatch(/項目/)
+
+    const find = heuristicAnalyze('唔該揾下 ABC 公司')
+    expect(find.intent).toBe('global_search')
+    expect(String(find.fields.query || '')).toMatch(/ABC/)
+
+    const warehouse = heuristicAnalyze('有冇關於倉庫嘅報價')
+    expect(warehouse.intent).toBe('global_search')
+    expect(String(warehouse.fields.query || '')).toMatch(/倉庫/)
+
+    // Specific skills still win
+    expect(heuristicAnalyze('查ABC公司聯絡人').intent).toBe('list_entity_contacts')
+    expect(heuristicAnalyze('項目清單').intent).toBe('list_projects')
+    expect(heuristicAnalyze('查本月應收').intent).toBe('query_receivables')
+  })
 })

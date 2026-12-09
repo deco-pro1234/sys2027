@@ -30,6 +30,30 @@ export function pickIntent(raw: unknown): WhatsAppIntent {
   return (VALID_INTENTS.includes(s as WhatsAppIntent) ? s : 'unknown') as WhatsAppIntent
 }
 
+/**
+ * Strip colloquial「搵／找／搜尋…」wrappers; leftover is the search keyword.
+ * Returns '' when the message is only the wrapper (need_info / search page).
+ */
+export function extractGlobalSearchQuery(text: string): string {
+  let q = String(text || '').trim()
+  if (!q) return ''
+  q = q
+    .replace(/^(幫我|唔該|麻煩|請|可唔可以|可否|想|我想要?)\s*/i, '')
+    .replace(
+      /^(全局\s*)?(搜尋|搜索|查找|找尋|搵|揾|找|查)\s*(吓|下|一下|一吓|一搵)?\s*(吓|下)?\s*/i,
+      ''
+    )
+    .replace(/^(有冇|有没有|邊個|哪个|邊度|哪里)\s*/i, '')
+    .replace(/^(關於|关于|同|跟|同埋)\s*/i, '')
+    // Only drop deictic fillers; keep 項目／報價／實體 as useful keywords
+    .replace(/(嗰個|那個|个)\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  // Avoid eating bare short codes / menus
+  if (/^(P11|P|U|H|\?)$/i.test(q)) return ''
+  return q
+}
+
 /** Match "標籤：值" on a single line so "新建聯絡人：\\n公司名…" is not eaten as name. */
 export function lineField(text: string, labels: string[]) {
   const lines = text.split(/\r?\n/)
