@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { LEDGER_NOT_VOIDED } from '@/lib/ledger-void'
 import { roundMoney } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
 
@@ -21,6 +22,7 @@ export async function listOpenPayables(opts?: {
 }) {
   const rows = await prisma.ledgerEntry.findMany({
     where: {
+      ...LEDGER_NOT_VOIDED,
       type: 'EXPENSE',
       isPayable: true,
       payablePaidAt: null,
@@ -56,6 +58,7 @@ export async function sumOpenPayables(opts?: {
 }) {
   const agg = await prisma.ledgerEntry.aggregate({
     where: {
+      ...LEDGER_NOT_VOIDED,
       type: 'EXPENSE',
       isPayable: true,
       payablePaidAt: null,

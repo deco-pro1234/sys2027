@@ -79,6 +79,7 @@ export default async function MyLedgerEntriesPage({
     })
 
     for (const e of entries) {
+      if (e.voidedAt) continue
       if (e.type === 'INCOME') incomeTotal += e.amount
       else expenseTotal += e.amount
     }
@@ -91,7 +92,9 @@ export default async function MyLedgerEntriesPage({
       dateLabel: formatHkDate(e.date),
       amount: e.amount,
       category: e.category,
-      note: e.note,
+      note: e.voidedAt
+        ? `${e.note ? `${e.note} · ` : ''}已撤銷${e.voidReason ? `：${e.voidReason}` : ''}`
+        : e.note,
       project: e.project,
     }))
   } catch (error) {

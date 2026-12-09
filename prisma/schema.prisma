@@ -120,6 +120,7 @@ model User {
   updates           ProjectUpdate[]
   auditEvents       AuditEvent[]
   ledgerEntries     LedgerEntry[]
+  ledgerEntriesVoided LedgerEntry[]      @relation("LedgerEntryVoidedBy")
   paymentsRecorded  Payment[]
   paymentBatches    PaymentBatch[]
   changeOrders      ChangeOrder[]        @relation("ChangeOrderCreator")
@@ -467,6 +468,8 @@ model Payment {
    * 避免實收只在應收側、財務看板看不到。
    */
   ledgerEntryId String?
+  /** Soft void when linked Ledger is voided (or payment revoked); row kept. */
+  voidedAt      DateTime?
   createdAt     DateTime @default(now())
 
   receivable  Receivable    @relation(fields: [receivableId], references: [id], onDelete: Cascade)
@@ -476,6 +479,7 @@ model Payment {
 
   @@index([batchId])
   @@index([ledgerEntryId])
+  @@index([voidedAt])
 }
 
 model LedgerEntry {
@@ -499,12 +503,20 @@ model LedgerEntry {
   payableDueDate  DateTime?
   payablePaidAt   DateTime?
   payablePaidNote String?
+  /**
+   * Soft void: row kept for audit; excluded from all accounting totals
+   * (same effect as delete for P&L / AR / AP maths).
+   */
+  voidedAt     DateTime?
+  voidedById   String?
+  voidReason   String?
   createdById String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
   project     Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
   createdBy   User?        @relation(fields: [createdById], references: [id])
+  voidedBy    User?        @relation("LedgerEntryVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
   attachments Attachment[]
   /** 由此帳目沖應收，或登記收款時鏡射建立的 Payment */
   collectionPayments Payment[]
@@ -513,6 +525,7 @@ model LedgerEntry {
   @@index([type, date])
   @@index([projectId, reducesReceivable])
   @@index([isPayable, payablePaidAt])
+  @@index([voidedAt])
 }
 
 /** 項目工作排程（set／拆／演出等）— 與報價加項分開，負責何時何地做什麼 */

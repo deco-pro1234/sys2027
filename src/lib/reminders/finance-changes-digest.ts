@@ -33,13 +33,13 @@ export async function runFinanceChangesDigestPass(opts?: { forceDigestKey?: stri
 
   const [ledgerRows, payments, targets] = await Promise.all([
     prisma.ledgerEntry.findMany({
-      where: { date: { gte: from, lt: to } },
+      where: { voidedAt: null, date: { gte: from, lt: to } },
       include: { project: { select: { code: true } }, createdBy: { select: { name: true } } },
       orderBy: [{ type: 'asc' }, { createdAt: 'asc' }],
       take: 120,
     }),
     prisma.payment.findMany({
-      where: { paidAt: { gte: from, lt: to } },
+      where: { voidedAt: null, paidAt: { gte: from, lt: to } },
       include: {
         receivable: {
           select: {

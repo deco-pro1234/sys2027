@@ -101,7 +101,7 @@ async function loadProjectsForCustomerIds(customerIds: string[]) {
       receivables: {
         where: { status: { not: 'WAIVED' } },
         include: {
-          payments: { orderBy: { paidAt: 'asc' } },
+          payments: { where: { voidedAt: null }, orderBy: { paidAt: 'asc' } },
         },
         orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
       },

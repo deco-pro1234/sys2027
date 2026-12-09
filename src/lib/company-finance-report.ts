@@ -73,6 +73,7 @@ export async function buildCompanyFinanceReport(period: CompanyFinancePeriod) {
 
   const entries = await prisma.ledgerEntry.findMany({
     where: {
+      voidedAt: null,
       date: { gte: period.from, lte: period.to },
     },
     orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
@@ -133,7 +134,7 @@ export async function buildCompanyFinanceReport(period: CompanyFinancePeriod) {
   const arOutstanding = roundMoney(Math.max(0, arBilled - arCollected))
 
   const openPayableAgg = await prisma.ledgerEntry.aggregate({
-    where: { type: 'EXPENSE', isPayable: true, payablePaidAt: null },
+    where: { voidedAt: null, type: 'EXPENSE', isPayable: true, payablePaidAt: null },
     _sum: { amount: true },
   })
   const openPayableTotal = roundMoney(openPayableAgg._sum.amount || 0)

@@ -39,6 +39,7 @@ export default async function MyLedgerEntriesPrintPage({
 
   const entries = await prisma.ledgerEntry.findMany({
     where: {
+      voidedAt: null,
       createdById: session.userId,
       ...(fromDate || toDate
         ? {

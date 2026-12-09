@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/auth'
-import { requireCanCreateLedger, requireCapability } from '@/lib/roles'
+import { can, requireCanCreateLedger, requireCapability } from '@/lib/roles'
+import { voidLedgerEntryInTx } from '@/lib/ledger-void'
 import { writeAudit } from '@/lib/audit'
 import { formatHkd, roundMoney } from '@/lib/money'
 import { enqueueNotify, notifyFinanceStaff } from '@/lib/reminders/event-notify'
@@ -394,6 +395,87 @@ export async function createLedgerEntry(formData: FormData) {
 }
 
 /**
+ * Soft-void a ledger entry (income/expense/AP/AR collection mirror).
+ * Row kept for audit; excluded from all accounting maths. Linked Payments
+ * are soft-voided and Receivable.paidAmount rolled back.
+ */
+export async function voidLedgerEntry(ledgerEntryId: string, formData?: FormData) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const id = String(ledgerEntryId || '').trim()
+  if (!id) throw new Error('缺少帳目')
+
+  const existing = await prisma.ledgerEntry.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      createdById: true,
+      voidedAt: true,
+      type: true,
+      amount: true,
+      category: true,
+      projectId: true,
+      reducesReceivable: true,
+      isPayable: true,
+    },
+  })
+  if (!existing) throw new Error('帳目不存在')
+  if (existing.voidedAt) throw new Error('此帳目已撤銷')
+
+  const isOwner = existing.createdById === session.userId
+  if (!isOwner && !can(session, 'manageFinance')) {
+    throw new Error('只能撤銷自己建立的帳目，或由財務／管理員撤銷')
+  }
+
+  const voidReason = formData
+    ? String(formData.get('voidReason') || '').trim() || null
+    : null
+
+  const result = await prisma.$transaction((tx) =>
+    voidLedgerEntryInTx(tx, {
+      ledgerEntryId: id,
+      voidedById: session.userId,
+      voidReason,
+    })
+  )
+
+  await writeAudit({
+    entityType: 'LedgerEntry',
+    entityId: id,
+    projectId: result.projectId,
+    action: 'VOID',
+    summary: `撤銷${result.type === 'INCOME' ? '收入' : '支出'} ${result.category || ''} $${result.amount.toFixed(2)}${
+      result.reducesReceivable ? '／回滾應收沖減' : ''
+    }${result.isPayable ? '／應付款' : ''}${voidReason ? `：${voidReason}` : ''}`,
+    actorId: session.userId,
+    payload: {
+      voidReason,
+      reversedPaymentCount: result.reversedPaymentCount,
+    },
+  })
+
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `ledger:void:${id}`,
+      headline: `【撤銷入帳】${formatHkd(result.amount)}`,
+      lines: [
+        `${result.category || (result.type === 'INCOME' ? '收入' : '支出')}`,
+        result.reducesReceivable ? '已回滾應收沖減' : '',
+        voidReason || '',
+      ].filter(Boolean),
+      linkPath: result.projectId ? `/projects/${result.projectId}` : '/finance',
+      actorName: session.name,
+      projectId: result.projectId,
+    })
+  )
+
+  revalidateFinancePaths(result.projectId)
+  return id
+}
+
+/**
  * Mark an open accounts-payable expense as paid.
  * Caller should upload payment-proof attachments after this returns (same ledger entry).
  */
@@ -404,6 +486,7 @@ export async function markLedgerPayablePaid(ledgerEntryId: string, formData: For
 
   const existing = await prisma.ledgerEntry.findUnique({ where: { id: ledgerEntryId } })
   if (!existing) throw new Error('帳目不存在')
+  if (existing.voidedAt) throw new Error('此帳目已撤銷，無法標記已付')
   if (existing.type !== 'EXPENSE' || !existing.isPayable) {
     throw new Error('此筆不是應付款支出')
   }
@@ -451,9 +534,12 @@ export async function deleteLedgerAttachment(ledgerEntryId: string, attachmentId
 
   const existing = await prisma.attachment.findFirst({
     where: { id: attachmentId, ledgerEntryId },
-    include: { ledgerEntry: { select: { projectId: true } } },
+    include: {
+      ledgerEntry: { select: { projectId: true, voidedAt: true } },
+    },
   })
   if (!existing) throw new Error('附件不存在')
+  if (existing.ledgerEntry?.voidedAt) throw new Error('此帳目已撤銷，無法刪除附件')
 
   await prisma.attachment.delete({ where: { id: attachmentId } })
 

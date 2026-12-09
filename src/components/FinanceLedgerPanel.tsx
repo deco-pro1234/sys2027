@@ -7,6 +7,7 @@ import {
   LedgerAttachmentPanel,
   type LedgerAttachmentView,
 } from '@/components/LedgerAttachmentFields'
+import LedgerVoidButton from '@/components/LedgerVoidButton'
 import type { LedgerCategoryNode } from '@/lib/ledger-categories'
 import { formatHkd } from '@/lib/money'
 
@@ -19,6 +20,8 @@ export type FinanceLedgerRow = {
   note: string | null
   project: { id: string; code: string; title: string } | null
   attachments: LedgerAttachmentView[]
+  voidedAtLabel?: string | null
+  voidReason?: string | null
 }
 
 export default function FinanceLedgerPanel({
@@ -126,12 +129,19 @@ export default function FinanceLedgerPanel({
           <p className="mt-3 text-sm text-zinc-500">尚無紀錄</p>
         ) : (
           <ul className="mt-3 divide-y divide-zinc-100 text-sm">
-            {filtered.map((e) => (
-              <li key={e.id} className="py-3">
+            {filtered.map((e) => {
+              const voided = Boolean(e.voidedAtLabel)
+              return (
+              <li key={e.id} className={`py-3 ${voided ? 'opacity-60' : ''}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <div className="font-medium text-zinc-900">
+                    <div className={`font-medium text-zinc-900 ${voided ? 'line-through' : ''}`}>
                       {e.type === 'INCOME' ? '收入' : '支出'} · {e.category || '—'}
+                      {voided ? (
+                        <span className="ml-2 text-xs font-semibold text-zinc-500 no-underline">
+                          已撤銷 {e.voidedAtLabel}
+                        </span>
+                      ) : null}
                     </div>
                     <div className="mt-0.5 text-xs text-zinc-500">
                       {e.dateLabel}
@@ -146,17 +156,34 @@ export default function FinanceLedgerPanel({
                         ' · 公司恆常'
                       )}
                       {e.note ? ` · ${e.note}` : ''}
+                      {e.voidReason ? ` · 原因：${e.voidReason}` : ''}
                     </div>
                   </div>
-                  <div className="font-semibold text-zinc-900">{formatHkd(e.amount)}</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className={`font-semibold text-zinc-900 ${voided ? 'line-through' : ''}`}>
+                      {formatHkd(e.amount)}
+                    </div>
+                    {canManage && !voided ? (
+                      <LedgerVoidButton ledgerEntryId={e.id} compact />
+                    ) : null}
+                  </div>
                 </div>
-                <LedgerAttachmentPanel
-                  ledgerEntryId={e.id}
-                  attachments={e.attachments}
-                  canManage={canManage}
-                />
+                {!voided ? (
+                  <LedgerAttachmentPanel
+                    ledgerEntryId={e.id}
+                    attachments={e.attachments}
+                    canManage={canManage}
+                  />
+                ) : e.attachments.length > 0 ? (
+                  <LedgerAttachmentPanel
+                    ledgerEntryId={e.id}
+                    attachments={e.attachments}
+                    canManage={false}
+                  />
+                ) : null}
               </li>
-            ))}
+              )
+            })}
           </ul>
         )}
       </div>

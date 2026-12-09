@@ -4,6 +4,7 @@ import { getSession } from '@/lib/auth'
 import { can, canCreateLedger } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd, roundMoney } from '@/lib/money'
+import { LEDGER_NOT_VOIDED } from '@/lib/ledger-void'
 import { formatHkDate } from '@/lib/working-days'
 import {
   resolveInitialCategoryLists,
@@ -125,22 +126,28 @@ export default async function FinancePage({
         companyExpenseAgg,
         arRows,
       ] = await Promise.all([
-        prisma.ledgerEntry.aggregate({ where: { type: 'INCOME' }, _sum: { amount: true } }),
-        prisma.ledgerEntry.aggregate({ where: { type: 'EXPENSE' }, _sum: { amount: true } }),
         prisma.ledgerEntry.aggregate({
-          where: { type: 'INCOME', projectId: { not: null } },
+          where: { ...LEDGER_NOT_VOIDED, type: 'INCOME' },
           _sum: { amount: true },
         }),
         prisma.ledgerEntry.aggregate({
-          where: { type: 'EXPENSE', projectId: { not: null } },
+          where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE' },
           _sum: { amount: true },
         }),
         prisma.ledgerEntry.aggregate({
-          where: { type: 'INCOME', projectId: null },
+          where: { ...LEDGER_NOT_VOIDED, type: 'INCOME', projectId: { not: null } },
           _sum: { amount: true },
         }),
         prisma.ledgerEntry.aggregate({
-          where: { type: 'EXPENSE', projectId: null },
+          where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE', projectId: { not: null } },
+          _sum: { amount: true },
+        }),
+        prisma.ledgerEntry.aggregate({
+          where: { ...LEDGER_NOT_VOIDED, type: 'INCOME', projectId: null },
+          _sum: { amount: true },
+        }),
+        prisma.ledgerEntry.aggregate({
+          where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE', projectId: null },
           _sum: { amount: true },
         }),
         prisma.receivable.findMany({
@@ -175,6 +182,7 @@ export default async function FinancePage({
 
     if (!canViewFinance) {
       for (const e of entries) {
+        if (e.voidedAt) continue
         if (e.type === 'INCOME') {
           income += e.amount
           if (e.projectId) projectIncome += e.amount
@@ -201,6 +209,8 @@ export default async function FinancePage({
       category: e.category,
       note: e.note,
       project: e.project,
+      voidedAtLabel: e.voidedAt ? formatHkDate(e.voidedAt) : null,
+      voidReason: e.voidReason,
       attachments: e.attachments.map((a) => ({
         id: a.id,
         fileUrl: a.fileUrl,
@@ -224,6 +234,7 @@ export default async function FinancePage({
       })
       myEntryRows = mine.map(mapEntry)
       for (const e of mine) {
+        if (e.voidedAt) continue
         if (e.type === 'INCOME') myIncomeTotal += e.amount
         else myExpenseTotal += e.amount
       }
