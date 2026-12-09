@@ -1,0 +1,86 @@
+import FinancePayablesPanel from '@/components/FinancePayablesPanel'
+import ProjectLedgerSection, {
+  type ProjectLedgerRow,
+} from '@/components/ProjectLedgerSection'
+import ProjectReceivablesSection from '@/components/ProjectReceivablesSection'
+import type { LedgerEntityOption } from '@/components/LedgerEntryForm'
+import type { OpenPayableRow } from '@/lib/accounts-payable'
+import type { LedgerCategoryNode } from '@/lib/ledger-categories'
+
+export type ProjectReceivableItemView = {
+  id: string
+  label: string
+  status: string
+  amount: number
+  paidAmount: number
+  dueDate: string | null
+}
+
+export default function ProjectReceivablesTab({
+  projectId,
+  canSeePnl,
+  canLedger,
+  projectCode,
+  projectTitle,
+  incomeCategoryTree,
+  expenseCategoryTree,
+  ledgerEntries,
+  projectPayables,
+  projectPayableTotal,
+  aiModuleActive,
+  paymentMethodOptions,
+  entityLedgerOptions,
+  canManageFinance,
+  receivables,
+}: {
+  projectId: string
+  canSeePnl: boolean
+  canLedger: boolean
+  projectCode: string
+  projectTitle: string
+  incomeCategoryTree: LedgerCategoryNode[]
+  expenseCategoryTree: LedgerCategoryNode[]
+  ledgerEntries: ProjectLedgerRow[]
+  projectPayables: OpenPayableRow[]
+  projectPayableTotal: number
+  aiModuleActive: boolean
+  paymentMethodOptions: string[]
+  entityLedgerOptions: LedgerEntityOption[]
+  canManageFinance: boolean
+  receivables: ProjectReceivableItemView[]
+}) {
+  return (
+    <div className="space-y-4">
+      {canSeePnl ? (
+        <>
+          <ProjectLedgerSection
+            projectId={projectId}
+            projectCode={projectCode}
+            projectTitle={projectTitle}
+            canManage={canLedger}
+            incomeCategoryTree={incomeCategoryTree}
+            expenseCategoryTree={expenseCategoryTree}
+            entries={ledgerEntries}
+            aiModuleActive={aiModuleActive}
+            paymentMethodOptions={paymentMethodOptions}
+            entityOptions={entityLedgerOptions}
+          />
+          <FinancePayablesPanel
+            items={projectPayables}
+            total={projectPayableTotal}
+            canManage={canLedger}
+            title="本項目應付款（未付）"
+            paymentMethodOptions={paymentMethodOptions}
+          />
+        </>
+      ) : null}
+      <ProjectReceivablesSection
+        projectId={projectId}
+        canManage={canManageFinance}
+        paymentMethodOptions={paymentMethodOptions}
+        showFinanceReport={canSeePnl}
+        items={receivables}
+      />
+    </div>
+  )
+}
