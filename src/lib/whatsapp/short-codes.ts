@@ -106,6 +106,15 @@ function fieldsForIntent(intent: WhatsAppIntent, rest: string): {
         missing: entityQuery ? [] : ['entityQuery'],
       }
     }
+    case 'global_search': {
+      const query = t
+        .replace(/^(全局\s*)?(搜尋|搜索|查找|找)\s*/i, '')
+        .trim()
+      return {
+        fields: query ? { query } : {},
+        missing: query ? [] : ['query'],
+      }
+    }
     case 'project_finance_report': {
       const projectCode = extractProjectKey(t)
       return {
