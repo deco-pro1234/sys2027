@@ -1,4 +1,9 @@
 import { matchShortCodeIntent } from '@/lib/whatsapp/short-codes'
+import {
+  extractCompanyPeriodFields,
+  extractMonthFields,
+} from '@/lib/whatsapp/period-fields'
+import { extractEntityQuery } from '@/lib/whatsapp/resolve-entity'
 import type { AnalyzeResult, WhatsAppIntent } from '../skills/types'
 
 const VALID_INTENTS: WhatsAppIntent[] = [
@@ -14,6 +19,7 @@ const VALID_INTENTS: WhatsAppIntent[] = [
   'open_schedule',
   'project_finance_report',
   'company_finance_report',
+  'entity_finance_report',
   'pull_menu',
   'upload_menu',
   'open_ledger_entry',
@@ -51,17 +57,6 @@ function lineField(text: string, labels: string[]) {
     if (m?.[1]?.trim() && !/新建|新增/.test(m[0])) return m[1].trim()
   }
   return ''
-}
-
-function extractMonthFields(text: string): { month?: string; monthOffset?: number } {
-  const ym = text.match(/(20\d{2})\s*[-/年]\s*(\d{1,2})\s*月?/)
-  if (ym) {
-    return { month: `${ym[1]}-${String(Number(ym[2])).padStart(2, '0')}` }
-  }
-  if (/下下?個?月|next\s*month/i.test(text)) return { monthOffset: 1 }
-  if (/上個?月|last\s*month|prev/i.test(text)) return { monthOffset: -1 }
-  if (/本月|這個月|今個月|this\s*month/i.test(text)) return { monthOffset: 0 }
-  return { monthOffset: 0 }
 }
 
 function looksLikeProjectCode(raw: string): boolean {
@@ -110,19 +105,6 @@ function extractQuoteKey(text: string): string {
   return ''
 }
 
-function extractCompanyPeriodFields(text: string): Record<string, unknown> {
-  if (
-    (/(20\d{2})\s*年/.test(text) || /全年|整年|本年|今年|this\s*year/i.test(text)) &&
-    !/\d{1,2}\s*月/.test(text) &&
-    !/本月|上月|下月|這個月|今個月/i.test(text)
-  ) {
-    const y = text.match(/(20\d{2})\s*年/)
-    if (y) return { mode: 'year', year: Number(y[1]) }
-    return { mode: 'year' }
-  }
-  return { mode: 'month', ...extractMonthFields(text) }
-}
-
 function heuristicAnalyze(text: string): AnalyzeResult {
   const t = text.trim()
   const lower = t.toLowerCase()
@@ -163,35 +145,52 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     (/^(報價|quotes?)\s*$/i.test(t) && t.length < 12)
 
   const projectCodeForFinance = extractProjectKey(t)
+  const entityQueryForFinance = extractEntityQuery(t)
   /** 口語「睇項目財報／項目既報表」等（未必帶編號）。 */
   const mentionsProjectScope =
-    /項目|project/i.test(t) && !/綜合|公司|全公司|全部收支/.test(t)
+    /項目|project/i.test(t) && !/綜合|全公司|全部收支/.test(t) && !/實體|代管/.test(t)
   const mentionsFinanceDoc =
     /財報|財務報告|財務報表|盈虧報告|finance\s*report/i.test(t) ||
     (/盈虧|毛利|現金盈虧/i.test(t) && /報告|報表|查|睇/i.test(t)) ||
-    (/報表/.test(t) && /(財|盈虧|收支|財務|項目)/.test(t))
+    (/報表/.test(t) && /(財|盈虧|收支|財務|項目|實體|公司)/.test(t))
   const colloquialWantSeeReport =
-    /(可唔可以|可否|想|想要|幫我|唔該|請)?\s*(睇|睇下|睇吓|查看|查)\s*.*(報表|財報|財務)/i.test(t) ||
-    /(報表|財報|財務)\s*.*(睇|睇下|睇吓)/i.test(t)
+    /(可唔可以|可否|想|想要|幫我|唔該|請)?\s*(睇|睇下|睇吓|查看|查|要)\s*.*(報表|財報|財務)/i.test(
+      t
+    ) ||
+    /(報表|財報|財務)\s*.*(睇|睇下|睇吓)/i.test(t) ||
+    /我想要.+財務報表|想要.+財報/i.test(t)
+
+  const wantsEntityFinanceReport =
+    /實體財務|實體財報|實體報表|代管.*財報|entity\s*(finance|report|pnl)/i.test(t) ||
+    (/實體|代管/.test(t) && (mentionsFinanceDoc || colloquialWantSeeReport)) ||
+    (Boolean(entityQueryForFinance) &&
+      (mentionsFinanceDoc || colloquialWantSeeReport) &&
+      !projectCodeForFinance &&
+      !/綜合|全公司|全部收支/.test(t) &&
+      !mentionsProjectScope)
 
   const wantsCompanyFinanceReport =
-    /綜合財務|公司財務|全公司|全部收支|公司盈虧|綜合盈虧|公司報表|綜合報表|company\s*(finance|pnl|report)/i.test(
+    (/綜合財務|全公司|全部收支|公司盈虧|綜合盈虧|綜合報表|company\s*(finance|pnl|report)/i.test(
       t
     ) ||
-    ((/財務報告|財務報表|盈虧報告|財報/i.test(t) ||
-      (/盈虧|毛利/i.test(t) && /報告|報表|查|睇/i.test(t))) &&
-      !projectCodeForFinance &&
-      !/項目/.test(t) &&
-      !colloquialWantSeeReport)
+      /公司財務|公司報表/i.test(t) ||
+      ((/財務報告|財務報表|盈虧報告|財報/i.test(t) ||
+        (/盈虧|毛利/i.test(t) && /報告|報表|查|睇/i.test(t))) &&
+        !projectCodeForFinance &&
+        !entityQueryForFinance &&
+        !/項目|實體|代管/.test(t) &&
+        !colloquialWantSeeReport)) &&
+    !wantsEntityFinanceReport
 
   const wantsProjectFinanceReport =
-    /項目財務|項目盈虧|項目財報|項目財務報告|項目財務報表|針對項目.*財|財報.*項目|項目.*報表|報表.*項目|project\s*(pnl|finance)/i.test(
+    !wantsEntityFinanceReport &&
+    (/項目財務|項目盈虧|項目財報|項目財務報告|項目財務報表|針對項目.*財|財報.*項目|項目.*報表|報表.*項目|project\s*(pnl|finance)/i.test(
       t
     ) ||
-    (mentionsProjectScope && (mentionsFinanceDoc || colloquialWantSeeReport)) ||
-    ((/財務報告|財務報表|盈虧報告|finance\s*report|財報/i.test(t) ||
-      (/盈虧|毛利|現金盈虧/i.test(t) && /報告|報表|查|睇/i.test(t))) &&
-      Boolean(projectCodeForFinance))
+      (mentionsProjectScope && (mentionsFinanceDoc || colloquialWantSeeReport)) ||
+      ((/財務報告|財務報表|盈虧報告|finance\s*report|財報/i.test(t) ||
+        (/盈虧|毛利|現金盈虧/i.test(t) && /報告|報表|查|睇/i.test(t))) &&
+        Boolean(projectCodeForFinance)))
 
   const wantsSchedule =
     /工作項目|工作清單|排程\s*PDF|排程清單|本月工作|工作排程|schedule\s*(pdf|list)?/i.test(t) ||
@@ -243,6 +242,7 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     else if (wantsOverdue) focus = 'query_overdue'
     else if (wantsReceivablesQuery) focus = 'query_receivables'
     else if (wantsPaymentNotice) focus = 'payment_notice'
+    else if (wantsEntityFinanceReport) focus = 'entity_finance_report'
     else if (wantsProjectFinanceReport) focus = 'project_finance_report'
     else if (wantsCompanyFinanceReport) focus = 'company_finance_report'
     else if (wantsSchedule) focus = 'open_schedule'
@@ -349,6 +349,17 @@ function heuristicAnalyze(text: string): AnalyzeResult {
       fields: { projectCode },
       missing: projectCode ? [] : ['projectCode'],
       notes: 'heuristic_payment_notice',
+    }
+  }
+
+  if (wantsEntityFinanceReport) {
+    const entityQuery = entityQueryForFinance
+    return {
+      intent: 'entity_finance_report',
+      confidence: entityQuery ? 0.93 : 0.88,
+      fields: { ...extractCompanyPeriodFields(t), entityQuery },
+      missing: entityQuery ? [] : ['entityQuery'],
+      notes: 'heuristic_entity_finance_report',
     }
   }
 
@@ -509,8 +520,8 @@ async function llmAnalyze(
   const system = `你是工程作業系統的 WhatsApp 指令過濾器。只輸出 JSON，不要 markdown。
 任務：把用戶自然句（含粵語口語）映射到系統 intent／fields（等同短代號），以便後端執行。
 若有「最近對話」：可借鑒前文釐清意圖（例如前文在講財報／拉取，用戶再說「項目嗰個」→ project_finance_report）；不可把閒聊當指令；不可發明系統外能力。
-意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | company_finance_report | open_schedule | pull_menu | upload_menu | open_ledger_entry | reset_password | remind_receivables | list_projects | list_quotes | help | unknown
-短代號對照：P=pull_menu；P1=company_finance_report；P2=project_finance_report；P3=list_quotes；P4=payment_notice；P5=open_schedule；P6=query_receivables；P7=query_overdue；P8=list_projects；U=upload_menu；U1=open_ledger_entry；U2=create_contact；U3=record_payment；U4=add_project_update；PW=reset_password；R1=remind_receivables；H=help。
+意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | company_finance_report | entity_finance_report | open_schedule | pull_menu | upload_menu | open_ledger_entry | reset_password | remind_receivables | list_projects | list_quotes | help | unknown
+短代號對照：P=pull_menu；P1=company_finance_report；P2=project_finance_report；P3=list_quotes；P4=payment_notice；P5=open_schedule；P6=query_receivables；P7=query_overdue；P8=list_projects；P9=entity_finance_report；U=upload_menu；U1=open_ledger_entry；U2=create_contact；U3=record_payment；U4=add_project_update；PW=reset_password；R1=remind_receivables；H=help。
 create_contact fields: name, companyName, title, phone, email, address, taxId, note
 record_payment fields: projectCode, amount, receivableLabel(期數可選), paidAt(YYYY-MM-DD可選), method, note
 add_project_update fields: projectCode, body
@@ -518,14 +529,17 @@ reset_password fields: password（可空；空則系統產生臨時密碼）
 query_receivables fields: month (YYYY-MM) 或 monthOffset (0本月/1下月/-1上月)
 payment_notice / project_finance_report fields: projectCode（可空；空則 missing 含 projectCode）
 company_finance_report fields: mode(month|year)、month 或 monthOffset、year
+entity_finance_report fields: entityQuery（實體名稱／短碼，可空）、mode(month|year)、month 或 monthOffset、year；空名稱則 missing 含 entityQuery
 open_schedule fields: month 或 monthOffset
 list_quotes fields: quoteNumber（可空；有則開該報價 PDF）
 pull_menu / upload_menu / open_ledger_entry / remind_receivables / query_overdue: fields 可空
 禁止：閒聊、天氣、私人助理、私人記帳／記事、系統範圍外問答。無法對應上列 intent → intent=unknown（或 help 若只是問怎麼用系統）。
 「拉取」單獨 → pull_menu；單獨「報表」→ pull_menu；「上傳」→ upload_menu；「收支入帳」→ open_ledger_entry；「重設密碼」→ reset_password。
 粵語／口語對照（重要）：
+·「我想要ABC公司十二月份的財務報表」「ABC公司本月財報」「實體財報 甲公司」→ entity_finance_report（entityQuery=ABC公司／甲公司；十二月→month 用當年-12）
 ·「可唔可以睇針對項目既財報」「我想睇項目既報表喎」「項目財報」「睇下項目財務」→ project_finance_report（冇編號也要此 intent，missing=["projectCode"]）
-·「綜合財報／公司報表／本月財務報表」→ company_finance_report
+·「綜合財報／全公司報表／本月財務報表」（無具體公司／實體名）→ company_finance_report
+· 有具體「XX公司」名稱＋財報 → 優先 entity_finance_report，不要當成 company_finance_report
 ·「查應收／逾期／付款通知／排程／催收提醒」優先於「入帳／登記收款」
 電話／email 去掉多餘空白；粵語備註保留原文。`
 
@@ -594,11 +608,31 @@ export type AnalyzeWhatsAppOptions = {
   recentContext?: string
 }
 
-/** After need_info「請回覆項目編號」, user often sends bare code — use dialog intent. */
+/** After need_info「請回覆項目編號／實體名稱」, user often sends bare key — use dialog intent. */
 function heuristicFollowUp(text: string, recentContext?: string): AnalyzeResult | null {
   if (!recentContext) return null
   const t = text.trim()
   if (!t || t.length > 48) return null
+
+  if (
+    /intent=entity_finance_report/.test(recentContext) ||
+    /實體財務報表|請回覆實體名稱|實體財報/.test(recentContext)
+  ) {
+    // Bare name／code reply (not a full new sentence with 財報)
+    if (!/財報|財務報表|財務報告|報表/.test(t) || t.length <= 24) {
+      const entityQuery = extractEntityQuery(t) || t.replace(/^P9\s+/i, '').trim()
+      if (entityQuery && entityQuery.length <= 40) {
+        return {
+          intent: 'entity_finance_report',
+          confidence: 0.9,
+          fields: { mode: 'month', monthOffset: 0, entityQuery },
+          missing: [],
+          notes: 'heuristic_followup_entity_finance',
+        }
+      }
+    }
+  }
+
   const code =
     extractProjectKey(t) ||
     (t.match(/^[A-Za-z][A-Za-z0-9._/-]*\d[\w./-]*$/)?.[0] || '')
