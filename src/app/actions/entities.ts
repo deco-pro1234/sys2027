@@ -6,8 +6,10 @@ import { requireSession } from '@/lib/auth'
 import { requireCapability } from '@/lib/roles'
 import { requireModule } from '@/lib/modules'
 import { writeAudit } from '@/lib/audit'
-import { newL1Key } from '@/lib/entities'
-import type { LedgerType } from '@prisma/client'
+import { assertEntityAccess, newL1Key } from '@/lib/entities'
+import { parseHkDateInput } from '@/lib/hk-date-input'
+import { parseHkDatetimeLocal } from '@/lib/schedule'
+import type { EntityContractStatus, EntityMemberRole, LedgerType } from '@prisma/client'
 
 function revalidateEntityPaths(entityId?: string | null) {
   revalidatePath('/entities')
@@ -164,10 +166,10 @@ export async function setEntityCategoryBinding(formData: FormData) {
 export async function deleteEntityAttachment(entityId: string, attachmentId: string) {
   const session = await requireSession()
   await requireModule('entities')
-  requireCapability(session, 'manageEntities')
+  await assertEntityAccess(session, entityId, 'EDIT')
 
   const existing = await prisma.attachment.findFirst({
-    where: { id: attachmentId, entityId },
+    where: { id: attachmentId, entityId, entityContractId: null },
   })
   if (!existing) throw new Error('文件不存在')
 
@@ -178,6 +180,328 @@ export async function deleteEntityAttachment(entityId: string, attachmentId: str
     entityId: attachmentId,
     action: 'DELETE',
     summary: `刪除實體文件：${existing.sourceName || existing.fileName || attachmentId}`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+}
+
+/* ─── E4 EntityTask ─── */
+
+export async function createEntityTask(entityId: string, formData: FormData) {
+  const session = await requireSession()
+  await requireModule('entities')
+  await assertEntityAccess(session, entityId, 'EDIT')
+
+  const title = String(formData.get('title') || '').trim()
+  if (!title) throw new Error('請填寫事項標題')
+  const content = String(formData.get('content') || '').trim() || null
+  const dueRaw = String(formData.get('dueAt') || '').trim()
+  const dueAt = dueRaw ? parseHkDatetimeLocal(dueRaw) : null
+  const assigneeId = String(formData.get('assigneeId') || '').trim() || null
+
+  if (assigneeId) {
+    const u = await prisma.user.findUnique({ where: { id: assigneeId }, select: { id: true } })
+    if (!u) throw new Error('指派用戶不存在')
+  }
+
+  const row = await prisma.entityTask.create({
+    data: {
+      entityId,
+      title,
+      content,
+      dueAt,
+      assigneeId,
+      createdById: session.userId,
+    },
+  })
+
+  await writeAudit({
+    entityType: 'EntityTask',
+    entityId: row.id,
+    action: 'CREATE',
+    summary: `建立實體事項「${title}」`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+  return row.id
+}
+
+export async function updateEntityTask(entityId: string, taskId: string, formData: FormData) {
+  const session = await requireSession()
+  await requireModule('entities')
+  await assertEntityAccess(session, entityId, 'EDIT')
+
+  const existing = await prisma.entityTask.findFirst({ where: { id: taskId, entityId } })
+  if (!existing) throw new Error('事項不存在')
+
+  const title = String(formData.get('title') || '').trim()
+  if (!title) throw new Error('請填寫事項標題')
+  const content = String(formData.get('content') || '').trim() || null
+  const dueRaw = String(formData.get('dueAt') || '').trim()
+  const dueAt = dueRaw ? parseHkDatetimeLocal(dueRaw) : null
+  const assigneeId = String(formData.get('assigneeId') || '').trim() || null
+
+  await prisma.entityTask.update({
+    where: { id: taskId },
+    data: { title, content, dueAt, assigneeId },
+  })
+
+  await writeAudit({
+    entityType: 'EntityTask',
+    entityId: taskId,
+    action: 'UPDATE',
+    summary: `更新實體事項「${title}」`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+}
+
+export async function toggleEntityTaskComplete(entityId: string, taskId: string) {
+  const session = await requireSession()
+  await requireModule('entities')
+  await assertEntityAccess(session, entityId, 'EDIT')
+
+  const existing = await prisma.entityTask.findFirst({ where: { id: taskId, entityId } })
+  if (!existing) throw new Error('事項不存在')
+
+  const done = existing.status !== 'DONE'
+  await prisma.entityTask.update({
+    where: { id: taskId },
+    data: {
+      status: done ? 'DONE' : 'OPEN',
+      completedAt: done ? new Date() : null,
+    },
+  })
+
+  await writeAudit({
+    entityType: 'EntityTask',
+    entityId: taskId,
+    action: done ? 'COMPLETE' : 'REOPEN',
+    summary: `${done ? '完成' : '重開'}實體事項「${existing.title}」`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+}
+
+export async function deleteEntityTask(entityId: string, taskId: string) {
+  const session = await requireSession()
+  await requireModule('entities')
+  await assertEntityAccess(session, entityId, 'EDIT')
+
+  const existing = await prisma.entityTask.findFirst({ where: { id: taskId, entityId } })
+  if (!existing) throw new Error('事項不存在')
+
+  await prisma.entityTask.delete({ where: { id: taskId } })
+
+  await writeAudit({
+    entityType: 'EntityTask',
+    entityId: taskId,
+    action: 'DELETE',
+    summary: `刪除實體事項「${existing.title}」`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+}
+
+/* ─── E5 EntityContract ─── */
+
+const CONTRACT_STATUSES: EntityContractStatus[] = ['DRAFT', 'ACTIVE', 'EXPIRED', 'TERMINATED']
+
+function parseContractStatus(raw: string): EntityContractStatus {
+  const s = raw.trim().toUpperCase() as EntityContractStatus
+  if (!CONTRACT_STATUSES.includes(s)) return 'DRAFT'
+  return s
+}
+
+export async function createEntityContract(entityId: string, formData: FormData) {
+  const session = await requireSession()
+  await requireModule('entities')
+  await assertEntityAccess(session, entityId, 'EDIT')
+
+  const title = String(formData.get('title') || '').trim()
+  if (!title) throw new Error('請填寫合約標題')
+  const counterparty = String(formData.get('counterparty') || '').trim() || null
+  const note = String(formData.get('note') || '').trim() || null
+  const status = parseContractStatus(String(formData.get('status') || ''))
+  const startAt = parseHkDateInput(String(formData.get('startAt') || '')) || null
+  const endAt = parseHkDateInput(String(formData.get('endAt') || '')) || null
+
+  const row = await prisma.entityContract.create({
+    data: {
+      entityId,
+      title,
+      counterparty,
+      note,
+      status,
+      startAt,
+      endAt,
+      createdById: session.userId,
+    },
+  })
+
+  await writeAudit({
+    entityType: 'EntityContract',
+    entityId: row.id,
+    action: 'CREATE',
+    summary: `建立實體合約「${title}」`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+  return row.id
+}
+
+export async function updateEntityContract(
+  entityId: string,
+  contractId: string,
+  formData: FormData
+) {
+  const session = await requireSession()
+  await requireModule('entities')
+  await assertEntityAccess(session, entityId, 'EDIT')
+
+  const existing = await prisma.entityContract.findFirst({
+    where: { id: contractId, entityId },
+  })
+  if (!existing) throw new Error('合約不存在')
+
+  const title = String(formData.get('title') || '').trim()
+  if (!title) throw new Error('請填寫合約標題')
+  const counterparty = String(formData.get('counterparty') || '').trim() || null
+  const note = String(formData.get('note') || '').trim() || null
+  const status = parseContractStatus(String(formData.get('status') || ''))
+  const startAt = parseHkDateInput(String(formData.get('startAt') || '')) || null
+  const endAt = parseHkDateInput(String(formData.get('endAt') || '')) || null
+
+  await prisma.entityContract.update({
+    where: { id: contractId },
+    data: { title, counterparty, note, status, startAt, endAt },
+  })
+
+  await writeAudit({
+    entityType: 'EntityContract',
+    entityId: contractId,
+    action: 'UPDATE',
+    summary: `更新實體合約「${title}」`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+}
+
+export async function deleteEntityContract(entityId: string, contractId: string) {
+  const session = await requireSession()
+  await requireModule('entities')
+  await assertEntityAccess(session, entityId, 'EDIT')
+
+  const existing = await prisma.entityContract.findFirst({
+    where: { id: contractId, entityId },
+  })
+  if (!existing) throw new Error('合約不存在')
+
+  await prisma.entityContract.delete({ where: { id: contractId } })
+
+  await writeAudit({
+    entityType: 'EntityContract',
+    entityId: contractId,
+    action: 'DELETE',
+    summary: `刪除實體合約「${existing.title}」`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+}
+
+export async function deleteEntityContractAttachment(
+  entityId: string,
+  contractId: string,
+  attachmentId: string
+) {
+  const session = await requireSession()
+  await requireModule('entities')
+  await assertEntityAccess(session, entityId, 'EDIT')
+
+  const existing = await prisma.attachment.findFirst({
+    where: { id: attachmentId, entityId, entityContractId: contractId },
+  })
+  if (!existing) throw new Error('附件不存在')
+
+  await prisma.attachment.delete({ where: { id: attachmentId } })
+
+  await writeAudit({
+    entityType: 'Attachment',
+    entityId: attachmentId,
+    action: 'DELETE',
+    summary: `刪除合約附件：${existing.sourceName || existing.fileName || attachmentId}`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+}
+
+/* ─── E6 EntityMember ─── */
+
+export async function upsertEntityMember(entityId: string, formData: FormData) {
+  const session = await requireSession()
+  await requireModule('entities')
+  requireCapability(session, 'manageEntities')
+
+  const entity = await prisma.entity.findUnique({ where: { id: entityId } })
+  if (!entity) throw new Error('實體不存在')
+
+  const userId = String(formData.get('userId') || '').trim()
+  if (!userId) throw new Error('請選擇用戶')
+  const roleRaw = String(formData.get('role') || 'VIEW').trim().toUpperCase()
+  const role: EntityMemberRole = roleRaw === 'EDIT' ? 'EDIT' : 'VIEW'
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, name: true, role: true },
+  })
+  if (!user) throw new Error('用戶不存在')
+  if (user.role === 'ADMIN' || user.role === 'FINANCE') {
+    throw new Error('管理員／財務員預設可見全部實體，無需加入成員')
+  }
+
+  await prisma.entityMember.upsert({
+    where: { entityId_userId: { entityId, userId } },
+    create: { entityId, userId, role },
+    update: { role },
+  })
+
+  await writeAudit({
+    entityType: 'EntityMember',
+    entityId,
+    action: 'UPSERT',
+    summary: `授權 ${user.name}（${role}）→ 實體「${entity.name}」`,
+    actorId: session.userId,
+  })
+
+  revalidateEntityPaths(entityId)
+}
+
+export async function removeEntityMember(entityId: string, userId: string) {
+  const session = await requireSession()
+  await requireModule('entities')
+  requireCapability(session, 'manageEntities')
+
+  const existing = await prisma.entityMember.findUnique({
+    where: { entityId_userId: { entityId, userId } },
+  })
+  if (!existing) throw new Error('成員不存在')
+
+  await prisma.entityMember.delete({ where: { id: existing.id } })
+
+  await writeAudit({
+    entityType: 'EntityMember',
+    entityId,
+    action: 'DELETE',
+    summary: `移除實體成員 ${userId}`,
     actorId: session.userId,
   })
 

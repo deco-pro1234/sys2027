@@ -31,8 +31,12 @@ const CAPABILITIES = {
   viewFinance: ['ADMIN', 'FINANCE'],
   manageFinance: ['ADMIN', 'FINANCE'],
 
-  /** 實體 Hub（代管公司／品牌子帳本） */
-  viewEntities: ['ADMIN', 'FINANCE'],
+  /**
+   * 實體 Hub（代管公司／品牌子帳本）
+   * QUOTER：可看被 EntityMember 授權的實體（列表／詳情範圍過濾）。
+   * manageEntities：建實體、掛鉤 L1、成員管理（ADMIN／FINANCE）。
+   */
+  viewEntities: ['ADMIN', 'FINANCE', 'QUOTER'],
   manageEntities: ['ADMIN', 'FINANCE'],
   /**
    * 項目應收／未收（不含盈虧）。

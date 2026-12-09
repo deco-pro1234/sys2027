@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { requireModule } from '@/lib/modules'
-import { getEntityOrThrow } from '@/lib/entities'
+import { assertEntityAccess, getEntityOrThrow } from '@/lib/entities'
 import { hkParts } from '@/lib/schedule-hub'
 
 export const dynamic = 'force-dynamic'
@@ -19,6 +19,11 @@ export default async function EntityFinanceReportFilterPage({
   await requireModule('entities')
 
   const { id } = await params
+  try {
+    await assertEntityAccess(session, id, 'VIEW')
+  } catch {
+    notFound()
+  }
   let entity
   try {
     entity = await getEntityOrThrow(id)

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
-import { listActiveEntities } from '@/lib/entities'
+import { listEntitiesForUser } from '@/lib/entities'
 import EntityCreateForm from '@/components/EntityCreateForm'
 import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
 
@@ -14,10 +14,10 @@ export default async function EntitiesPage() {
   if (!can(session, 'viewEntities')) redirect('/')
 
   const canManage = can(session, 'manageEntities')
-  let entities: Awaited<ReturnType<typeof listActiveEntities>> = []
+  let entities: Awaited<ReturnType<typeof listEntitiesForUser>> = []
   let dbError = ''
   try {
-    entities = await listActiveEntities()
+    entities = await listEntitiesForUser(session)
   } catch (e) {
     dbError = e instanceof Error ? e.message : 'database_unavailable'
   }
@@ -27,7 +27,10 @@ export default async function EntitiesPage() {
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">實體</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          代管公司／品牌子帳本。將財務分類的第 1 層掛到實體後，可在此獨立查看收支與產生報表。
+          代管公司／品牌：子帳本、文件、事項、合約。
+          {!canManage
+            ? ' 你只會看到獲授權的實體。'
+            : ' 將財務分類的第 1 層掛到實體後，可獨立查看收支與產生報表。'}
         </p>
       </div>
 
@@ -48,7 +51,7 @@ export default async function EntitiesPage() {
           尚無實體。
           {canManage
             ? '請新增實體，再到「財務 → 分類設置」為收入／支出 L1 選擇實體。'
-            : ''}
+            : '請聯絡管理員為你授權實體。'}
         </p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">

@@ -2,13 +2,22 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
-import { listEntityLedgerEntries } from '@/lib/entities'
+import {
+  assertEntityAccess,
+  canEditEntity,
+  listEntityLedgerEntries,
+} from '@/lib/entities'
 import { formatHkd } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
+import { toHkDateInputValue } from '@/lib/hk-date-input'
+import { toHkDatetimeLocal } from '@/lib/schedule'
 import { prisma } from '@/lib/prisma'
 import { updateEntity } from '@/app/actions/entities'
 import EntityEditForm from '@/components/EntityEditForm'
 import EntityDocumentsPanel from '@/components/EntityDocumentsPanel'
+import EntityTasksPanel from '@/components/EntityTasksPanel'
+import EntityContractsPanel from '@/components/EntityContractsPanel'
+import EntityMembersPanel from '@/components/EntityMembersPanel'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +31,14 @@ export default async function EntityDetailPage({
   if (!can(session, 'viewEntities')) redirect('/')
 
   const { id } = await params
-  const canManage = can(session, 'manageEntities')
+  try {
+    await assertEntityAccess(session, id, 'VIEW')
+  } catch {
+    notFound()
+  }
+
+  const canManageStaff = can(session, 'manageEntities')
+  const canEdit = await canEditEntity(session, id)
 
   let data: Awaited<ReturnType<typeof listEntityLedgerEntries>>
   try {
@@ -33,18 +49,47 @@ export default async function EntityDetailPage({
 
   const { entity, rows, incomeTotal, expenseTotal, openPayableTotal } = data
 
-  const attachmentRows = await prisma.attachment.findMany({
-    where: { entityId: id },
-    orderBy: { createdAt: 'desc' },
-    select: {
-      id: true,
-      fileUrl: true,
-      fileName: true,
-      sourceName: true,
-      size: true,
-      createdAt: true,
-    },
-  })
+  const [attachmentRows, taskRows, contractRows, memberRows, allUsers] = await Promise.all([
+    prisma.attachment.findMany({
+      where: { entityId: id, entityContractId: null },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        fileUrl: true,
+        fileName: true,
+        sourceName: true,
+        size: true,
+        createdAt: true,
+      },
+    }),
+    prisma.entityTask.findMany({
+      where: { entityId: id },
+      orderBy: [{ status: 'asc' }, { dueAt: 'asc' }, { createdAt: 'desc' }],
+      include: { assignee: { select: { id: true, name: true } } },
+    }),
+    prisma.entityContract.findMany({
+      where: { entityId: id },
+      orderBy: [{ status: 'asc' }, { endAt: 'asc' }, { createdAt: 'desc' }],
+      include: {
+        attachments: {
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, fileUrl: true, fileName: true, sourceName: true },
+        },
+      },
+    }),
+    prisma.entityMember.findMany({
+      where: { entityId: id },
+      include: { user: { select: { id: true, name: true, email: true } } },
+      orderBy: { createdAt: 'asc' },
+    }),
+    prisma.user.findMany({
+      select: { id: true, name: true, email: true, role: true },
+      orderBy: { name: 'asc' },
+      take: 300,
+    }),
+  ])
+  const userCandidates = allUsers.filter((u) => u.role === 'QUOTER' || u.role === 'UPDATER')
+
   const documents = attachmentRows.map((a) => ({
     id: a.id,
     fileUrl: a.fileUrl,
@@ -53,6 +98,45 @@ export default async function EntityDetailPage({
     size: a.size,
     createdAtLabel: formatHkDate(a.createdAt),
   }))
+
+  const tasks = taskRows.map((t) => ({
+    id: t.id,
+    title: t.title,
+    content: t.content,
+    dueAtLabel: t.dueAt ? formatHkDate(t.dueAt) : null,
+    dueAtInput: t.dueAt ? toHkDatetimeLocal(t.dueAt) : '',
+    status: t.status,
+    assigneeName: t.assignee?.name || null,
+    assigneeId: t.assigneeId,
+  }))
+
+  const contracts = contractRows.map((c) => ({
+    id: c.id,
+    title: c.title,
+    counterparty: c.counterparty,
+    status: c.status,
+    startAtInput: toHkDateInputValue(c.startAt),
+    endAtInput: toHkDateInputValue(c.endAt),
+    startAtLabel: c.startAt ? formatHkDate(c.startAt) : null,
+    endAtLabel: c.endAt ? formatHkDate(c.endAt) : null,
+    note: c.note,
+    attachments: c.attachments,
+  }))
+
+  const members = memberRows.map((m) => ({
+    id: m.id,
+    userId: m.userId,
+    name: m.user.name,
+    email: m.user.email,
+    role: m.role,
+  }))
+
+  const memberIds = new Set(members.map((m) => m.userId))
+  const candidates = userCandidates
+    .filter((u) => !memberIds.has(u.id))
+    .map((u) => ({ id: u.id, name: u.name, email: u.email }))
+
+  const assigneeOptions = allUsers.map((u) => ({ id: u.id, name: u.name }))
 
   async function save(formData: FormData) {
     'use server'
@@ -119,7 +203,7 @@ export default async function EntityDetailPage({
         </div>
       </div>
 
-      {canManage ? (
+      {canManageStaff ? (
         <EntityEditForm
           action={save}
           initial={{
@@ -131,7 +215,23 @@ export default async function EntityDetailPage({
         />
       ) : null}
 
-      <EntityDocumentsPanel entityId={id} documents={documents} canManage={canManage} />
+      <EntityMembersPanel
+        entityId={id}
+        members={members}
+        candidates={candidates}
+        canManage={canManageStaff}
+      />
+
+      <EntityDocumentsPanel entityId={id} documents={documents} canManage={canEdit} />
+
+      <EntityTasksPanel
+        entityId={id}
+        tasks={tasks}
+        assignees={assigneeOptions}
+        canEdit={canEdit}
+      />
+
+      <EntityContractsPanel entityId={id} contracts={contracts} canEdit={canEdit} />
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">
         <h2 className="text-sm font-semibold text-zinc-900">近期收支</h2>

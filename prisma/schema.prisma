@@ -72,6 +72,23 @@ enum EntityStatus {
   ARCHIVED
 }
 
+enum EntityTaskStatus {
+  OPEN
+  DONE
+}
+
+enum EntityContractStatus {
+  DRAFT
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum EntityMemberRole {
+  VIEW
+  EDIT
+}
+
 enum WhatsAppTargetKind {
   USER
   GROUP
@@ -133,6 +150,10 @@ model User {
   moduleEntitlementsUpdated ModuleEntitlement[] @relation("ModuleEntitlementUpdater")
   moduleEntitlementAudits   ModuleEntitlementAudit[] @relation("ModuleEntitlementAuditor")
   entitiesCreated           Entity[]             @relation("EntityCreator")
+  entityMemberships         EntityMember[]
+  entityTasksAssigned       EntityTask[]         @relation("EntityTaskAssignee")
+  entityTasksCreated        EntityTask[]         @relation("EntityTaskCreator")
+  entityContractsCreated    EntityContract[]     @relation("EntityContractCreator")
 }
 
 /** 聯絡人／客戶（含公司資料，供文件套用） */
@@ -575,18 +596,22 @@ model Attachment {
   scheduleItemId String?
   ledgerEntryId  String?
   /** Entity Hub documents (not project/ledger attachments). */
-  entityId       String?
-  createdAt      DateTime @default(now())
+  entityId         String?
+  /** Entity contract file (optional; also set entityId for ownership). */
+  entityContractId String?
+  createdAt        DateTime @default(now())
 
-  project      Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  scheduleItem ScheduleItem? @relation(fields: [scheduleItemId], references: [id], onDelete: Cascade)
-  ledgerEntry  LedgerEntry?  @relation(fields: [ledgerEntryId], references: [id], onDelete: Cascade)
-  entity       Entity?       @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  project        Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scheduleItem   ScheduleItem?   @relation(fields: [scheduleItemId], references: [id], onDelete: Cascade)
+  ledgerEntry    LedgerEntry?    @relation(fields: [ledgerEntryId], references: [id], onDelete: Cascade)
+  entity         Entity?         @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  entityContract EntityContract? @relation(fields: [entityContractId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
   @@index([scheduleItemId])
   @@index([ledgerEntryId])
   @@index([entityId])
+  @@index([entityContractId])
 }
 
 model WhatsAppTarget {
@@ -803,6 +828,9 @@ model Entity {
   createdBy   User?                   @relation("EntityCreator", fields: [createdById], references: [id], onDelete: SetNull)
   bindings    EntityCategoryBinding[]
   attachments Attachment[]
+  tasks       EntityTask[]
+  contracts   EntityContract[]
+  members     EntityMember[]
 
   @@index([status, name])
   @@index([code])
@@ -825,4 +853,63 @@ model EntityCategoryBinding {
   @@unique([entityId, ledgerType])
   @@index([entityId])
   @@index([l1Key])
+}
+
+/** 實體事項（到期可走 WhatsApp digest） */
+model EntityTask {
+  id          String           @id @default(uuid())
+  entityId    String
+  title       String
+  content     String?
+  dueAt       DateTime?
+  status      EntityTaskStatus @default(OPEN)
+  assigneeId  String?
+  completedAt DateTime?
+  createdById String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  entity    Entity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  assignee  User?  @relation("EntityTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy User?  @relation("EntityTaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([entityId, status, dueAt])
+  @@index([dueAt, status])
+  @@index([assigneeId])
+}
+
+/** 實體合約（不自動產生 Ledger／應收） */
+model EntityContract {
+  id           String               @id @default(uuid())
+  entityId     String
+  title        String
+  counterparty String?
+  startAt      DateTime?
+  endAt        DateTime?
+  status       EntityContractStatus @default(DRAFT)
+  note         String?
+  createdById  String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  entity      Entity       @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  createdBy   User?        @relation("EntityContractCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  attachments Attachment[]
+
+  @@index([entityId, status, endAt])
+}
+
+/** 非財務角色僅見被授權實體 */
+model EntityMember {
+  id        String           @id @default(uuid())
+  entityId  String
+  userId    String
+  role      EntityMemberRole @default(VIEW)
+  createdAt DateTime         @default(now())
+
+  entity Entity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([entityId, userId])
+  @@index([userId])
 }

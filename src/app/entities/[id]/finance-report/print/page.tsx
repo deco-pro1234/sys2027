@@ -4,7 +4,7 @@ import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { requireModule } from '@/lib/modules'
 import { parseCompanyFinancePeriod } from '@/lib/company-finance-report'
-import { buildEntityFinanceReport } from '@/lib/entities'
+import { assertEntityAccess, buildEntityFinanceReport } from '@/lib/entities'
 import EntityFinanceReportLive from '@/components/EntityFinanceReportLive'
 import PrintTitle from '@/components/PrintTitle'
 
@@ -29,6 +29,11 @@ export default async function EntityFinanceReportPrintPage({
   await requireModule('entities')
 
   const { id } = await params
+  try {
+    await assertEntityAccess(session, id, 'VIEW')
+  } catch {
+    notFound()
+  }
   const sp = await searchParams
 
   let period
