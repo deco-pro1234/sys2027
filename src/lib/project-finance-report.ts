@@ -138,6 +138,10 @@ export function buildProjectFinanceReport(opts: {
     amount: e.amount,
     category: e.category,
     content: 'content' in e ? (e as { content?: string | null }).content || null : null,
+    paymentMethod:
+      'paymentMethod' in e
+        ? (e as { paymentMethod?: string | null }).paymentMethod || null
+        : null,
     note: e.note,
     reducesReceivable: Boolean(e.reducesReceivable),
     isPayable: Boolean(e.isPayable),

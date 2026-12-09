@@ -300,7 +300,7 @@ export default function ProjectFinanceReportDocument({
                   </td>
                   <td>{e.category || '—'}</td>
                   <td>
-                    {[e.content, e.note].filter(Boolean).join(' · ') || '—'}
+                    {[e.content, e.paymentMethod, e.note].filter(Boolean).join(' · ') || '—'}
                   </td>
                   <td className="right">{money(e.amount)}</td>
                 </tr>

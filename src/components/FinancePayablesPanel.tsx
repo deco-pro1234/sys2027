@@ -9,6 +9,7 @@ import {
   uploadLedgerAttachments,
 } from '@/components/LedgerAttachmentFields'
 import LedgerVoidButton from '@/components/LedgerVoidButton'
+import { PaymentMethodSelect } from '@/components/LedgerPaymentMethodField'
 import { formatHkd } from '@/lib/money'
 import type { OpenPayableRow } from '@/lib/accounts-payable'
 
@@ -22,12 +23,14 @@ export default function FinancePayablesPanel({
   canManage,
   title = '應付款',
   emptyLabel = '目前沒有未付應付款',
+  paymentMethodOptions = [],
 }: {
   items: OpenPayableRow[]
   total: number
   canManage: boolean
   title?: string
   emptyLabel?: string
+  paymentMethodOptions?: string[]
 }) {
   const router = useRouter()
   const [payingId, setPayingId] = useState<string | null>(null)
@@ -154,7 +157,11 @@ export default function FinancePayablesPanel({
                           className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
                         />
                       </label>
-                      <label className="block text-xs">
+                      <PaymentMethodSelect
+                        options={paymentMethodOptions}
+                        label="付款方式"
+                      />
+                      <label className="block text-xs sm:col-span-2">
                         <span className="mb-1 block text-zinc-500">付款備註</span>
                         <input
                           name="payablePaidNote"

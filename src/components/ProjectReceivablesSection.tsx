@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { recordPayment, updateReceivableDueDate } from '@/app/actions/finance'
+import { PaymentMethodSelect } from '@/components/LedgerPaymentMethodField'
 import { formatHkd } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
 
@@ -29,12 +30,14 @@ export default function ProjectReceivablesSection({
   items,
   canManage,
   showFinanceReport = false,
+  paymentMethodOptions = [],
 }: {
   projectId: string
   items: ReceivableRow[]
   canManage: boolean
   /** 項目盈虧報告僅財務員／管理員 */
   showFinanceReport?: boolean
+  paymentMethodOptions?: string[]
 }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -178,14 +181,11 @@ export default function ProjectReceivablesSection({
                         className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
                       />
                     </label>
-                    <label className="text-xs">
-                      <span className="mb-1 block text-zinc-500">方法（可選）</span>
-                      <input
-                        name="method"
-                        placeholder="轉帳／支票…"
-                        className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
-                      />
-                    </label>
+                    <PaymentMethodSelect
+                      name="method"
+                      options={paymentMethodOptions}
+                      label="付款方式（可選）"
+                    />
                     <label className="text-xs">
                       <span className="mb-1 block text-zinc-500">備註（可選）</span>
                       <input

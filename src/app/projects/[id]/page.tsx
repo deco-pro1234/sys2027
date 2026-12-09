@@ -27,6 +27,7 @@ import ProjectBillingProgress, { sumQuoteLines } from '@/components/ProjectBilli
 import ProjectStatusPanel from '@/components/ProjectStatusPanel'
 import { formatHkDate } from '@/lib/working-days'
 import { resolveLedgerCategoryTree } from '@/lib/ledger-categories'
+import { resolveLedgerPaymentMethods } from '@/lib/ledger-payment-methods'
 import {
   earliestSetupStartsAt,
   projectCardHeadline,
@@ -102,6 +103,7 @@ export default async function ProjectDetailPage({
   const aiModuleActive = await isModuleActive('ai')
   const incomeCategoryTree = resolveLedgerCategoryTree('INCOME', company)
   const expenseCategoryTree = resolveLedgerCategoryTree('EXPENSE', company)
+  const paymentMethodOptions = resolveLedgerPaymentMethods(company)
   const audit = await prisma.auditEvent.findMany({
     where: { projectId: project.id },
     orderBy: { createdAt: 'desc' },
@@ -157,6 +159,7 @@ export default async function ProjectDetailPage({
       category: e.category,
       content: e.content,
       note: e.note,
+      paymentMethod: e.paymentMethod,
       isPayable: e.isPayable,
       payablePaidAtLabel: e.payablePaidAt ? formatHkDate(e.payablePaidAt) : null,
       voidedAtLabel: e.voidedAt ? formatHkDate(e.voidedAt) : null,
@@ -418,6 +421,7 @@ export default async function ProjectDetailPage({
                   .filter((e) => e.createdById === session.userId)
                   .map(mapLedgerRow)}
                 aiModuleActive={aiModuleActive}
+                paymentMethodOptions={paymentMethodOptions}
               />
               <FinancePayablesPanel
                 items={projectPayables.filter((p) =>
@@ -436,6 +440,7 @@ export default async function ProjectDetailPage({
                 )}
                 canManage={canLedger}
                 title="本項目應付款（未付）"
+                paymentMethodOptions={paymentMethodOptions}
               />
             </>
           ) : null}
@@ -527,18 +532,21 @@ export default async function ProjectDetailPage({
                 expenseCategoryTree={expenseCategoryTree}
                 entries={project.ledgerEntries.map(mapLedgerRow)}
                 aiModuleActive={aiModuleActive}
+                paymentMethodOptions={paymentMethodOptions}
               />
               <FinancePayablesPanel
                 items={projectPayables}
                 total={projectPayableTotal}
                 canManage={canLedger}
                 title="本項目應付款（未付）"
+                paymentMethodOptions={paymentMethodOptions}
               />
             </>
           ) : null}
           <ProjectReceivablesSection
             projectId={project.id}
             canManage={canManageFinance}
+            paymentMethodOptions={paymentMethodOptions}
             showFinanceReport={canSeePnl}
             items={project.receivables.map((r) => ({
               id: r.id,

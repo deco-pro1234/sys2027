@@ -502,12 +502,16 @@ export async function markLedgerPayablePaid(ledgerEntryId: string, formData: For
 
   const paidAt = requireHkDateInput(String(formData.get('paidAt') || ''))
   const payablePaidNote = String(formData.get('payablePaidNote') || '').trim() || null
+  const { normalizePaymentMethodInput } = await import('@/lib/ledger-payment-methods')
+  const paymentMethod =
+    normalizePaymentMethodInput(formData.get('paymentMethod')) || existing.paymentMethod
 
   await prisma.ledgerEntry.update({
     where: { id: ledgerEntryId },
     data: {
       payablePaidAt: paidAt,
       payablePaidNote,
+      ...(paymentMethod ? { paymentMethod } : {}),
     },
   })
 
@@ -516,16 +520,22 @@ export async function markLedgerPayablePaid(ledgerEntryId: string, formData: For
     entityId: ledgerEntryId,
     projectId: existing.projectId,
     action: 'PAYABLE_PAID',
-    summary: `應付款已付：${existing.category || '支出'} $${existing.amount.toFixed(2)}`,
+    summary: `應付款已付：${existing.category || '支出'} $${existing.amount.toFixed(2)}${
+      paymentMethod ? `／${paymentMethod}` : ''
+    }`,
     actorId: session.userId,
-    payload: { paidAt: paidAt.toISOString(), payablePaidNote },
+    payload: { paidAt: paidAt.toISOString(), payablePaidNote, paymentMethod },
   })
 
   enqueueNotify(() =>
     notifyFinanceStaff({
       eventKey: `ledger:payable-paid:${ledgerEntryId}`,
       headline: `【應付款已付】${formatHkd(existing.amount)}`,
-      lines: [existing.category || '支出', payablePaidNote || ''].filter(Boolean),
+      lines: [
+        existing.category || '支出',
+        paymentMethod || '',
+        payablePaidNote || '',
+      ].filter(Boolean),
       linkPath: existing.projectId ? `/projects/${existing.projectId}` : '/finance',
       actorName: session.name,
       projectId: existing.projectId,
@@ -533,6 +543,60 @@ export async function markLedgerPayablePaid(ledgerEntryId: string, formData: For
   )
 
   revalidateFinancePaths(existing.projectId)
+}
+
+/**
+ * Post-save settlement field: payment method can be set or changed without voiding.
+ */
+export async function updateLedgerPaymentMethod(ledgerEntryId: string, formData: FormData) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const id = String(ledgerEntryId || '').trim()
+  if (!id) throw new Error('缺少帳目')
+
+  const entry = await prisma.ledgerEntry.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      projectId: true,
+      voidedAt: true,
+      paymentMethod: true,
+      createdById: true,
+      category: true,
+      amount: true,
+    },
+  })
+  if (!entry) throw new Error('帳目不存在')
+  if (entry.voidedAt) throw new Error('已撤銷的帳目不可改付款方式')
+
+  const isOwner = entry.createdById === session.userId
+  if (!isOwner && !can(session, 'manageFinance')) {
+    throw new Error('只能更新自己建立的帳目，或由財務／管理員更新')
+  }
+
+  const { normalizePaymentMethodInput } = await import('@/lib/ledger-payment-methods')
+  const paymentMethod = normalizePaymentMethodInput(formData.get('paymentMethod'))
+
+  await prisma.ledgerEntry.update({
+    where: { id },
+    data: { paymentMethod },
+  })
+
+  await writeAudit({
+    entityType: 'LedgerEntry',
+    entityId: id,
+    projectId: entry.projectId,
+    action: 'UPDATE',
+    summary: paymentMethod
+      ? `更新付款方式：${paymentMethod}`
+      : '清除付款方式',
+    actorId: session.userId,
+    payload: { from: entry.paymentMethod, to: paymentMethod },
+  })
+
+  revalidateFinancePaths(entry.projectId)
 }
 
 export async function deleteLedgerAttachment(ledgerEntryId: string, attachmentId: string) {

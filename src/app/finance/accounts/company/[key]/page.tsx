@@ -2,10 +2,12 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
+import { prisma } from '@/lib/prisma'
 import {
   decodeCompanyNameKey,
   loadCompanyNameArStatement,
 } from '@/lib/customer-ar'
+import { resolveLedgerPaymentMethods } from '@/lib/ledger-payment-methods'
 import CustomerArPanel from '@/components/CustomerArPanel'
 import PaymentBatchForm from '@/components/PaymentBatchForm'
 
@@ -26,6 +28,8 @@ export default async function FinanceCompanyArPage({
   if (!data) notFound()
 
   const canCollect = can(session, 'manageFinance')
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const paymentMethodOptions = resolveLedgerPaymentMethods(company)
   const formProjects = data.projects.map((p) => ({
     projectId: p.projectId,
     code: p.code,
@@ -70,6 +74,7 @@ export default async function FinanceCompanyArPage({
             <PaymentBatchForm
               projects={formProjects}
               payerCompanyName={data.companyName}
+              paymentMethodOptions={paymentMethodOptions}
             />
           </div>
         </section>

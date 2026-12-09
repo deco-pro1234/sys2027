@@ -15,6 +15,8 @@ import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
 import FinancePayablesPanel from '@/components/FinancePayablesPanel'
 import FinanceTabNav from '@/components/FinanceTabNav'
 import FinanceCategorySettingsForm from '@/components/FinanceCategorySettingsForm'
+import FinancePaymentMethodSettingsForm from '@/components/FinancePaymentMethodSettingsForm'
+import { resolveLedgerPaymentMethods } from '@/lib/ledger-payment-methods'
 import {
   listOpenPayables,
   sumOpenPayables,
@@ -94,6 +96,7 @@ export default async function FinancePage({
     category: string | null
     content: string | null
     note: string | null
+    paymentMethod: string | null
     project: { id: string; code: string; title: string } | null
     attachments: Array<{
       id: string
@@ -116,6 +119,8 @@ export default async function FinancePage({
   let incomeCategoryTree = resolveLedgerCategoryTree('INCOME', null)
   let expenseCategoryTree = resolveLedgerCategoryTree('EXPENSE', null)
   let categorySettings = resolveInitialCategoryLists(null, null)
+  let paymentMethodOptions = resolveLedgerPaymentMethods(null)
+  let paymentMethodSettings = paymentMethodOptions
   let entityBindOptions: { id: string; name: string; code: string | null }[] = []
   let entityL1Bindings: Array<{
     ledgerType: 'INCOME' | 'EXPENSE'
@@ -133,6 +138,10 @@ export default async function FinancePage({
       company?.ledgerIncomeCategories,
       company?.ledgerExpenseCategories
     )
+    paymentMethodOptions = resolveLedgerPaymentMethods(company)
+    paymentMethodSettings = company?.ledgerPaymentMethods?.trim()
+      ? paymentMethodOptions
+      : [...paymentMethodOptions]
 
     if (canManageFinance) {
       try {
@@ -253,6 +262,7 @@ export default async function FinancePage({
       category: e.category,
       content: e.content,
       note: e.note,
+      paymentMethod: e.paymentMethod,
       project: e.project,
       voidedAtLabel: e.voidedAt ? formatHkDate(e.voidedAt) : null,
       voidReason: e.voidReason,
@@ -473,6 +483,7 @@ export default async function FinancePage({
               showSummaryCards={false}
               entryType="INCOME"
               aiModuleActive={aiModuleActive}
+              paymentMethodOptions={paymentMethodOptions}
             />
           ) : null}
 
@@ -490,6 +501,7 @@ export default async function FinancePage({
               showSummaryCards={false}
               entryType="EXPENSE"
               aiModuleActive={aiModuleActive}
+              paymentMethodOptions={paymentMethodOptions}
             />
           ) : null}
 
@@ -522,6 +534,7 @@ export default async function FinancePage({
               total={openPayableTotal}
               canManage={canManage}
               title={canViewFinance ? '應付款（未付）' : '我建立的應付款（未付）'}
+              paymentMethodOptions={paymentMethodOptions}
             />
           ) : null}
 
@@ -557,7 +570,7 @@ export default async function FinancePage({
                 </div>
               </div>
               <FinanceLedgerPanel
-                canManage={false}
+                canManage={canManage}
                 projects={projectOptions}
                 incomeCategoryTree={incomeCategoryTree}
                 expenseCategoryTree={expenseCategoryTree}
@@ -570,6 +583,8 @@ export default async function FinancePage({
                 entryType="ALL"
                 title="我建立的帳目"
                 description="完整日期篩選與 PDF／列印請用「篩選／產生列表」。"
+                paymentMethodOptions={paymentMethodOptions}
+                aiModuleActive={aiModuleActive}
               />
             </div>
           ) : null}
@@ -609,13 +624,16 @@ export default async function FinancePage({
           ) : null}
 
           {activeTab === 'categories' && canManageFinance ? (
-            <FinanceCategorySettingsForm
-              initialIncome={categorySettings.income}
-              initialExpense={categorySettings.expense}
-              entityOptions={entityBindOptions}
-              entityBindings={entityL1Bindings}
-              canBindEntity={canBindEntities}
-            />
+            <div className="space-y-4">
+              <FinanceCategorySettingsForm
+                initialIncome={categorySettings.income}
+                initialExpense={categorySettings.expense}
+                entityOptions={entityBindOptions}
+                entityBindings={entityL1Bindings}
+                canBindEntity={canBindEntities}
+              />
+              <FinancePaymentMethodSettingsForm initialMethods={paymentMethodSettings} />
+            </div>
           ) : null}
         </>
       )}

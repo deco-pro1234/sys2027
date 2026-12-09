@@ -170,6 +170,7 @@ export async function buildCompanyFinanceReport(period: CompanyFinancePeriod) {
       amount: e.amount,
       category: e.category || '—',
       content: e.content || '',
+      paymentMethod: e.paymentMethod || '',
       note: e.note || '',
       projectLabel: e.project
         ? `${e.project.code} ${e.project.title}`
