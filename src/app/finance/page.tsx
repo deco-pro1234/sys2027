@@ -16,7 +16,13 @@ import FinancePayablesPanel from '@/components/FinancePayablesPanel'
 import FinanceTabNav from '@/components/FinanceTabNav'
 import FinanceCategorySettingsForm from '@/components/FinanceCategorySettingsForm'
 import FinancePaymentMethodSettingsForm from '@/components/FinancePaymentMethodSettingsForm'
+import FinanceRecurringPanel from '@/components/FinanceRecurringPanel'
 import { resolveLedgerPaymentMethods } from '@/lib/ledger-payment-methods'
+import {
+  formatRecurringCadence,
+  listDueRecurringOccurrences,
+  listRecurringRules,
+} from '@/lib/ledger-recurring'
 import {
   listOpenPayables,
   sumOpenPayables,
@@ -67,6 +73,7 @@ export default async function FinancePage({
   }
   if (canViewFinance) allowedTabs.push('receivables')
   if (canLedger || canViewFinance) allowedTabs.push('payables')
+  if (canLedger || canViewFinance) allowedTabs.push('recurring')
   if (canLedger) allowedTabs.push('my-entries')
   if (canViewFinance || canLedger) allowedTabs.push('reports')
   if (canManageFinance) allowedTabs.push('categories')
@@ -121,6 +128,22 @@ export default async function FinancePage({
   let categorySettings = resolveInitialCategoryLists(null, null)
   let paymentMethodOptions = resolveLedgerPaymentMethods(null)
   let paymentMethodSettings = paymentMethodOptions
+  let recurringDue: Awaited<ReturnType<typeof listDueRecurringOccurrences>> = []
+  let recurringRules: Array<{
+    id: string
+    type: 'INCOME' | 'EXPENSE'
+    category: string
+    content: string | null
+    amount: number
+    active: boolean
+    cadence: string
+    nextDueLabel: string
+    remindDaysBefore: number
+    isPayable: boolean
+    paymentMethod: string | null
+    project: { id: string; code: string; title: string } | null
+    occurrenceCount: number
+  }> = []
   let entityBindOptions: { id: string; name: string; code: string | null }[] = []
   let entityL1Bindings: Array<{
     ledgerType: 'INCOME' | 'EXPENSE'
@@ -314,6 +337,26 @@ export default async function FinancePage({
       select: { id: true, code: true, title: true },
     })
 
+    if (canLedger || canViewFinance) {
+      recurringDue = await listDueRecurringOccurrences()
+      const rules = await listRecurringRules()
+      recurringRules = rules.map((r) => ({
+        id: r.id,
+        type: r.type,
+        category: r.category,
+        content: r.content,
+        amount: r.amount,
+        active: r.active,
+        cadence: formatRecurringCadence(r.intervalUnit, r.intervalCount),
+        nextDueLabel: formatHkDate(r.nextDueDate),
+        remindDaysBefore: r.remindDaysBefore,
+        isPayable: r.isPayable,
+        paymentMethod: r.paymentMethod,
+        project: r.project,
+        occurrenceCount: r._count.occurrences,
+      }))
+    }
+
     if (canViewFinance) {
       const budgets = await listProjectReceivableBudgets({ monthFrom: from, monthTo: to })
       dueInMonthProjects = budgets.dueInMonthProjects
@@ -338,6 +381,7 @@ export default async function FinancePage({
     income: incomeCount,
     expense: expenseCount,
     payables: openPayables.length,
+    recurring: recurringDue.length,
     'my-entries': myEntryRows.length,
   }
 
@@ -535,6 +579,19 @@ export default async function FinancePage({
               canManage={canManage}
               title={canViewFinance ? '應付款（未付）' : '我建立的應付款（未付）'}
               paymentMethodOptions={paymentMethodOptions}
+            />
+          ) : null}
+
+          {activeTab === 'recurring' ? (
+            <FinanceRecurringPanel
+              canManage={canManage}
+              canManageFinance={canManageFinance}
+              projects={projectOptions}
+              incomeCategoryTree={incomeCategoryTree}
+              expenseCategoryTree={expenseCategoryTree}
+              paymentMethodOptions={paymentMethodOptions}
+              dueItems={recurringDue}
+              rules={recurringRules}
             />
           ) : null}
 
