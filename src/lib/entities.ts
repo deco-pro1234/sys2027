@@ -3,7 +3,9 @@ import { prisma } from '@/lib/prisma'
 import { CATEGORY_PATH_SEP, splitCategoryPath } from '@/lib/ledger-categories'
 import { formatHkd, roundMoney } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
-import type { EntityStatus, LedgerType, Prisma } from '@prisma/client'
+import { can, requireCapability } from '@/lib/roles'
+import type { SessionUser } from '@/lib/auth'
+import type { EntityMemberRole, EntityStatus, LedgerType, Prisma } from '@prisma/client'
 
 export function newL1Key() {
   return `l1_${randomUUID().replace(/-/g, '').slice(0, 16)}`
@@ -25,9 +27,29 @@ export function ledgerWhereForL1Names(l1Names: string[]): Prisma.LedgerEntryWher
   }
 }
 
+/** ADMIN／FINANCE：見全部實體（不需 membership）。 */
+export function isEntityStaff(user: SessionUser | null | undefined) {
+  return can(user, 'manageEntities') || (can(user, 'viewEntities') && can(user, 'viewFinance'))
+}
+
 export async function listActiveEntities() {
   return prisma.entity.findMany({
     where: { status: 'ACTIVE' },
+    orderBy: [{ name: 'asc' }],
+    include: {
+      bindings: { orderBy: { ledgerType: 'asc' } },
+    },
+  })
+}
+
+/** Scoped list: staff see all ACTIVE; others only membership. */
+export async function listEntitiesForUser(user: SessionUser) {
+  if (isEntityStaff(user)) return listActiveEntities()
+  return prisma.entity.findMany({
+    where: {
+      status: 'ACTIVE',
+      members: { some: { userId: user.userId } },
+    },
     orderBy: [{ name: 'asc' }],
     include: {
       bindings: { orderBy: { ledgerType: 'asc' } },
@@ -42,6 +64,50 @@ export async function getEntityOrThrow(id: string) {
   })
   if (!row) throw new Error('實體不存在')
   return row
+}
+
+export async function getEntityMembership(entityId: string, userId: string) {
+  return prisma.entityMember.findUnique({
+    where: { entityId_userId: { entityId, userId } },
+  })
+}
+
+/**
+ * VIEW: staff or any member.
+ * EDIT: manageEntities, or EntityMember.role === EDIT.
+ */
+export async function assertEntityAccess(
+  user: SessionUser,
+  entityId: string,
+  mode: 'VIEW' | 'EDIT'
+) {
+  requireCapability(user, 'viewEntities')
+  const entity = await prisma.entity.findUnique({
+    where: { id: entityId },
+    select: { id: true, status: true },
+  })
+  if (!entity) throw new Error('實體不存在')
+
+  if (isEntityStaff(user)) {
+    if (mode === 'EDIT') requireCapability(user, 'manageEntities')
+    return { entity, memberRole: 'EDIT' as EntityMemberRole | 'STAFF' }
+  }
+
+  const membership = await getEntityMembership(entityId, user.userId)
+  if (!membership) throw new Error('權限不足：未獲授權此實體')
+  if (mode === 'EDIT' && membership.role !== 'EDIT') {
+    throw new Error('權限不足：需要此實體的編輯權限')
+  }
+  return { entity, memberRole: membership.role }
+}
+
+export async function canEditEntity(user: SessionUser, entityId: string) {
+  try {
+    await assertEntityAccess(user, entityId, 'EDIT')
+    return true
+  } catch {
+    return false
+  }
 }
 
 export async function listCategoryBindings() {

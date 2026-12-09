@@ -4,12 +4,14 @@ import { runFinanceArApDigestPass } from '@/lib/reminders/finance-ar-ap-digest'
 import { runFinanceChangesDigestPass } from '@/lib/reminders/finance-changes-digest'
 import { runScheduleDigestPass } from '@/lib/reminders/schedule-digest'
 import { runOpenItemsDigestPass } from '@/lib/reminders/open-items-digest'
+import { runEntityTaskDigestPass } from '@/lib/reminders/entity-task-digest'
 
 /**
- * Cron: AR/AP daily DM + finance-changes DM + schedule D-7 group digests + open-items DMs.
+ * Cron: AR/AP daily DM + finance-changes DM + schedule D-7 group digests + open-items DMs
+ * + entity-task due digests.
  * Protect with CRON_SECRET header: Authorization: Bearer <CRON_SECRET>
- * Skips WhatsApp-delivered digests when whatsapp module is off; skips finance/schedule
- * segments when their modules are off. Does not delete logs.
+ * Skips WhatsApp-delivered digests when whatsapp module is off; skips finance/schedule/
+ * entities segments when their modules are off. Does not delete logs.
  */
 export async function POST(request: Request) {
   const cronSecret = process.env.CRON_SECRET
@@ -18,10 +20,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
 
-  const [whatsappOn, financeOn, quotesOn] = await Promise.all([
+  const [whatsappOn, financeOn, quotesOn, entitiesOn] = await Promise.all([
     isModuleActive('whatsapp'),
     isModuleActive('finance'),
     isModuleActive('quotes-ops'),
+    isModuleActive('entities'),
   ])
 
   if (!whatsappOn) {
@@ -36,10 +39,16 @@ export async function POST(request: Request) {
   const financeChanges = financeOn ? await runFinanceChangesDigestPass() : null
   const schedule = quotesOn ? await runScheduleDigestPass() : null
   const openItems = quotesOn || financeOn ? await runOpenItemsDigestPass() : null
+  const entityTasks = entitiesOn ? await runEntityTaskDigestPass() : null
 
   return NextResponse.json({
     ok: true,
-    modules: { whatsapp: whatsappOn, finance: financeOn, 'quotes-ops': quotesOn },
+    modules: {
+      whatsapp: whatsappOn,
+      finance: financeOn,
+      'quotes-ops': quotesOn,
+      entities: entitiesOn,
+    },
     financeArAp: arAp
       ? {
           dayKey: arAp.dayKey,
@@ -83,5 +92,15 @@ export async function POST(request: Request) {
           results: openItems.results,
         }
       : { skipped: true, reason: 'modules_disabled' },
+    entityTasks: entityTasks
+      ? {
+          dayKey: entityTasks.dayKey,
+          taskCount: entityTasks.taskCount,
+          count: entityTasks.results.length,
+          results: entityTasks.results,
+          skipped: 'skipped' in entityTasks ? entityTasks.skipped : false,
+          reason: 'reason' in entityTasks ? entityTasks.reason : undefined,
+        }
+      : { skipped: true, reason: 'entities_module_disabled' },
   })
 }

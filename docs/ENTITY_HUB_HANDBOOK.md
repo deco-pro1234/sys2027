@@ -117,8 +117,8 @@ Voided 帳目：與總財務一致——軟撤銷者不進合計（若已合入 
 |------|------|--------|
 | ADMIN | ✓ | ✓ |
 | FINANCE | ✓ | ✓（或 manage 僅文件／事項，掛鉤留給 ADMIN——實作時二選一，預設 FINANCE 可 manage） |
-| QUOTER | 可選 view 自己被授權的實體 | ✗ |
-| UPDATER | 預設 ✗ | ✗ |
+| QUOTER | ✓（僅 EntityMember） | ✗（全局）；實體內 EDIT 成員可寫文件／事項／合約 |
+| UPDATER | 僅 EntityMember 時可視（需另開 cap 時） | ✗ |
 
 ### 4.2 實體範圍（建議 P1 就做）
 
@@ -201,9 +201,9 @@ Seed：既有 entitlement 表有列時，新模組列需 `ensureEntitlementRowsS
 | **E1** | `Entity` + Binding + 分類 UI 掛鉤 + `/entities` 列表／詳情收支表 | 能按實體列出 Ledger、合計正確 |
 | **E2** | 實體期間 PDF／列印報表 | 與公司財報資訊同位階、範圍僅該實體 |
 | **E3** | 文件區（`Attachment.entityId`） | 上傳／列表／刪除；`manageEntities`；與項目／Ledger 附件分屬 |
-| **E4** | 事項 + 到期提醒（WhatsApp 可選） | 建立／完成；提醒幂等 |
-| **E5** | 合約 | CRUD＋附件；狀態 |
-| **E6** | EntityMember 範圍權限 | 非財務角色只見授權實體 |
+| **E4** | 事項 + 到期提醒（WhatsApp 可選） | `EntityTask`；cron `entity-task:due:{day}:{taskId}:{addr}` 幂等 |
+| **E5** | 合約 | `EntityContract`＋`Attachment.entityContractId`；不產生 Ledger |
+| **E6** | EntityMember 範圍權限 | ADMIN／FINANCE 見全部；QUOTER 僅 membership（VIEW／EDIT） |
 
 **售賣最小集：** E0＋E1＋E2（子帳本價值）。文件／事項／合約為加價或同包伸延。
 
