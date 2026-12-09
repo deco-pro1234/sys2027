@@ -9,6 +9,12 @@
 
 ## 2026-12-10
 
+### 可維護性 Wave 9
+
+- 拆 `FinanceRecurringPanel` → `FinanceRecurringRuleForm`＋`finance-recurring-dates`
+- 拆 `FinanceCategorySettingsForm` → `FinanceCategoryTreeEditor`＋`finance-category-tree-utils`；主表單變薄
+- `npm run build` 已過
+
 ### 可維護性 Wave 8
 
 - 拆 `actions/quotes.ts` → `quotes/crud`＋`lifecycle`＋`quotes-shared`；`actions/projects.ts` → `projects/core`＋`schedule`＋`projects-shared`
