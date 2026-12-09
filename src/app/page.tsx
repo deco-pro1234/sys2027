@@ -48,7 +48,7 @@ export default async function HomePage({
     {
       href: '/super',
       label: '板塊開通',
-      show: Boolean(session?.isPlatformAdmin),
+      show: Boolean(session?.isPlatformAdmin || session?.role === 'ADMIN'),
     },
   ].filter((item) => {
     if (!item.show) return false
