@@ -5,13 +5,15 @@ import { can, canCreateLedger } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd, roundMoney } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
-import { resolveLedgerCategories } from '@/lib/ledger-categories'
+import {
+  resolveInitialCategoryLists,
+  resolveLedgerCategoryTree,
+} from '@/lib/ledger-categories'
 import FinanceReceivablesMonth from '@/components/FinanceReceivablesMonth'
 import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
 import FinancePayablesPanel from '@/components/FinancePayablesPanel'
 import FinanceTabNav from '@/components/FinanceTabNav'
 import FinanceCategorySettingsForm from '@/components/FinanceCategorySettingsForm'
-import { resolveInitialCategoryLists } from '@/lib/ledger-categories'
 import {
   listOpenPayables,
   sumOpenPayables,
@@ -100,14 +102,14 @@ export default async function FinancePage({
   let myIncomeTotal = 0
   let myExpenseTotal = 0
   let projectOptions: { id: string; code: string; title: string }[] = []
-  let incomeCategories: string[] = []
-  let expenseCategories: string[] = []
+  let incomeCategoryTree = resolveLedgerCategoryTree('INCOME', null)
+  let expenseCategoryTree = resolveLedgerCategoryTree('EXPENSE', null)
   let categorySettings = resolveInitialCategoryLists(null, null)
 
   try {
     const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
-    incomeCategories = resolveLedgerCategories('INCOME', company)
-    expenseCategories = resolveLedgerCategories('EXPENSE', company)
+    incomeCategoryTree = resolveLedgerCategoryTree('INCOME', company)
+    expenseCategoryTree = resolveLedgerCategoryTree('EXPENSE', company)
     categorySettings = resolveInitialCategoryLists(
       company?.ledgerIncomeCategories,
       company?.ledgerExpenseCategories
@@ -385,7 +387,7 @@ export default async function FinancePage({
               <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
                 <h2 className="text-sm font-semibold text-zinc-900">本頁分類</h2>
                 <p className="mt-2 text-xs text-zinc-500">
-                  「收入／支出」入帳；「應收款」跟客帳；「應付款」跟未付支出；「我的帳目」只看自己建立的；「財務報表」產生期間 PDF；財務可於「分類設置」管理收入／支出分類。
+                  「收入／支出」入帳；「應收款」跟客帳；「應付款」跟未付支出；「我的帳目」只看自己建立的；「財務報表」產生期間 PDF；「分類設置」可設最多 4 層收支分類。
                 </p>
               </section>
             </div>
@@ -395,8 +397,8 @@ export default async function FinancePage({
             <FinanceLedgerPanel
               canManage={canManage}
               projects={projectOptions}
-              incomeCategories={incomeCategories}
-              expenseCategories={expenseCategories}
+              incomeCategoryTree={incomeCategoryTree}
+              expenseCategoryTree={expenseCategoryTree}
               entries={ledgerRows}
               projectIncome={projectIncome}
               projectExpense={projectExpense}
@@ -411,8 +413,8 @@ export default async function FinancePage({
             <FinanceLedgerPanel
               canManage={canManage}
               projects={projectOptions}
-              incomeCategories={incomeCategories}
-              expenseCategories={expenseCategories}
+              incomeCategoryTree={incomeCategoryTree}
+              expenseCategoryTree={expenseCategoryTree}
               entries={ledgerRows}
               projectIncome={projectIncome}
               projectExpense={projectExpense}
@@ -489,8 +491,8 @@ export default async function FinancePage({
               <FinanceLedgerPanel
                 canManage={false}
                 projects={projectOptions}
-                incomeCategories={incomeCategories}
-                expenseCategories={expenseCategories}
+                incomeCategoryTree={incomeCategoryTree}
+                expenseCategoryTree={expenseCategoryTree}
                 entries={myEntryRows}
                 projectIncome={0}
                 projectExpense={0}

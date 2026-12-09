@@ -7,6 +7,7 @@ import {
   LedgerAttachmentPanel,
   type LedgerAttachmentView,
 } from '@/components/LedgerAttachmentFields'
+import type { LedgerCategoryNode } from '@/lib/ledger-categories'
 import { formatHkd } from '@/lib/money'
 
 export type FinanceLedgerRow = {
@@ -23,8 +24,8 @@ export type FinanceLedgerRow = {
 export default function FinanceLedgerPanel({
   canManage,
   projects,
-  incomeCategories,
-  expenseCategories,
+  incomeCategoryTree,
+  expenseCategoryTree,
   entries,
   projectIncome,
   projectExpense,
@@ -38,8 +39,8 @@ export default function FinanceLedgerPanel({
 }: {
   canManage: boolean
   projects: LedgerProjectOption[]
-  incomeCategories: string[]
-  expenseCategories: string[]
+  incomeCategoryTree: LedgerCategoryNode[]
+  expenseCategoryTree: LedgerCategoryNode[]
   entries: FinanceLedgerRow[]
   projectIncome: number
   projectExpense: number
@@ -112,8 +113,8 @@ export default function FinanceLedgerPanel({
             <CollapsibleCreatePanel buttonLabel={buttonLabel}>
               <LedgerEntryForm
                 projects={projects}
-                incomeCategories={incomeCategories}
-                expenseCategories={expenseCategories}
+                incomeCategoryTree={incomeCategoryTree}
+                expenseCategoryTree={expenseCategoryTree}
                 defaultType={lockedType || 'EXPENSE'}
                 lockType={Boolean(lockedType)}
               />

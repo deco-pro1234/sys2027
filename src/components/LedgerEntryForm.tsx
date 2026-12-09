@@ -7,7 +7,15 @@ import {
   LedgerPendingAttachments,
   uploadLedgerAttachments,
 } from '@/components/LedgerAttachmentFields'
-import { RECEIVABLE_INCOME_CATEGORY } from '@/lib/ledger-categories'
+import {
+  CATEGORY_PATH_SEP,
+  MAX_CATEGORY_DEPTH,
+  RECEIVABLE_INCOME_CATEGORY,
+  categoryImpliesReducesReceivable,
+  childrenAtPath,
+  joinCategoryPath,
+  type LedgerCategoryNode,
+} from '@/lib/ledger-categories'
 import { prepareScheduleUploads } from '@/lib/media/client-webp'
 
 export type LedgerProjectOption = { id: string; code: string; title: string }
@@ -25,8 +33,8 @@ function fieldClass(ai?: boolean) {
 
 export default function LedgerEntryForm({
   projects,
-  incomeCategories,
-  expenseCategories,
+  incomeCategoryTree,
+  expenseCategoryTree,
   defaultProjectId = '',
   lockProject = false,
   defaultType = 'EXPENSE',
@@ -34,8 +42,8 @@ export default function LedgerEntryForm({
   onCreated,
 }: {
   projects: LedgerProjectOption[]
-  incomeCategories: string[]
-  expenseCategories: string[]
+  incomeCategoryTree: LedgerCategoryNode[]
+  expenseCategoryTree: LedgerCategoryNode[]
   /** Pre-select project when opened from a project page. */
   defaultProjectId?: string
   /** When true, always link this project (no company toggle). */
@@ -50,7 +58,8 @@ export default function LedgerEntryForm({
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [type, setType] = useState<'INCOME' | 'EXPENSE'>(defaultType)
-  const [category, setCategory] = useState('')
+  /** Selected names at each level (index 0 = L1). */
+  const [pathParts, setPathParts] = useState<string[]>([])
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(todayHkInput())
   const [note, setNote] = useState('')
@@ -66,26 +75,43 @@ export default function LedgerEntryForm({
     Array<{ key: string; file: File; displayName: string }>
   >([])
 
-  const categories = useMemo(
-    () => (type === 'INCOME' ? incomeCategories : expenseCategories),
-    [type, incomeCategories, expenseCategories]
+  const tree = useMemo(
+    () => (type === 'INCOME' ? incomeCategoryTree : expenseCategoryTree),
+    [type, incomeCategoryTree, expenseCategoryTree]
   )
+
+  const category = joinCategoryPath(pathParts)
+  const selectedNodeChildren = childrenAtPath(tree, pathParts)
+  const atLeaf =
+    pathParts.length > 0 &&
+    (selectedNodeChildren.length === 0 || pathParts.length >= MAX_CATEGORY_DEPTH)
 
   const projectLinked = lockProject || linkProject
   const showReduce = type === 'INCOME' && projectLinked
   const showPayable = type === 'EXPENSE'
 
   useEffect(() => {
-    if (type === 'INCOME' && category === RECEIVABLE_INCOME_CATEGORY) {
+    if (type === 'INCOME' && categoryImpliesReducesReceivable(category)) {
       setReducesReceivable(true)
     }
   }, [type, category])
 
   function onTypeChange(next: 'INCOME' | 'EXPENSE') {
     setType(next)
-    setCategory('')
+    setPathParts([])
     setReducesReceivable(false)
     setIsPayable(false)
+  }
+
+  function onLevelChange(levelIndex: number, value: string) {
+    const next = pathParts.slice(0, levelIndex)
+    if (value) next.push(value)
+    setPathParts(next)
+  }
+
+  function levelOptions(levelIndex: number): LedgerCategoryNode[] {
+    if (levelIndex === 0) return tree
+    return childrenAtPath(tree, pathParts.slice(0, levelIndex))
   }
 
   async function runOcrOnFiles(files: File[]) {
@@ -179,6 +205,7 @@ export default function LedgerEntryForm({
     try {
       const fd = new FormData(e.currentTarget)
       fd.set('type', type)
+      if (!atLeaf) throw new Error('請選至末端分類（或新增子分類後再入帳）')
       fd.set('category', category)
       fd.set('amount', amount)
       fd.set('date', date)
@@ -193,7 +220,7 @@ export default function LedgerEntryForm({
       }
       e.currentTarget.reset()
       setType(defaultType)
-      setCategory('')
+      setPathParts([])
       setAmount('')
       setDate(todayHkInput())
       setNote('')
@@ -238,25 +265,46 @@ export default function LedgerEntryForm({
             </select>
           )}
         </label>
-        <label className="block">
+        <div className="block sm:col-span-1">
           <span className="mb-1 block text-xs text-zinc-500">
-            分類（必填 · {type === 'INCOME' ? '收入' : '支出'}清單）
+            分類（必填 · 最多 {MAX_CATEGORY_DEPTH} 層 · {type === 'INCOME' ? '收入' : '支出'}）
           </span>
-          <select
-            name="category"
-            required
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
-          >
-            <option value="">選擇分類</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </label>
+          <input type="hidden" name="category" value={atLeaf ? category : ''} />
+          <div className="space-y-2">
+            {Array.from({ length: MAX_CATEGORY_DEPTH }).map((_, levelIndex) => {
+              const options = levelOptions(levelIndex)
+              const show =
+                levelIndex === 0 ||
+                (pathParts.length >= levelIndex &&
+                  childrenAtPath(tree, pathParts.slice(0, levelIndex)).length > 0)
+              if (!show || options.length === 0) return null
+              const value = pathParts[levelIndex] || ''
+              return (
+                <select
+                  key={`cat-l${levelIndex}`}
+                  value={value}
+                  onChange={(e) => onLevelChange(levelIndex, e.target.value)}
+                  className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+                  required={levelIndex === 0}
+                >
+                  <option value="">{`選擇第 ${levelIndex + 1} 層`}</option>
+                  {options.map((opt) => (
+                    <option key={opt.name} value={opt.name}>
+                      {opt.name}
+                      {(opt.children || []).length > 0 ? ' ›' : ''}
+                    </option>
+                  ))}
+                </select>
+              )
+            })}
+          </div>
+          {pathParts.length > 0 ? (
+            <p className="mt-1 text-[11px] text-zinc-500">
+              已選：{pathParts.join(CATEGORY_PATH_SEP)}
+              {!atLeaf ? '（請繼續選下一層至末端）' : ''}
+            </p>
+          ) : null}
+        </div>
         <label className="block">
           <span className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
             金額（HKD）

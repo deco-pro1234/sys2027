@@ -6,6 +6,7 @@ import {
   LedgerAttachmentPanel,
   type LedgerAttachmentView,
 } from '@/components/LedgerAttachmentFields'
+import type { LedgerCategoryNode } from '@/lib/ledger-categories'
 import { formatHkd } from '@/lib/money'
 
 export type ProjectLedgerRow = {
@@ -25,16 +26,16 @@ export default function ProjectLedgerSection({
   projectCode,
   projectTitle,
   canManage,
-  incomeCategories,
-  expenseCategories,
+  incomeCategoryTree,
+  expenseCategoryTree,
   entries,
 }: {
   projectId: string
   projectCode: string
   projectTitle: string
   canManage: boolean
-  incomeCategories: string[]
-  expenseCategories: string[]
+  incomeCategoryTree: LedgerCategoryNode[]
+  expenseCategoryTree: LedgerCategoryNode[]
   entries: ProjectLedgerRow[]
 }) {
   const projects: LedgerProjectOption[] = [
@@ -57,8 +58,8 @@ export default function ProjectLedgerSection({
           <CollapsibleCreatePanel buttonLabel="＋ 入帳">
             <LedgerEntryForm
               projects={projects}
-              incomeCategories={incomeCategories}
-              expenseCategories={expenseCategories}
+              incomeCategoryTree={incomeCategoryTree}
+              expenseCategoryTree={expenseCategoryTree}
               defaultProjectId={projectId}
               lockProject
             />

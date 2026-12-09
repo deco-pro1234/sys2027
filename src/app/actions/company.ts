@@ -54,13 +54,8 @@ export async function saveCompanyProfile(formData: FormData) {
     paymentNoticeWorkingDays: workingDays,
     footerText: String(formData.get('footerText') || '').trim() || null,
     whatsappDefaultGroupJid,
-    ledgerIncomeCategories: normalizeCategorySettingsInput(
-      String(formData.get('ledgerIncomeCategories') || '')
-    ),
-    ledgerExpenseCategories: normalizeCategorySettingsInput(
-      String(formData.get('ledgerExpenseCategories') || '')
-    ),
   }
+  // Ledger category trees are edited only on Finance → 分類設置 (saveLedgerCategories).
 
   if (clearLogo) data.logoDataUrl = null
   else if (logoDataUrl.startsWith('data:image/')) data.logoDataUrl = logoDataUrl

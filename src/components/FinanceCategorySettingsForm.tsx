@@ -4,75 +4,207 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { saveLedgerCategories } from '@/app/actions/company'
 import {
-  DEFAULT_LEDGER_EXPENSE_CATEGORIES,
-  DEFAULT_LEDGER_INCOME_CATEGORIES,
+  MAX_CATEGORY_DEPTH,
   RECEIVABLE_INCOME_CATEGORY,
-  formatCategoryLines,
-  parseCategoryLines,
+  defaultExpenseTree,
+  defaultIncomeTree,
+  serializeCategoryTree,
+  type LedgerCategoryNode,
 } from '@/lib/ledger-categories'
 
-function CategoryEditor({
+function cloneTree(nodes: LedgerCategoryNode[]): LedgerCategoryNode[] {
+  return nodes.map((n) => ({
+    name: n.name,
+    children: cloneTree(n.children || []),
+  }))
+}
+
+function TreeNodeEditor({
+  node,
+  depth,
+  pathLabel,
+  onChange,
+  onRemove,
+}: {
+  node: LedgerCategoryNode
+  depth: number
+  pathLabel: string
+  onChange: (next: LedgerCategoryNode) => void
+  onRemove: () => void
+}) {
+  const [name, setName] = useState(node.name)
+  const [draftChild, setDraftChild] = useState('')
+  const children = node.children || []
+  const canAddChild = depth < MAX_CATEGORY_DEPTH
+
+  function commitName() {
+    const s = name.trim()
+    if (!s || s === node.name) {
+      setName(node.name)
+      return
+    }
+    onChange({ ...node, name: s })
+  }
+
+  function addChild() {
+    const s = draftChild.trim()
+    if (!s || !canAddChild) return
+    if (children.some((c) => c.name === s)) {
+      setDraftChild('')
+      return
+    }
+    onChange({
+      ...node,
+      children: [...children, { name: s, children: [] }],
+    })
+    setDraftChild('')
+  }
+
+  function updateChild(i: number, next: LedgerCategoryNode) {
+    const list = [...children]
+    list[i] = next
+    onChange({ ...node, children: list })
+  }
+
+  function removeChild(i: number) {
+    onChange({ ...node, children: children.filter((_, idx) => idx !== i) })
+  }
+
+  function moveChild(i: number, dir: -1 | 1) {
+    const j = i + dir
+    if (j < 0 || j >= children.length) return
+    const list = [...children]
+    const tmp = list[i]
+    list[i] = list[j]
+    list[j] = tmp
+    onChange({ ...node, children: list })
+  }
+
+  return (
+    <li className="rounded-xl border border-zinc-100 bg-zinc-50/80 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-600">
+          L{depth}
+        </span>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={commitName}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              commitName()
+            }
+          }}
+          className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm font-medium"
+        />
+        <button
+          type="button"
+          onClick={onRemove}
+          className="rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-700"
+        >
+          刪除
+        </button>
+      </div>
+      <p className="mt-1 text-[11px] text-zinc-400">{pathLabel}</p>
+
+      {children.length > 0 ? (
+        <ul className="mt-2 space-y-2 border-l-2 border-zinc-200 pl-3">
+          {children.map((child, i) => (
+            <TreeNodeEditor
+              key={`${pathLabel}/${child.name}-${i}`}
+              node={child}
+              depth={depth + 1}
+              pathLabel={`${pathLabel} / ${child.name}`}
+              onChange={(next) => updateChild(i, next)}
+              onRemove={() => removeChild(i)}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-[11px] text-zinc-500">
+          此為可選入帳的末端分類（葉節點）
+          {canAddChild ? '；亦可新增下一層子分類。' : '（已達最高層級）。'}
+        </p>
+      )}
+
+      {canAddChild ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <input
+            value={draftChild}
+            onChange={(e) => setDraftChild(e.target.value)}
+            placeholder={`新增 L${depth + 1} 子分類`}
+            className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                addChild()
+              }
+            }}
+          />
+          <button
+            type="button"
+            onClick={addChild}
+            className="rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white"
+          >
+            加子層
+          </button>
+          {children.length > 1 ? (
+            <span className="flex gap-1">
+              {children.map((_, i) => (
+                <span key={i} className="flex gap-0.5">
+                  {i > 0 ? (
+                    <button
+                      type="button"
+                      className="rounded border border-zinc-200 px-1 text-[10px]"
+                      onClick={() => moveChild(i, -1)}
+                    >
+                      ↑
+                    </button>
+                  ) : null}
+                  {i < children.length - 1 ? (
+                    <button
+                      type="button"
+                      className="rounded border border-zinc-200 px-1 text-[10px]"
+                      onClick={() => moveChild(i, 1)}
+                    >
+                      ↓
+                    </button>
+                  ) : null}
+                </span>
+              ))}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  )
+}
+
+function CategoryTreeEditor({
   title,
   hint,
-  items,
+  tree,
   onChange,
   warnMissing,
 }: {
   title: string
   hint: string
-  items: string[]
-  onChange: (next: string[]) => void
+  tree: LedgerCategoryNode[]
+  onChange: (next: LedgerCategoryNode[]) => void
   warnMissing?: string | null
 }) {
   const [draft, setDraft] = useState('')
-  const [editingIndex, setEditingIndex] = useState<number | null>(null)
-  const [editValue, setEditValue] = useState('')
 
-  function addItem() {
+  function addRoot() {
     const s = draft.trim()
     if (!s) return
-    if (items.includes(s)) {
+    if (tree.some((n) => n.name === s)) {
       setDraft('')
       return
     }
-    onChange([...items, s])
+    onChange([...tree, { name: s, children: [] }])
     setDraft('')
-  }
-
-  function startEdit(i: number) {
-    setEditingIndex(i)
-    setEditValue(items[i] || '')
-  }
-
-  function commitEdit() {
-    if (editingIndex == null) return
-    const s = editValue.trim()
-    if (!s) {
-      setEditingIndex(null)
-      return
-    }
-    const next = [...items]
-    if (next.some((x, idx) => idx !== editingIndex && x === s)) {
-      setEditingIndex(null)
-      return
-    }
-    next[editingIndex] = s
-    onChange(next)
-    setEditingIndex(null)
-  }
-
-  function removeAt(i: number) {
-    onChange(items.filter((_, idx) => idx !== i))
-  }
-
-  function move(i: number, dir: -1 | 1) {
-    const j = i + dir
-    if (j < 0 || j >= items.length) return
-    const next = [...items]
-    const tmp = next[i]
-    next[i] = next[j]
-    next[j] = tmp
-    onChange(next)
   }
 
   return (
@@ -86,76 +218,23 @@ function CategoryEditor({
         </p>
       ) : null}
 
-      <ul className="mt-3 divide-y divide-zinc-100 text-sm">
-        {items.length === 0 ? (
-          <li className="py-2 text-zinc-500">尚無分類（儲存前請至少新增一項）</li>
+      <ul className="mt-3 space-y-2">
+        {tree.length === 0 ? (
+          <li className="py-2 text-sm text-zinc-500">尚無分類（請至少新增一項末端分類）</li>
         ) : (
-          items.map((item, i) => (
-            <li key={`${item}-${i}`} className="flex flex-wrap items-center gap-2 py-2">
-              {editingIndex === i ? (
-                <>
-                  <input
-                    value={editValue}
-                    onChange={(e) => setEditValue(e.target.value)}
-                    className="min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 py-2"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        commitEdit()
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={commitEdit}
-                    className="rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white"
-                  >
-                    儲存
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingIndex(null)}
-                    className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold"
-                  >
-                    取消
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span className="min-w-0 flex-1 font-medium text-zinc-900">{item}</span>
-                  <button
-                    type="button"
-                    onClick={() => move(i, -1)}
-                    className="rounded-lg border border-zinc-200 px-2 py-1 text-xs"
-                    aria-label="上移"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => move(i, 1)}
-                    className="rounded-lg border border-zinc-200 px-2 py-1 text-xs"
-                    aria-label="下移"
-                  >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startEdit(i)}
-                    className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold"
-                  >
-                    編輯
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeAt(i)}
-                    className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700"
-                  >
-                    刪除
-                  </button>
-                </>
-              )}
-            </li>
+          tree.map((node, i) => (
+            <TreeNodeEditor
+              key={`root-${node.name}-${i}`}
+              node={node}
+              depth={1}
+              pathLabel={node.name}
+              onChange={(next) => {
+                const list = [...tree]
+                list[i] = next
+                onChange(list)
+              }}
+              onRemove={() => onChange(tree.filter((_, idx) => idx !== i))}
+            />
           ))
         )}
       </ul>
@@ -164,18 +243,18 @@ function CategoryEditor({
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="新增分類名稱"
+          placeholder="新增第 1 層分類"
           className="min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-sm"
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault()
-              addItem()
+              addRoot()
             }
           }}
         />
         <button
           type="button"
-          onClick={addItem}
+          onClick={addRoot}
           className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
         >
           新增
@@ -189,19 +268,20 @@ export default function FinanceCategorySettingsForm({
   initialIncome,
   initialExpense,
 }: {
-  initialIncome: string[]
-  initialExpense: string[]
+  initialIncome: LedgerCategoryNode[]
+  initialExpense: LedgerCategoryNode[]
 }) {
   const router = useRouter()
-  const [income, setIncome] = useState(initialIncome)
-  const [expense, setExpense] = useState(initialExpense)
+  const [income, setIncome] = useState(() => cloneTree(initialIncome))
+  const [expense, setExpense] = useState(() => cloneTree(initialExpense))
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
 
   const incomeWarn = useMemo(() => {
-    if (income.includes(RECEIVABLE_INCOME_CATEGORY)) return null
-    return `建議保留「${RECEIVABLE_INCOME_CATEGORY}」，否則沖減應收入帳需人手勾選。`
+    const flat = JSON.stringify(income)
+    if (flat.includes(`"${RECEIVABLE_INCOME_CATEGORY}"`)) return null
+    return `建議保留「${RECEIVABLE_INCOME_CATEGORY}」作為收入末端分類，否則沖減應收入帳需人手勾選。`
   }, [income])
 
   async function onSubmit(e: FormEvent) {
@@ -211,10 +291,10 @@ export default function FinanceCategorySettingsForm({
     setOk('')
     try {
       const fd = new FormData()
-      fd.set('ledgerIncomeCategories', formatCategoryLines(income))
-      fd.set('ledgerExpenseCategories', formatCategoryLines(expense))
+      fd.set('ledgerIncomeCategories', serializeCategoryTree(income))
+      fd.set('ledgerExpenseCategories', serializeCategoryTree(expense))
       await saveLedgerCategories(fd)
-      setOk('已儲存分類設置')
+      setOk('已儲存多層分類設置')
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : '儲存失敗')
@@ -224,8 +304,8 @@ export default function FinanceCategorySettingsForm({
   }
 
   function resetDefaults() {
-    setIncome([...DEFAULT_LEDGER_INCOME_CATEGORIES])
-    setExpense([...DEFAULT_LEDGER_EXPENSE_CATEGORIES])
+    setIncome(defaultIncomeTree())
+    setExpense(defaultExpenseTree())
     setOk('')
     setError('')
   }
@@ -234,7 +314,8 @@ export default function FinanceCategorySettingsForm({
     <form onSubmit={(e) => void onSubmit(e)} className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="text-sm text-zinc-500">
-          收入與支出分類分開管理；入帳時只顯示對應清單。留空儲存會改回系統預設。
+          支援最多 {MAX_CATEGORY_DEPTH}{' '}
+          層（例如：支出 → 材料 → 木材 → 進口）。有子分類的節點只作分組；真正入帳選末端分類。收入／支出分開管理。
         </p>
         <button
           type="button"
@@ -246,17 +327,17 @@ export default function FinanceCategorySettingsForm({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <CategoryEditor
-          title="收入分類"
-          hint="入帳選「收入」時顯示。可增刪、改名、調整順序。"
-          items={income}
+        <CategoryTreeEditor
+          title="收入分類（多層）"
+          hint="入帳選「收入」時逐級選擇。可加子層至 L4。"
+          tree={income}
           onChange={setIncome}
           warnMissing={incomeWarn}
         />
-        <CategoryEditor
-          title="支出分類"
-          hint="入帳選「支出」時顯示。與收入分類完全獨立。"
-          items={expense}
+        <CategoryTreeEditor
+          title="支出分類（多層）"
+          hint="入帳選「支出」時逐級選擇。與收入分類完全獨立。"
+          tree={expense}
           onChange={setExpense}
         />
       </div>
@@ -274,4 +355,3 @@ export default function FinanceCategorySettingsForm({
     </form>
   )
 }
-
