@@ -137,6 +137,7 @@ export function buildProjectFinanceReport(opts: {
     dateLabel: formatHkDate(e.date),
     amount: e.amount,
     category: e.category,
+    content: 'content' in e ? (e as { content?: string | null }).content || null : null,
     note: e.note,
     reducesReceivable: Boolean(e.reducesReceivable),
     isPayable: Boolean(e.isPayable),

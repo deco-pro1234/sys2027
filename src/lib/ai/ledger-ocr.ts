@@ -5,6 +5,8 @@ import { isProviderPolicyError, visionModelFallbackChain } from '@/lib/ai/models
 export type LedgerOcrResult = {
   amount: number | null
   date: string | null
+  /** Short origin label（約 15 字內） */
+  content: string
   note: string
   merchant: string | null
   currency: string | null
@@ -35,6 +37,15 @@ function normalizeAmount(raw: unknown): number | null {
   const n = Number(s)
   if (!Number.isFinite(n) || !(n > 0)) return null
   return Math.round(n * 100) / 100
+}
+
+function normalizeContent(raw: unknown): string {
+  const s = String(raw || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!s) return ''
+  // Prefer ~15 Chinese chars; allow a little headroom for punctuation
+  return [...s].slice(0, 15).join('')
 }
 
 function buildNote(parsed: {
@@ -79,7 +90,8 @@ export async function extractLedgerFieldsFromImage(input: {
 - date: string YYYY-MM-DD（單據日期；不確定則 null；今日參考 ${todayHk()} Asia/Hong_Kong）
 - currency: string（如 HKD）或 null
 - merchant: string 商戶／店名或 null
-- summary: string 一句繁中摘要（品項／用途）
+- content: string 繁中簡述款項來歷／名目，一般不超過 15 個字（例如「訂金收款」「租用吊車」「材料費」）
+- summary: string 一句較詳的繁中摘要（品項／用途），供備註用
 - items: string 可選，重點品項逗號分隔
 - other: string 可選，其他有用字（發票號、付款方式等）
 不要虛構金額或日期。${hint}`
@@ -103,7 +115,7 @@ export async function extractLedgerFieldsFromImage(input: {
               content: [
                 {
                   type: 'text',
-                  text: '這是商業收據／發票圖像。請抽取金額、日期，其餘重點寫入摘要欄。',
+                  text: '這是商業收據／發票圖像。請抽取金額、日期、短內容（content≤15字），其餘重點寫入摘要欄。',
                 },
                 { type: 'image_url', image_url: { url: dataUrl } },
               ],
@@ -130,11 +142,16 @@ export async function extractLedgerFieldsFromImage(input: {
       const content = json.choices?.[0]?.message?.content
       if (!content) continue
       const parsed = JSON.parse(content) as Record<string, unknown>
+      const shortContent =
+        normalizeContent(parsed.content) ||
+        normalizeContent(parsed.summary) ||
+        normalizeContent(parsed.merchant)
       return {
         amount: normalizeAmount(parsed.amount),
         date: normalizeDate(parsed.date),
         currency: parsed.currency ? String(parsed.currency).trim() || null : null,
         merchant: parsed.merchant ? String(parsed.merchant).trim() || null : null,
+        content: shortContent,
         note: buildNote({
           merchant: parsed.merchant ? String(parsed.merchant) : undefined,
           summary: parsed.summary ? String(parsed.summary) : undefined,

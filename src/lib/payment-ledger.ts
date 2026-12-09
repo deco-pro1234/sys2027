@@ -5,6 +5,9 @@ import type { Prisma } from '@prisma/client'
 /**
  * Create a Payment and its mirroring Ledger INCOME (應收收款) in one step,
  * or attach the Payment to an existing reducesReceivable LedgerEntry.
+ *
+ * Accounting rule: one cash event → one Ledger row (full amount).
+ * AR reconciliation may split into many Payment rows that share ledgerEntryId.
  */
 export async function createPaymentWithLedger(
   tx: Prisma.TransactionClient,
@@ -15,9 +18,10 @@ export async function createPaymentWithLedger(
     paidAt: Date
     method?: string | null
     note?: string | null
+    content?: string | null
     recordedById?: string | null
     batchId?: string | null
-    /** When set (Ledger FIFO path), reuse this entry instead of creating another. */
+    /** When set (Ledger FIFO / batch path), reuse this entry instead of creating another. */
     existingLedgerEntryId?: string | null
     receivableLabel?: string | null
   }
@@ -36,6 +40,7 @@ export async function createPaymentWithLedger(
         date: opts.paidAt,
         amount,
         category: RECEIVABLE_INCOME_CATEGORY,
+        content: opts.content?.trim() || null,
         note,
         projectId: opts.projectId,
         reducesReceivable: true,
@@ -59,4 +64,35 @@ export async function createPaymentWithLedger(
   })
 
   return { payment, ledgerEntryId }
+}
+
+/** Create the single cash Ledger for a multi-installment collection, then link Payments to it. */
+export async function createSharedCollectionLedger(
+  tx: Prisma.TransactionClient,
+  opts: {
+    amount: number
+    paidAt: Date
+    /** Single project id, or null when cash spans multiple projects. */
+    projectId: string | null
+    note?: string | null
+    content?: string | null
+    recordedById?: string | null
+  }
+) {
+  const amount = roundMoney(opts.amount)
+  if (!(amount > 0)) throw new Error('收款金額須大於 0')
+  const ledger = await tx.ledgerEntry.create({
+    data: {
+      type: 'INCOME',
+      date: opts.paidAt,
+      amount,
+      category: RECEIVABLE_INCOME_CATEGORY,
+      content: opts.content?.trim() || null,
+      note: opts.note?.trim() || '應收收款',
+      projectId: opts.projectId,
+      reducesReceivable: true,
+      createdById: opts.recordedById ?? null,
+    },
+  })
+  return ledger.id
 }

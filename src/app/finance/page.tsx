@@ -92,6 +92,7 @@ export default async function FinancePage({
     dateLabel: string
     amount: number
     category: string | null
+    content: string | null
     note: string | null
     project: { id: string; code: string; title: string } | null
     attachments: Array<{
@@ -100,6 +101,12 @@ export default async function FinancePage({
       fileName: string | null
       sourceName: string | null
       size: number | null
+    }>
+    updates: Array<{
+      id: string
+      body: string
+      createdAtLabel: string
+      authorName: string
     }>
   }[] = []
   let myEntryRows: typeof ledgerRows = []
@@ -210,6 +217,10 @@ export default async function FinancePage({
       include: {
         project: { select: { id: true, code: true, title: true } },
         attachments: { orderBy: { createdAt: 'asc' } },
+        statusUpdates: {
+          orderBy: { createdAt: 'desc' },
+          include: { author: { select: { name: true } } },
+        },
       },
     })
 
@@ -240,6 +251,7 @@ export default async function FinancePage({
       dateLabel: formatHkDate(e.date),
       amount: e.amount,
       category: e.category,
+      content: e.content,
       note: e.note,
       project: e.project,
       voidedAtLabel: e.voidedAt ? formatHkDate(e.voidedAt) : null,
@@ -250,6 +262,12 @@ export default async function FinancePage({
         fileName: a.fileName,
         sourceName: a.sourceName,
         size: a.size,
+      })),
+      updates: e.statusUpdates.map((u) => ({
+        id: u.id,
+        body: u.body,
+        createdAtLabel: u.createdAt.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' }),
+        authorName: u.author.name,
       })),
     })
 
@@ -263,6 +281,10 @@ export default async function FinancePage({
         include: {
           project: { select: { id: true, code: true, title: true } },
           attachments: { orderBy: { createdAt: 'asc' } },
+          statusUpdates: {
+            orderBy: { createdAt: 'desc' },
+            include: { author: { select: { name: true } } },
+          },
         },
       })
       myEntryRows = mine.map(mapEntry)

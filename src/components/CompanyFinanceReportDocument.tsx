@@ -162,7 +162,7 @@ export default function CompanyFinanceReportDocument({
                   </td>
                   <td>{r.category}</td>
                   <td>{r.projectLabel}</td>
-                  <td>{r.note || '—'}</td>
+                  <td>{[r.content, r.note].filter(Boolean).join(' · ') || '—'}</td>
                   <td className="right">{formatHkd(r.amount)}</td>
                 </tr>
               ))}
