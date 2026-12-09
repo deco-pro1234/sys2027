@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
+import EditModeControls, { fieldClass } from '@/components/EditModeControls'
 
 type Profile = {
   companyName: string
@@ -41,6 +42,8 @@ async function fileToDataUrl(file: File, maxSide = 800): Promise<string> {
 }
 
 export default function CompanySettingsForm({ action, initial }: Props) {
+  const [editing, setEditing] = useState(false)
+  const [formKey, setFormKey] = useState(0)
   const [logoPreview, setLogoPreview] = useState(initial.logoDataUrl || '')
   const [watermarkPreview, setWatermarkPreview] = useState(initial.watermarkDataUrl || '')
   const [logoDataUrl, setLogoDataUrl] = useState('')
@@ -51,14 +54,25 @@ export default function CompanySettingsForm({ action, initial }: Props) {
   const [ok, setOk] = useState('')
   const [pending, startTransition] = useTransition()
 
-  const inputClass =
-    'w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base outline-none focus:border-zinc-900 sm:text-sm'
+  function resetMediaFromInitial() {
+    setLogoPreview(initial.logoDataUrl || '')
+    setWatermarkPreview(initial.watermarkDataUrl || '')
+    setLogoDataUrl('')
+    setWatermarkDataUrl('')
+    setClearLogo(false)
+    setClearWatermark(false)
+  }
 
-  async function onFile(
-    file: File | null,
-    kind: 'logo' | 'watermark'
-  ) {
-    if (!file) return
+  function cancelEdit() {
+    setEditing(false)
+    setError('')
+    setOk('')
+    resetMediaFromInitial()
+    setFormKey((k) => k + 1)
+  }
+
+  async function onFile(file: File | null, kind: 'logo' | 'watermark') {
+    if (!editing || !file) return
     if (!file.type.startsWith('image/')) {
       setError('請上傳圖片檔')
       return
@@ -81,6 +95,7 @@ export default function CompanySettingsForm({ action, initial }: Props) {
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (!editing) return
     setError('')
     setOk('')
     const formData = new FormData(e.currentTarget)
@@ -92,6 +107,11 @@ export default function CompanySettingsForm({ action, initial }: Props) {
       try {
         await action(formData)
         setOk('已儲存')
+        setEditing(false)
+        setLogoDataUrl('')
+        setWatermarkDataUrl('')
+        setClearLogo(false)
+        setClearWatermark(false)
       } catch (err) {
         if (isRedirectError(err)) throw err
         setError(err instanceof Error ? err.message : '儲存失敗')
@@ -99,8 +119,34 @@ export default function CompanySettingsForm({ action, initial }: Props) {
     })
   }
 
+  const inputClass = fieldClass(editing, 'text-base outline-none focus:border-zinc-900 sm:text-sm')
+
   return (
-    <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+    <form
+      key={formKey}
+      onSubmit={onSubmit}
+      className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold text-zinc-900">公司資料</h2>
+          {!editing ? (
+            <p className="mt-0.5 text-xs text-zinc-500">檢視中。按「編輯」後才可修改並儲存。</p>
+          ) : null}
+        </div>
+        <EditModeControls
+          editing={editing}
+          pending={pending}
+          onEdit={() => {
+            setOk('')
+            setError('')
+            setEditing(true)
+          }}
+          onCancel={cancelEdit}
+          saveLabel="儲存公司資料"
+        />
+      </div>
+
       {[
         { name: 'companyName', label: '公司名稱', value: initial.companyName, required: true },
         { name: 'tagline', label: '標語', value: initial.tagline || '' },
@@ -116,6 +162,7 @@ export default function CompanySettingsForm({ action, initial }: Props) {
             name={field.name}
             defaultValue={field.value}
             required={field.required}
+            readOnly={!editing}
             className={inputClass}
           />
         </div>
@@ -125,14 +172,26 @@ export default function CompanySettingsForm({ action, initial }: Props) {
         <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
           地址
         </label>
-        <textarea name="address" defaultValue={initial.address || ''} rows={2} className={inputClass} />
+        <textarea
+          name="address"
+          defaultValue={initial.address || ''}
+          rows={2}
+          readOnly={!editing}
+          className={inputClass}
+        />
       </div>
 
       <div>
         <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
           預設付款方法／銀行資料
         </label>
-        <textarea name="bankInfo" defaultValue={initial.bankInfo || ''} rows={3} className={inputClass} />
+        <textarea
+          name="bankInfo"
+          defaultValue={initial.bankInfo || ''}
+          rows={3}
+          readOnly={!editing}
+          className={inputClass}
+        />
       </div>
 
       <div>
@@ -143,6 +202,7 @@ export default function CompanySettingsForm({ action, initial }: Props) {
           name="defaultTerms"
           defaultValue={initial.defaultTerms || ''}
           rows={4}
+          readOnly={!editing}
           className={inputClass}
         />
       </div>
@@ -155,7 +215,8 @@ export default function CompanySettingsForm({ action, initial }: Props) {
           name="defaultChangeOrderTerms"
           defaultValue={initial.defaultChangeOrderTerms || ''}
           rows={6}
-          placeholder="留空則使用系統內建預設；建立後加單時會帶入，每張單仍可改。"
+          readOnly={!editing}
+          placeholder={editing ? '留空則使用系統內建預設；建立後加單時會帶入，每張單仍可改。' : undefined}
           className={inputClass}
         />
         <p className="mt-1 text-[11px] text-zinc-500">
@@ -171,7 +232,10 @@ export default function CompanySettingsForm({ action, initial }: Props) {
           name="defaultPaymentNoticeTerms"
           defaultValue={initial.defaultPaymentNoticeTerms || ''}
           rows={8}
-          placeholder="留空則用系統內建中英條款；可用 {{N}} 代表工作日數。"
+          readOnly={!editing}
+          placeholder={
+            editing ? '留空則用系統內建中英條款；可用 {{N}} 代表工作日數。' : undefined
+          }
           className={inputClass}
         />
         <p className="mt-1 text-[11px] text-zinc-500">
@@ -189,6 +253,7 @@ export default function CompanySettingsForm({ action, initial }: Props) {
           min={1}
           max={60}
           defaultValue={initial.paymentNoticeWorkingDays ?? 7}
+          readOnly={!editing}
           className={inputClass}
         />
       </div>
@@ -197,7 +262,12 @@ export default function CompanySettingsForm({ action, initial }: Props) {
         <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
           文件頁尾
         </label>
-        <input name="footerText" defaultValue={initial.footerText || ''} className={inputClass} />
+        <input
+          name="footerText"
+          defaultValue={initial.footerText || ''}
+          readOnly={!editing}
+          className={inputClass}
+        />
       </div>
 
       <div>
@@ -207,7 +277,8 @@ export default function CompanySettingsForm({ action, initial }: Props) {
         <input
           name="whatsappDefaultGroupJid"
           defaultValue={initial.whatsappDefaultGroupJid || ''}
-          placeholder="貼上真實群組 JID（須以 @g.us 結尾）"
+          readOnly={!editing}
+          placeholder={editing ? '貼上真實群組 JID（須以 @g.us 結尾）' : undefined}
           className={inputClass}
         />
         <p className="mt-1 text-[11px] text-zinc-500">
@@ -229,38 +300,46 @@ export default function CompanySettingsForm({ action, initial }: Props) {
           <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
             LOGO（文件名頭）
           </label>
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => onFile(e.target.files?.[0] || null, 'logo')}
-            className="block w-full text-sm"
-          />
+          {editing ? (
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => void onFile(e.target.files?.[0] || null, 'logo')}
+              className="block w-full text-sm"
+            />
+          ) : null}
           {logoPreview && !clearLogo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={logoPreview} alt="logo" className="mt-2 h-16 w-auto object-contain" />
+          ) : (
+            <p className="mt-2 text-xs text-zinc-400">未設定</p>
+          )}
+          {editing ? (
+            <button
+              type="button"
+              className="mt-2 text-xs font-semibold text-red-600"
+              onClick={() => {
+                setClearLogo(true)
+                setLogoPreview('')
+                setLogoDataUrl('')
+              }}
+            >
+              清除 LOGO
+            </button>
           ) : null}
-          <button
-            type="button"
-            className="mt-2 text-xs font-semibold text-red-600"
-            onClick={() => {
-              setClearLogo(true)
-              setLogoPreview('')
-              setLogoDataUrl('')
-            }}
-          >
-            清除 LOGO
-          </button>
         </div>
         <div>
           <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
             水印
           </label>
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => onFile(e.target.files?.[0] || null, 'watermark')}
-            className="block w-full text-sm"
-          />
+          {editing ? (
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => void onFile(e.target.files?.[0] || null, 'watermark')}
+              className="block w-full text-sm"
+            />
+          ) : null}
           {watermarkPreview && !clearWatermark ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -268,31 +347,27 @@ export default function CompanySettingsForm({ action, initial }: Props) {
               alt="watermark"
               className="mt-2 h-16 w-auto object-contain opacity-40"
             />
+          ) : (
+            <p className="mt-2 text-xs text-zinc-400">未設定</p>
+          )}
+          {editing ? (
+            <button
+              type="button"
+              className="mt-2 text-xs font-semibold text-red-600"
+              onClick={() => {
+                setClearWatermark(true)
+                setWatermarkPreview('')
+                setWatermarkDataUrl('')
+              }}
+            >
+              清除水印
+            </button>
           ) : null}
-          <button
-            type="button"
-            className="mt-2 text-xs font-semibold text-red-600"
-            onClick={() => {
-              setClearWatermark(true)
-              setWatermarkPreview('')
-              setWatermarkDataUrl('')
-            }}
-          >
-            清除水印
-          </button>
         </div>
       </div>
 
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       {ok ? <p className="text-sm text-emerald-700">{ok}</p> : null}
-
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
-      >
-        {pending ? '儲存中…' : '儲存公司資料'}
-      </button>
     </form>
   )
 }
