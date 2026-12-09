@@ -4,6 +4,7 @@ import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { listStaffOptions } from '@/lib/staff'
+import { toHkDateInputValue } from '@/lib/hk-date-input'
 import { updateQuote } from '@/app/actions/quotes'
 import QuoteForm from '@/components/QuoteForm'
 
@@ -79,6 +80,8 @@ export default async function EditQuotePage({
             description: line.description,
             quantity: line.quantity,
             unitPrice: line.unitPrice,
+            workDate: toHkDateInputValue(line.workDate),
+            location: line.location || '',
           })),
           installments: quote.installments.map((item) => ({
             label: item.label,

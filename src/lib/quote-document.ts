@@ -16,6 +16,8 @@ export type QuoteDocumentData = {
     quantity: number
     unitPrice: number
     amount: number
+    workDate?: Date | string | null
+    location?: string | null
   }>
   installments: Array<{
     label: string

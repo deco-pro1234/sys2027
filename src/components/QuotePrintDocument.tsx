@@ -361,14 +361,27 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
               </tr>
             </thead>
             <tbody>
-              {data.lines.map((line, i) => (
-                <tr key={i}>
-                  <td>{line.description}</td>
-                  <td>{line.quantity}</td>
-                  <td>{formatHkd(line.unitPrice)}</td>
-                  <td style={{ textAlign: 'right' }}>{formatHkd(line.amount)}</td>
-                </tr>
-              ))}
+              {data.lines.map((line, i) => {
+                const meta = [
+                  line.workDate ? `施工 ${formatDocDate(line.workDate)}` : null,
+                  line.location ? `地點 ${line.location}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+                return (
+                  <tr key={i}>
+                    <td>
+                      <div>{line.description}</div>
+                      {meta ? (
+                        <div style={{ marginTop: 4, fontSize: 10, color: '#71717a' }}>{meta}</div>
+                      ) : null}
+                    </td>
+                    <td>{line.quantity}</td>
+                    <td>{formatHkd(line.unitPrice)}</td>
+                    <td style={{ textAlign: 'right' }}>{formatHkd(line.amount)}</td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
           <div className="qp-total">合計 Total {formatHkd(total)}</div>

@@ -4,6 +4,7 @@ import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
+import { formatDocDate } from '@/lib/quote-document'
 import { listStaffOptions } from '@/lib/staff'
 import { acceptQuote, setQuoteStatus } from '@/app/actions/quotes'
 import QuotePdfButton from '@/components/QuotePdfButton'
@@ -126,6 +127,16 @@ export default async function QuoteDetailPage({
           {quote.lines.map((line) => (
             <div key={line.id} className="px-4 py-3 text-sm">
               <div className="font-medium text-zinc-900">{line.description}</div>
+              {(line.workDate || line.location) && (
+                <div className="mt-1 text-xs text-zinc-500">
+                  {[
+                    line.workDate ? `施工 ${formatDocDate(line.workDate)}` : null,
+                    line.location ? `地點 ${line.location}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              )}
               <div className="mt-1 text-zinc-500">
                 {line.quantity} × {formatHkd(line.unitPrice)}
               </div>
@@ -137,6 +148,8 @@ export default async function QuoteDetailPage({
           <thead className="bg-zinc-50 text-xs uppercase tracking-wider text-zinc-500">
             <tr>
               <th className="px-4 py-3">說明</th>
+              <th className="px-4 py-3">施工日期</th>
+              <th className="px-4 py-3">地點</th>
               <th className="px-4 py-3">數量</th>
               <th className="px-4 py-3">單價</th>
               <th className="px-4 py-3 text-right">小計</th>
@@ -146,6 +159,10 @@ export default async function QuoteDetailPage({
             {quote.lines.map((line) => (
               <tr key={line.id}>
                 <td className="px-4 py-3">{line.description}</td>
+                <td className="px-4 py-3 text-zinc-600">
+                  {line.workDate ? formatDocDate(line.workDate) : '—'}
+                </td>
+                <td className="px-4 py-3 text-zinc-600">{line.location || '—'}</td>
                 <td className="px-4 py-3">{line.quantity}</td>
                 <td className="px-4 py-3">{formatHkd(line.unitPrice)}</td>
                 <td className="px-4 py-3 text-right">{formatHkd(line.amount)}</td>
@@ -250,6 +267,9 @@ export default async function QuoteDetailPage({
                 ))}
               </select>
             </div>
+            <p className="text-xs text-zinc-500">
+              明細若已填施工日期，接受後會自動寫入項目工作排程（可再於項目頁調整）。
+            </p>
             <button
               type="submit"
               className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"

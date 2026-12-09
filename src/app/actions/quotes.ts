@@ -15,6 +15,7 @@ import {
   type InstallmentInput,
 } from '@/lib/installments'
 import { resolveOwnerId } from '@/lib/staff'
+import { parseHkDateInput } from '@/lib/hk-date-input'
 import { enqueueNotify, notifyFinanceStaff } from '@/lib/reminders/event-notify'
 
 const QUOTE_STATUS_ZH: Record<string, string> = {
@@ -29,17 +30,34 @@ export type QuoteLineInput = {
   description: string
   quantity: number
   unitPrice: number
+  workDate: Date | null
+  location: string | null
+}
+
+function parseLineWorkDate(raw: unknown): Date | null {
+  if (raw == null || raw === '') return null
+  if (typeof raw === 'string') {
+    const s = raw.trim()
+    if (!s) return null
+    // YYYY-MM-DD from date input
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return parseHkDateInput(s)
+    const d = new Date(s)
+    return Number.isNaN(d.getTime()) ? null : d
+  }
+  return null
 }
 
 function parseLines(raw: FormDataEntryValue | null): QuoteLineInput[] {
   if (!raw || typeof raw !== 'string') return []
   try {
-    const parsed = JSON.parse(raw) as QuoteLineInput[]
+    const parsed = JSON.parse(raw) as Array<Partial<QuoteLineInput> & { workDate?: unknown }>
     return parsed
       .map((line) => ({
         description: String(line.description || '').trim(),
         quantity: Number(line.quantity) || 0,
         unitPrice: Number(line.unitPrice) || 0,
+        workDate: parseLineWorkDate(line.workDate),
+        location: String(line.location || '').trim() || null,
       }))
       .filter((line) => line.description && line.quantity > 0)
   } catch {
@@ -139,6 +157,8 @@ export async function createQuote(formData: FormData) {
           quantity: line.quantity,
           unitPrice: line.unitPrice,
           amount: roundMoney(line.quantity * line.unitPrice),
+          workDate: line.workDate,
+          location: line.location,
         })),
       },
       installments: {
@@ -224,6 +244,8 @@ export async function updateQuote(quoteId: string, formData: FormData) {
             quantity: line.quantity,
             unitPrice: line.unitPrice,
             amount: roundMoney(line.quantity * line.unitPrice),
+            workDate: line.workDate,
+            location: line.location,
           })),
         },
         installments: {
@@ -387,12 +409,39 @@ export async function acceptQuote(quoteId: string, formData?: FormData) {
       })
     }
 
+    // Seed schedule from quote lines that already have a work date.
+    const datedLines = quote.lines
+      .slice()
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .filter((line) => line.workDate)
+    for (let i = 0; i < datedLines.length; i++) {
+      const line = datedLines[i]
+      await tx.scheduleItem.create({
+        data: {
+          projectId: project.id,
+          kind: 'OTHER',
+          title: line.description.slice(0, 200),
+          location: line.location,
+          startsAt: line.workDate!,
+          endsAt: null,
+          allDay: true,
+          notes: [
+            `由報價明細帶入（${quote.number}）`,
+            line.quantity ? `數量 ${line.quantity}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          sortOrder: i + 1,
+        },
+      })
+    }
+
     await tx.quote.update({
       where: { id: quote.id },
       data: { status: 'ACCEPTED', acceptedAt: new Date() },
     })
 
-    return { order, project }
+    return { order, project, scheduleSeeded: datedLines.length }
   })
 
   await writeAudit({
@@ -434,7 +483,10 @@ export async function acceptQuote(quoteId: string, formData?: FormData) {
       lines: [
         `訂單 ${result.order.number}／項目 ${result.project.code}`,
         `合計 ${total.toFixed(2)} · 負責人 ${ownerUser?.name || ownerId}`,
-      ],
+        result.scheduleSeeded
+          ? `已由報價明細寫入 ${result.scheduleSeeded} 筆工作排程`
+          : '',
+      ].filter(Boolean),
       linkPath: `/projects/${result.project.id}`,
       actorName: session.name,
       projectId: result.project.id,

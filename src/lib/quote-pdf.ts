@@ -77,12 +77,22 @@ export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array
   autoTable(doc, {
     startY: y,
     head: [['Item / Description', 'Qty', 'Unit', 'Amount']],
-    body: data.lines.map((line) => [
-      line.description,
-      String(line.quantity),
-      formatHkd(line.unitPrice),
-      formatHkd(line.amount),
-    ]),
+    body: data.lines.map((line) => {
+      const meta = [
+        line.workDate
+          ? `施工 ${new Date(line.workDate).toLocaleDateString('zh-HK', { timeZone: 'Asia/Hong_Kong' })}`
+          : null,
+        line.location ? `地點 ${line.location}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+      return [
+        meta ? `${line.description}\n${meta}` : line.description,
+        String(line.quantity),
+        formatHkd(line.unitPrice),
+        formatHkd(line.amount),
+      ]
+    }),
     styles: { fontSize: 9, cellPadding: 2 },
     headStyles: { fillColor: [24, 24, 27], textColor: 255 },
     margin: { left: margin, right: margin },
