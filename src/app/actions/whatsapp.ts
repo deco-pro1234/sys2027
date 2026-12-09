@@ -16,6 +16,7 @@ import { normalizePhoneDigits } from '@/lib/whatsapp/actor'
 import { normalizeGroupJid } from '@/lib/whatsapp/group-jid'
 import { upsertGroupTarget } from '@/lib/whatsapp/ops-routing'
 import { trySyncRoutingToGateway } from '@/lib/whatsapp/targets'
+import { requireModule } from '@/lib/modules'
 
 function resolveTestDestination(kind: string, rawTo: string) {
   const trimmed = String(rawTo || '').trim()
@@ -34,6 +35,7 @@ function resolveTestDestination(kind: string, rawTo: string) {
 
 export async function syncWhatsAppRoutingAction() {
   const session = await requireSession()
+  await requireModule('whatsapp')
   requireCapability(session, 'manageWhatsApp')
   const result = await trySyncRoutingToGateway()
   revalidatePath('/settings/whatsapp')
@@ -43,6 +45,7 @@ export async function syncWhatsAppRoutingAction() {
 /** Save company-wide default WhatsApp group (大眾群) from Settings → WhatsApp. */
 export async function saveWhatsAppDefaultGroupAction(formData: FormData) {
   const session = await requireSession()
+  await requireModule('whatsapp')
   requireCapability(session, 'manageWhatsApp')
 
   await prisma.companyProfile.upsert({
@@ -80,6 +83,7 @@ export async function saveWhatsAppDefaultGroupAction(formData: FormData) {
 
 export async function probeWhatsAppGatewayAction() {
   const session = await requireSession()
+  await requireModule('whatsapp')
   requireCapability(session, 'manageWhatsApp')
 
   const baseUrl = process.env.WA_GATEWAY_BASE_URL || 'https://wa-bot-2424242.up.railway.app'
@@ -123,6 +127,7 @@ export async function probeWhatsAppGatewayAction() {
 /** Ops test: enqueue one outbound text to a group JID or phone via Gateway. */
 export async function sendWhatsAppTestMessageAction(formData: FormData) {
   const session = await requireSession()
+  await requireModule('whatsapp')
   requireCapability(session, 'manageWhatsApp')
 
   if (!process.env.WA_PROJECT_TOKEN?.trim()) {

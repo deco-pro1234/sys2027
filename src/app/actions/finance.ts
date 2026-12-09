@@ -23,6 +23,7 @@ import {
   normalizeCompanyName,
 } from '@/lib/customer-ar'
 import type { LedgerType, ReceivableStatus } from '@prisma/client'
+import { requireModule } from '@/lib/modules'
 
 function receivableStatusAfterPaid(amount: number, paidAmount: number): ReceivableStatus {
   if (paidAmount <= 0) return 'DUE'
@@ -67,6 +68,7 @@ export async function updateReceivableDueDate(
   dueDateRaw: string | null
 ) {
   const session = await requireSession()
+  await requireModule('finance')
   requireCapability(session, 'manageFinance')
 
   const existing = await prisma.receivable.findFirst({
@@ -97,6 +99,7 @@ export async function updateReceivableDueDate(
 /** Record a Payment against a Receivable and mirror cash into Ledger INCOME. */
 export async function recordPayment(projectId: string, receivableId: string, formData: FormData) {
   const session = await requireSession()
+  await requireModule('finance')
   const amount = Number(formData.get('amount'))
   await recordPaymentForActor(session, {
     projectId,
@@ -139,6 +142,7 @@ export async function recordPayment(projectId: string, receivableId: string, for
  */
 export async function createPaymentBatch(formData: FormData) {
   const session = await requireSession()
+  await requireModule('finance')
   requireCapability(session, 'manageFinance')
 
   const amount = roundMoney(Number(formData.get('amount')))
@@ -273,6 +277,7 @@ export async function createPaymentBatch(formData: FormData) {
  */
 export async function createLedgerEntry(formData: FormData) {
   const session = await requireSession()
+  await requireModule('finance')
   requireCanCreateLedger(session)
 
   const typeRaw = String(formData.get('type') || '').trim().toUpperCase()
@@ -394,6 +399,7 @@ export async function createLedgerEntry(formData: FormData) {
  */
 export async function markLedgerPayablePaid(ledgerEntryId: string, formData: FormData) {
   const session = await requireSession()
+  await requireModule('finance')
   requireCanCreateLedger(session)
 
   const existing = await prisma.ledgerEntry.findUnique({ where: { id: ledgerEntryId } })
@@ -440,6 +446,7 @@ export async function markLedgerPayablePaid(ledgerEntryId: string, formData: For
 
 export async function deleteLedgerAttachment(ledgerEntryId: string, attachmentId: string) {
   const session = await requireSession()
+  await requireModule('finance')
   requireCanCreateLedger(session)
 
   const existing = await prisma.attachment.findFirst({

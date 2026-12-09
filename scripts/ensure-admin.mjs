@@ -29,6 +29,19 @@ async function main() {
   })
 
   console.log(`[ensure-admin] OK id=${admin.id} email=${admin.email}`)
+
+  const platformEmail = String(process.env.PLATFORM_ADMIN_EMAIL || '')
+    .trim()
+    .toLowerCase()
+  if (platformEmail) {
+    const result = await prisma.user.updateMany({
+      where: { email: platformEmail, isPlatformAdmin: false },
+      data: { isPlatformAdmin: true },
+    })
+    if (result.count > 0) {
+      console.log(`[ensure-admin] marked platform admin: ${platformEmail}`)
+    }
+  }
 }
 
 main()

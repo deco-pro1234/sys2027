@@ -1,4 +1,5 @@
 import type { SessionUser } from '@/lib/auth'
+import type { ModuleId } from '@/lib/modules/catalog'
 import type { Capability } from '@/lib/roles'
 import type { WhatsAppPillar } from '@/lib/whatsapp/pillars'
 
@@ -67,6 +68,8 @@ export type WhatsAppSkill = {
   pillar: WhatsAppPillar
   /** Capability checked before prepare/execute — same matrix as web UI */
   capability: Capability | null
+  /** Business module required in addition to WhatsApp channel being on */
+  moduleId?: ModuleId | null
   label: string
   /**
    * Short codes users can type instead of the full Chinese command.

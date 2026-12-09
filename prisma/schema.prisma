@@ -107,6 +107,8 @@ model User {
    * 管理員可於用戶設定逐人關閉。應收「登記收款」仍只限財務／管理員。
    */
   canCreateLedgerEntries Boolean @default(true)
+  /** 平台營運 Super Admin（離線開通板塊）；與公司 ADMIN 分開 */
+  isPlatformAdmin Boolean @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -122,6 +124,8 @@ model User {
   paymentBatches    PaymentBatch[]
   changeOrders      ChangeOrder[]        @relation("ChangeOrderCreator")
   opsInteractionLogs OpsInteractionLog[]
+  moduleEntitlementsUpdated ModuleEntitlement[] @relation("ModuleEntitlementUpdater")
+  moduleEntitlementAudits   ModuleEntitlementAudit[] @relation("ModuleEntitlementAuditor")
 }
 
 /** 聯絡人／客戶（含公司資料，供文件套用） */
@@ -724,4 +728,37 @@ model OpsReviewReport {
 
   @@index([periodStart, periodEnd])
   @@index([generatedAt])
+}
+
+/** 實例級板塊開通（離線付費；Super Admin 管理） */
+model ModuleEntitlement {
+  id          String    @id @default(uuid())
+  moduleId    String    @unique
+  enabled     Boolean   @default(true)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  note        String?
+  updatedById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  updatedBy User? @relation("ModuleEntitlementUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([enabled, endsAt])
+}
+
+model ModuleEntitlementAudit {
+  id         String   @id @default(uuid())
+  moduleId   String
+  action     String
+  beforeJson Json?
+  afterJson  Json?
+  note       String?
+  actorId    String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("ModuleEntitlementAuditor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([moduleId, createdAt])
+  @@index([createdAt])
 }

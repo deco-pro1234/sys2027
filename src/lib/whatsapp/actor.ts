@@ -43,6 +43,9 @@ export async function resolveWhatsAppActor(senderPhone: string | null | undefine
       name: user.name,
       role: user.role,
       canCreateLedgerEntries: user.canCreateLedgerEntries ?? true,
+      isPlatformAdmin: Boolean(
+        (user as { isPlatformAdmin?: boolean }).isPlatformAdmin
+      ),
     },
   }
 }

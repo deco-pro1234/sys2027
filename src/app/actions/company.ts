@@ -95,6 +95,8 @@ export async function saveCompanyProfile(formData: FormData) {
 /** Finance-level: edit Ledger income/expense category lists only. */
 export async function saveLedgerCategories(formData: FormData) {
   const session = await requireSession()
+  const { requireModule } = await import('@/lib/modules')
+  await requireModule('finance')
   requireCapability(session, 'manageFinance')
   await ensureCompany()
 

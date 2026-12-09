@@ -17,6 +17,8 @@ function envSet(name: string) {
 }
 
 export default async function WhatsAppSettingsPage() {
+  const { assertModulePage } = await import('@/lib/modules/guard')
+  await assertModulePage('whatsapp')
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
   if (!can(session, 'manageWhatsApp')) redirect('/')

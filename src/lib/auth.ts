@@ -14,6 +14,8 @@ export type SessionUser = {
   role: UserRole
   /** Refreshed from DB on getSession so admin toggles apply without re-login. */
   canCreateLedgerEntries: boolean
+  /** Platform Super Admin — module entitlements; refreshed from DB. */
+  isPlatformAdmin: boolean
 }
 
 function secretKey() {
@@ -83,6 +85,7 @@ export async function getSession(): Promise<SessionUser | null> {
     }
 
     let canCreateLedgerEntries = true
+    let isPlatformAdmin = false
     let email = payload.email
     let name = payload.name
     let role = normalizeRole(payload.role)
@@ -95,6 +98,7 @@ export async function getSession(): Promise<SessionUser | null> {
           name: true,
           role: true,
           canCreateLedgerEntries: true,
+          isPlatformAdmin: true,
         },
       })
       if (!row) return null
@@ -102,9 +106,11 @@ export async function getSession(): Promise<SessionUser | null> {
       name = row.name
       role = row.role
       canCreateLedgerEntries = row.canCreateLedgerEntries
+      isPlatformAdmin = Boolean(row.isPlatformAdmin)
     } catch {
-      // Column may be missing before migration; default allow ledger.
+      // Columns may be missing before migration; default allow ledger / not platform admin.
       canCreateLedgerEntries = true
+      isPlatformAdmin = false
     }
 
     return {
@@ -113,6 +119,7 @@ export async function getSession(): Promise<SessionUser | null> {
       name,
       role,
       canCreateLedgerEntries,
+      isPlatformAdmin,
     }
   } catch {
     return null
@@ -136,6 +143,9 @@ export async function loginWithPassword(email: string, password: string) {
     name: user.name,
     role: user.role,
     canCreateLedgerEntries: user.canCreateLedgerEntries ?? true,
+    isPlatformAdmin: Boolean(
+      (user as { isPlatformAdmin?: boolean }).isPlatformAdmin
+    ),
   })
   return { ok: true as const }
 }
