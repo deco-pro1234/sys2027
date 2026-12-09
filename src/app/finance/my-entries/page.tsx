@@ -5,6 +5,7 @@ import { canCreateLedger } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd, roundMoney } from '@/lib/money'
 import { formatHkDate, hkStartOfDay } from '@/lib/working-days'
+import AuditExportButton from '@/components/AuditExportButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -130,6 +131,10 @@ export default async function MyLedgerEntriesPage({
           >
             產生列表
           </Link>
+          <AuditExportButton
+            scope="my"
+            params={{ mode: 'range', from: fromInput, to: toInput }}
+          />
         </div>
       </div>
 

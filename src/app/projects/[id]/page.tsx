@@ -26,6 +26,7 @@ import { listOpenPayables, sumOpenPayables } from '@/lib/accounts-payable'
 import ProjectBillingProgress, { sumQuoteLines } from '@/components/ProjectBillingProgress'
 import ProjectStatusPanel from '@/components/ProjectStatusPanel'
 import { formatHkDate } from '@/lib/working-days'
+import { hkParts } from '@/lib/schedule-hub'
 import { resolveLedgerCategoryTree } from '@/lib/ledger-categories'
 import { resolveLedgerPaymentMethods } from '@/lib/ledger-payment-methods'
 import {
@@ -131,6 +132,7 @@ export default async function ProjectDetailPage({
   const paidTotal = project.receivables.reduce((s, r) => s + r.paidAmount, 0)
   const canUpdate = can(session, 'updateProjectLog')
   const canSeePnl = can(session, 'viewFinance')
+  const reportYear = hkParts(new Date()).year
   const canSeeReceivables = canViewProjectReceivables(session, project.ownerId)
   const canManageFinance = can(session, 'manageFinance')
   const canLedger = canCreateLedger(session)
@@ -411,15 +413,23 @@ export default async function ProjectDetailPage({
                 <div>
                   <h2 className="text-sm font-semibold text-zinc-900">項目財務報告</h2>
                   <p className="mt-1 text-xs text-zinc-500">
-                    彙整報價、已確認後加、應收／已收、Ledger 支出，下載 PDF 作單項目盈虧紀錄。
+                    彙整報價、已確認後加、應收／已收、Ledger 支出；可下載 PDF，或匯出本年度審計完整記錄 ZIP。
                   </p>
                 </div>
-                <Link
-                  href={`/projects/${project.id}/finance-report/print`}
-                  className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
-                >
-                  產生財務報告
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/projects/${project.id}/finance-report/print`}
+                    className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+                  >
+                    產生財務報告
+                  </Link>
+                  <a
+                    href={`/api/finance/audit-export?scope=project&projectId=${project.id}&mode=year&year=${reportYear}`}
+                    className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-900"
+                  >
+                    匯出完整記錄
+                  </a>
+                </div>
               </div>
             </section>
           ) : null}

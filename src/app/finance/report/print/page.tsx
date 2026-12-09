@@ -8,6 +8,7 @@ import {
 } from '@/lib/company-finance-report'
 import CompanyFinanceReportLive from '@/components/CompanyFinanceReportLive'
 import PrintTitle from '@/components/PrintTitle'
+import AuditExportButton from '@/components/AuditExportButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,13 +48,23 @@ export default async function CompanyFinanceReportPrintPage({
   return (
     <div className="space-y-4">
       <PrintTitle title={`公司財務報表 · ${data.periodLabel}`} />
-      <div className="no-print">
+      <div className="no-print flex flex-wrap items-start gap-2">
         <Link
           href="/finance/report"
           className="inline-flex rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-800"
         >
           ← 返回期間選擇
         </Link>
+        <AuditExportButton
+          scope="company"
+          params={{
+            mode: sp.mode,
+            year: sp.year,
+            month: sp.month,
+            from: sp.from,
+            to: sp.to,
+          }}
+        />
       </div>
       <CompanyFinanceReportLive data={data} />
     </div>

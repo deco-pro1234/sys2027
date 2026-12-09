@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { hkParts } from '@/lib/schedule-hub'
+import AuditExportFormButtons from '@/components/AuditExportFormButtons'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +21,7 @@ export default async function CompanyFinanceReportFilterPage() {
         <div>
           <h1 className="text-xl font-semibold text-zinc-900">公司財務報表</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            按月／年／自訂期間彙總全部 Ledger（項目＋公司恆常），可產生 PDF。
+            按月／年／自訂期間彙總全部 Ledger（項目＋公司恆常）；可列印 PDF，或匯出審計用完整記錄 ZIP。
           </p>
         </div>
         <Link
@@ -67,12 +68,7 @@ export default async function CompanyFinanceReportFilterPage() {
               ))}
             </select>
           </label>
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white"
-          >
-            產生報表
-          </button>
+          <AuditExportFormButtons scope="company" />
         </form>
 
         <form
@@ -96,12 +92,7 @@ export default async function CompanyFinanceReportFilterPage() {
               ))}
             </select>
           </label>
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white"
-          >
-            產生報表
-          </button>
+          <AuditExportFormButtons scope="company" />
         </form>
 
         <form
@@ -129,12 +120,7 @@ export default async function CompanyFinanceReportFilterPage() {
               className="w-full rounded-xl border border-zinc-200 px-3 py-2"
             />
           </label>
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white"
-          >
-            產生報表
-          </button>
+          <AuditExportFormButtons scope="company" />
         </form>
       </div>
     </div>
