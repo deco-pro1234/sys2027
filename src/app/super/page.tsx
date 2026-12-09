@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import {
+  diagnosePlatformAdminAccess,
   ensurePlatformAdminFromEnv,
   tryBootstrapPlatformAdmin,
 } from '@/lib/modules/guard'
@@ -55,12 +56,14 @@ function SetupPanel({
   role,
   envEmail,
   reason,
+  diagnose,
 }: {
   email: string
   name: string
   role: string
   envEmail: string
   reason?: string
+  diagnose: Awaited<ReturnType<typeof diagnosePlatformAdminAccess>>
 }) {
   const hint = reasonText(reason)
   return (
@@ -97,7 +100,7 @@ function SetupPanel({
 
         <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm leading-6 text-zinc-700">
           <li>
-            到 Railway → Variables，新增：
+            到 Railway → <strong>Web 服務</strong>（唔係 Postgres）→ Variables，設：
             <code className="mx-1 rounded bg-zinc-100 px-1.5 py-0.5 text-xs">
               PLATFORM_ADMIN_EMAIL
             </code>
@@ -105,9 +108,8 @@ function SetupPanel({
             <code className="mx-1 break-all rounded bg-zinc-100 px-1.5 py-0.5 text-xs">
               {email}
             </code>
-            （必須與上方登入電郵完全相同）
           </li>
-          <li>儲存後 Redeploy／重啟服務。</li>
+          <li>儲存後按 Redeploy（改變數後一定要重新部署）。</li>
           <li>回到此頁按「啟用／重新檢查」。</li>
         </ol>
 
@@ -122,6 +124,15 @@ function SetupPanel({
             目前環境尚未偵測到 PLATFORM_ADMIN_EMAIL。若你是此實例第一位公司 ADMIN，也可直接按下方按鈕嘗試啟用。
           </p>
         )}
+
+        <div className="mt-4 rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2 font-mono text-[11px] leading-5 text-zinc-600">
+          <div>envSet: {String(diagnose.envSet)}</div>
+          <div>envMatchesLogin: {String(diagnose.envMatchesLogin)}</div>
+          <div>columnOk: {String(diagnose.columnOk)}</div>
+          <div>dbFlag: {String(diagnose.dbFlag)}</div>
+          <div>platformAdminCount: {diagnose.platformAdminCount}</div>
+          {diagnose.dbError ? <div>dbError: {diagnose.dbError}</div> : null}
+        </div>
 
         <form action={claimPlatformAdminAccess} className="mt-5">
           <button
@@ -156,6 +167,8 @@ export default async function SuperAdminPage({
     const envEmail = String(process.env.PLATFORM_ADMIN_EMAIL || '')
       .trim()
       .toLowerCase()
+      .replace(/^["']|["']$/g, '')
+    const diagnose = await diagnosePlatformAdminAccess(again)
     return (
       <SetupPanel
         email={session.email}
@@ -163,6 +176,7 @@ export default async function SuperAdminPage({
         role={session.role}
         envEmail={envEmail}
         reason={params.reason}
+        diagnose={diagnose}
       />
     )
   }
