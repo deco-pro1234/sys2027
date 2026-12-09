@@ -10,6 +10,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: '請輸入電郵與密碼' }, { status: 400 })
   }
   try {
+    const { ensurePlatformAdminFromEnv } = await import('@/lib/modules/guard')
+    await ensurePlatformAdminFromEnv()
     const result = await loginWithPassword(email, password)
     if (!result.ok) {
       const userCount = await prisma.user.count().catch(() => -1)

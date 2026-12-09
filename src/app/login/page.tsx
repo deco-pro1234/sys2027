@@ -1,11 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import Image from 'next/image'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [email, setEmail] = useState('admin@example.com')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -26,7 +27,10 @@ export default function LoginPage() {
         setError(data.error || '登入失敗')
         return
       }
-      router.push('/')
+      const nextRaw = searchParams.get('next') || '/'
+      const next =
+        nextRaw.startsWith('/') && !nextRaw.startsWith('//') ? nextRaw : '/'
+      router.push(next)
       router.refresh()
     } catch {
       setError('網絡錯誤')
@@ -87,5 +91,13 @@ export default function LoginPage() {
         </button>
       </form>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-md p-6 text-sm text-zinc-500">載入中…</div>}>
+      <LoginForm />
+    </Suspense>
   )
 }
