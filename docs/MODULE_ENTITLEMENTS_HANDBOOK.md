@@ -84,10 +84,10 @@
 
 ### 4.2 Platform Admin
 
-- **推薦第一版：** `User.isPlatformAdmin Boolean @default(false)`（只加欄）。
-- 或新增 role `PLATFORM_ADMIN`（需評估對現有 `UserRole` 的影響，較易牽連）。
-- 僅 `isPlatformAdmin` 可進入 `/super`。
-- 首個帳號：用環境變數 `PLATFORM_ADMIN_EMAIL` 在 seed／啟動時標記**指定**現有用戶；不批次改其他用戶。
+- **現行：** 獨立入口 `/super/login`，與公司 `User` 帳號分離。
+- 環境變數 `PLATFORM_ADMIN_TOKEN`（或 `SUPER_ADMIN_PASSWORD`，≥8 字元）驗證後寫入獨立 cookie `sys2027_platform`。
+- 進入 `/super` 只檢查平台 cookie，不要求系統內已有用戶。
+- `User.isPlatformAdmin` 欄位保留（加性、兼容舊部署），但不再作為 `/super` 閘門。
 
 ### 4.3 生效規則
 
@@ -111,10 +111,10 @@ canUse(feature) =
 
 ### 5.1 入口
 
-- 路徑：`/super`（或 `/platform`；手冊統一用 `/super`）。
+- 路徑：`/super`；登入：`/super/login`。
 - **不**出現在普通 `AppNav`。
-- 未授權訪問：403 或 404（不提示存在）。
-- Session 可重用；額外校驗 `isPlatformAdmin`。
+- 未登入平台 session → 導向 `/super/login`。
+- 與公司員工 session（`sys2027_session`）分開。
 
 ### 5.2 功能
 
@@ -209,7 +209,7 @@ canUse(feature) =
 | `finance`＋`quotes-ops` | 可接單；WA 視開關 |
 | `whatsapp` 開、業務關 | skills 空或提示 |
 | 板塊過期 | 等同關閉 |
-| 非 platform admin 訪 `/super` | 拒絕 |
+| 未持平台 cookie 訪 `/super` | 導向 `/super/login` |
 | 接單／收款／OCR 快樂路徑（已開通） | 與改前一致 |
 
 ---
@@ -218,7 +218,7 @@ canUse(feature) =
 
 1. 客戶線下付款／簽約  
 2. 核對公司與部署實例  
-3. `PLATFORM_ADMIN` 登入 `/super`  
+3. 以 `PLATFORM_ADMIN_TOKEN` 於 `/super/login` 進入 `/super`  
 4. 勾選板塊、設 `endsAt`、填備註、儲存  
 5. 通知客戶；續約改 `endsAt`；停用關 `enabled` 或提前到期  
 

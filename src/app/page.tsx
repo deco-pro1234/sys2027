@@ -45,11 +45,6 @@ export default async function HomePage({
     { href: '/schedule', label: '工作排程總覽', show: can(session, 'viewProjects') },
     { href: '/finance', label: '財務', show: can(session, 'viewFinance') },
     { href: '/settings', label: '設定', show: canAccessSettings(session) },
-    {
-      href: '/super',
-      label: '板塊開通',
-      show: Boolean(session?.isPlatformAdmin || session?.role === 'ADMIN'),
-    },
   ].filter((item) => {
     if (!item.show) return false
     const mod = shortcutModule(item.href)

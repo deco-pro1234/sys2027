@@ -1,17 +1,23 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { getSession } from '@/lib/auth'
-import { tryBootstrapPlatformAdmin } from '@/lib/modules/guard'
+import {
+  clearPlatformSession,
+  createPlatformSession,
+  verifyPlatformAdminToken,
+} from '@/lib/platform-auth'
 
-/** Logged-in user requests Super Admin access (env match or first ADMIN claim). */
-export async function claimPlatformAdminAccess() {
-  const session = await getSession().catch(() => null)
-  if (!session) redirect('/login?next=/super')
-
-  const result = await tryBootstrapPlatformAdmin(session)
-  if (result.ok) {
-    redirect('/super')
+export async function loginPlatformAdmin(formData: FormData) {
+  const token = String(formData.get('token') || '')
+  const result = verifyPlatformAdminToken(token)
+  if (!result.ok) {
+    redirect(`/super/login?error=${encodeURIComponent(result.error)}`)
   }
-  redirect(`/super?need=access&reason=${encodeURIComponent(result.reason)}`)
+  await createPlatformSession('super')
+  redirect('/super')
+}
+
+export async function logoutPlatformAdmin() {
+  await clearPlatformSession()
+  redirect('/super/login')
 }

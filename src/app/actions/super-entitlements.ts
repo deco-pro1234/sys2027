@@ -9,7 +9,7 @@ import {
   isModuleId,
   type ModuleId,
 } from '@/lib/modules'
-import { requirePlatformAdmin, ensurePlatformAdminFromEnv } from '@/lib/modules/guard'
+import { requirePlatformAdmin } from '@/lib/modules/guard'
 import { parseHkDateInput } from '@/lib/hk-date-input'
 
 function parseOptionalDate(raw: FormDataEntryValue | null) {
@@ -33,9 +33,8 @@ function snapshot(row: {
 }
 
 export async function applyEntitlementPreset(preset: 'finance-only' | 'finance-ops' | 'all') {
-  await ensurePlatformAdminFromEnv()
-  const session = await requirePlatformAdmin()
-  await ensureEntitlementRowsSeeded(session.userId)
+  await requirePlatformAdmin()
+  await ensureEntitlementRowsSeeded(null)
 
   const enabledSet =
     preset === 'all'
@@ -53,12 +52,12 @@ export async function applyEntitlementPreset(preset: 'finance-only' | 'finance-o
         moduleId: def.id,
         enabled,
         note: `預設組合：${preset}`,
-        updatedById: session.userId,
+        updatedById: null,
       },
       update: {
         enabled,
         note: `預設組合：${preset}`,
-        updatedById: session.userId,
+        updatedById: null,
       },
     })
     await prisma.moduleEntitlementAudit.create({
@@ -68,7 +67,7 @@ export async function applyEntitlementPreset(preset: 'finance-only' | 'finance-o
         beforeJson: before ? snapshot(before) : undefined,
         afterJson: snapshot(updated),
         note: preset,
-        actorId: session.userId,
+        actorId: null,
       },
     })
   }
@@ -79,15 +78,16 @@ export async function applyEntitlementPreset(preset: 'finance-only' | 'finance-o
 }
 
 export async function updateModuleEntitlement(formData: FormData) {
-  await ensurePlatformAdminFromEnv()
-  const session = await requirePlatformAdmin()
-  await ensureEntitlementRowsSeeded(session.userId)
+  await requirePlatformAdmin()
+  await ensureEntitlementRowsSeeded(null)
 
   const moduleIdRaw = String(formData.get('moduleId') || '').trim()
   if (!isModuleId(moduleIdRaw)) throw new Error('無效模組')
   const moduleId = moduleIdRaw
 
-  const enabled = String(formData.get('enabled') || '') === 'on' || String(formData.get('enabled') || '') === 'true'
+  const enabled =
+    String(formData.get('enabled') || '') === 'on' ||
+    String(formData.get('enabled') || '') === 'true'
   const startsAt = parseOptionalDate(formData.get('startsAt'))
   const endsAt = parseOptionalDate(formData.get('endsAt'))
   const note = String(formData.get('note') || '').trim() || null
@@ -105,14 +105,14 @@ export async function updateModuleEntitlement(formData: FormData) {
       startsAt,
       endsAt,
       note,
-      updatedById: session.userId,
+      updatedById: null,
     },
     update: {
       enabled,
       startsAt,
       endsAt,
       note,
-      updatedById: session.userId,
+      updatedById: null,
     },
   })
 
@@ -123,7 +123,7 @@ export async function updateModuleEntitlement(formData: FormData) {
       beforeJson: before ? snapshot(before) : undefined,
       afterJson: snapshot(updated),
       note,
-      actorId: session.userId,
+      actorId: null,
     },
   })
 

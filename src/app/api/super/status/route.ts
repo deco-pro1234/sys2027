@@ -1,46 +1,24 @@
 import { NextResponse } from 'next/server'
-import { getSession } from '@/lib/auth'
 import {
-  diagnosePlatformAdminAccess,
-  ensurePlatformAdminFromEnv,
-  tryBootstrapPlatformAdmin,
-} from '@/lib/modules/guard'
+  getPlatformSession,
+  isPlatformTokenConfigured,
+} from '@/lib/platform-auth'
 
 export const dynamic = 'force-dynamic'
 
-/**
- * Logged-in ADMIN diagnostic for Super Admin bootstrap.
- * Open while logged in: /api/super/status
- */
+/** Public-ish health for Super token login (does not reveal the token). */
 export async function GET() {
-  const session = await getSession().catch(() => null)
-  if (!session) {
-    return NextResponse.json({ ok: false, error: 'not_logged_in' }, { status: 401 })
-  }
-  if (session.role !== 'ADMIN' && !session.isPlatformAdmin) {
-    return NextResponse.json({ ok: false, error: 'forbidden' }, { status: 403 })
-  }
-
-  await ensurePlatformAdminFromEnv()
-  if (!session.isPlatformAdmin) {
-    await tryBootstrapPlatformAdmin(session)
-  }
-
-  const again = await getSession().catch(() => null)
-  const diag = await diagnosePlatformAdminAccess(again || session)
-
+  const session = await getPlatformSession()
   return NextResponse.json({
     ok: true,
-    canOpenSuper: Boolean(again?.isPlatformAdmin || diag.dbFlag),
-    diagnose: diag,
-    hint: !diag.columnOk
-      ? '資料庫缺 isPlatformAdmin 欄（migration 未完成）。請確認 Railway 用 npm run start:prod。'
-      : diag.dbFlag
-        ? '已是 Super Admin，請直接開 /super。'
-        : !diag.envSet
-          ? '未讀到 PLATFORM_ADMIN_EMAIL。請確認加在 Web service（唔係 Postgres），並 Redeploy。'
-          : !diag.envMatchesLogin
-            ? `環境變數電郵（${diag.envEmail}）與登入電郵（${diag.loginEmail}）不一致。`
-            : '環境變數已對上但旗標仍為 false，請 Redeploy 後再開 /super。',
+    tokenConfigured: isPlatformTokenConfigured(),
+    loggedIn: Boolean(session),
+    loginUrl: '/super/login',
+    panelUrl: '/super',
+    hint: !isPlatformTokenConfigured()
+      ? '在 Railway Web Variables 設定 PLATFORM_ADMIN_TOKEN（≥8 字元）後 Redeploy，再開 /super/login'
+      : session
+        ? '已登入 Super，可開 /super'
+        : '請開啟 /super/login 輸入 token',
   })
 }
