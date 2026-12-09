@@ -8,6 +8,7 @@ import {
   LedgerPendingAttachments,
   uploadLedgerAttachments,
 } from '@/components/LedgerAttachmentFields'
+import LedgerVoidButton from '@/components/LedgerVoidButton'
 import { formatHkd } from '@/lib/money'
 import type { OpenPayableRow } from '@/lib/accounts-payable'
 
@@ -118,18 +119,21 @@ export default function FinancePayablesPanel({
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="font-semibold text-zinc-900">{formatHkd(row.amount)}</div>
                     {canManage ? (
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() => {
-                          setError('')
-                          setProofFiles([])
-                          setPayingId(paying ? null : row.id)
-                        }}
-                        className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold text-zinc-800"
-                      >
-                        {paying ? '取消' : '標為已付'}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => {
+                            setError('')
+                            setProofFiles([])
+                            setPayingId(paying ? null : row.id)
+                          }}
+                          className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold text-zinc-800"
+                        >
+                          {paying ? '取消' : '標為已付'}
+                        </button>
+                        {!paying ? <LedgerVoidButton ledgerEntryId={row.id} compact /> : null}
+                      </>
                     ) : null}
                   </div>
                 </div>

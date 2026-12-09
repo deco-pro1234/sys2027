@@ -105,9 +105,11 @@ export const projectFinanceReportSkill: WhatsAppSkill = {
         changeOrders: { where: { status: 'CONFIRMED' }, orderBy: { createdAt: 'asc' } },
         receivables: {
           orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
-          include: { payments: { orderBy: { paidAt: 'asc' } } },
+          include: {
+            payments: { where: { voidedAt: null }, orderBy: { paidAt: 'asc' } },
+          },
         },
-        ledgerEntries: { orderBy: { date: 'asc' } },
+        ledgerEntries: { where: { voidedAt: null }, orderBy: { date: 'asc' } },
       },
     })
     if (!project) {

@@ -150,6 +150,8 @@ export default async function ProjectDetailPage({
       note: e.note,
       isPayable: e.isPayable,
       payablePaidAtLabel: e.payablePaidAt ? formatHkDate(e.payablePaidAt) : null,
+      voidedAtLabel: e.voidedAt ? formatHkDate(e.voidedAt) : null,
+      voidReason: e.voidReason,
       attachments: e.attachments.map((a) => ({
         id: a.id,
         fileUrl: a.fileUrl,

@@ -50,6 +50,7 @@ async function collectArApSnapshot() {
     }),
     prisma.ledgerEntry.findMany({
       where: {
+        voidedAt: null,
         type: 'EXPENSE',
         isPayable: true,
         payablePaidAt: null,

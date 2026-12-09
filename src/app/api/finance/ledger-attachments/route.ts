@@ -54,6 +54,7 @@ export async function POST(request: Request) {
       include: { _count: { select: { attachments: true } } },
     })
     if (!entry) return bad('收支紀錄不存在', 404)
+    if (entry.voidedAt) return bad('此帳目已撤銷，無法上傳附件', 400)
 
     const uploads: Array<{ buffer: Buffer; displayName: string; originalName: string }> = []
     for (const file of body.files || []) {

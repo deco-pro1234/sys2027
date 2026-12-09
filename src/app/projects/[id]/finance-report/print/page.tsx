@@ -40,10 +40,10 @@ export default async function ProjectFinanceReportPrintPage({
       receivables: {
         orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
         include: {
-          payments: { orderBy: { paidAt: 'asc' } },
+          payments: { where: { voidedAt: null }, orderBy: { paidAt: 'asc' } },
         },
       },
-      ledgerEntries: { orderBy: { date: 'asc' } },
+      ledgerEntries: { where: { voidedAt: null }, orderBy: { date: 'asc' } },
     },
   })
   if (!project) notFound()
