@@ -212,6 +212,11 @@ model CompanyProfile {
    */
   ledgerExpenseCategories String?
   /**
+   * Ledger／收款共用「付款方式」選單（每行一項）。留空則用系統預設。
+   * 入帳後可補填／修改；不放在新建入帳主表單。
+   */
+  ledgerPaymentMethods String?
+  /**
    * WhatsApp 大眾群組 JID（…@g.us）。項目未綁專屬群時，營運提醒 fallback 至此。
    */
   whatsappDefaultGroupJid String?
@@ -519,6 +524,10 @@ model LedgerEntry {
   /** 簡述款項來歷／名目（與備註分開；AI 建議約 15 字內） */
   content     String?
   note        String?
+  /**
+   * 付款／收款方式（結算資料）。入帳後可補填或修改；不計入盈虧鎖定欄。
+   */
+  paymentMethod String?
   projectId   String?
   /**
    * 收入且掛項目：沖減應收（FIFO 寫 Payment）。

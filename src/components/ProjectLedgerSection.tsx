@@ -9,6 +9,7 @@ import {
 import LedgerEntryUpdatesPanel, {
   type LedgerEntryUpdateView,
 } from '@/components/LedgerEntryUpdatesPanel'
+import LedgerPaymentMethodField from '@/components/LedgerPaymentMethodField'
 import LedgerVoidButton from '@/components/LedgerVoidButton'
 import { applyLedgerOcrFields } from '@/app/actions/finance'
 import type { LedgerCategoryNode } from '@/lib/ledger-categories'
@@ -22,6 +23,7 @@ export type ProjectLedgerRow = {
   category: string | null
   content: string | null
   note: string | null
+  paymentMethod: string | null
   isPayable?: boolean
   payablePaidAtLabel?: string | null
   voidedAtLabel?: string | null
@@ -39,6 +41,7 @@ export default function ProjectLedgerSection({
   expenseCategoryTree,
   entries,
   aiModuleActive = true,
+  paymentMethodOptions = [],
 }: {
   projectId: string
   projectCode: string
@@ -48,6 +51,7 @@ export default function ProjectLedgerSection({
   expenseCategoryTree: LedgerCategoryNode[]
   entries: ProjectLedgerRow[]
   aiModuleActive?: boolean
+  paymentMethodOptions?: string[]
 }) {
   const projects: LedgerProjectOption[] = [
     { id: projectId, code: projectCode, title: projectTitle },
@@ -115,6 +119,12 @@ export default function ProjectLedgerSection({
                     {e.note ? ` · ${e.note}` : ''}
                     {e.voidReason ? ` · 原因：${e.voidReason}` : ''}
                   </div>
+                  <LedgerPaymentMethodField
+                    ledgerEntryId={e.id}
+                    value={e.paymentMethod}
+                    options={paymentMethodOptions}
+                    canManage={canManage && !voided}
+                  />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className={`font-semibold text-zinc-900 ${voided ? 'line-through' : ''}`}>

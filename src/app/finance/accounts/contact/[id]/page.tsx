@@ -2,7 +2,9 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
+import { prisma } from '@/lib/prisma'
 import { loadContactArStatement } from '@/lib/customer-ar'
+import { resolveLedgerPaymentMethods } from '@/lib/ledger-payment-methods'
 import CustomerArPanel from '@/components/CustomerArPanel'
 import PaymentBatchForm from '@/components/PaymentBatchForm'
 
@@ -22,6 +24,8 @@ export default async function FinanceContactArPage({
   if (!data) notFound()
 
   const canCollect = can(session, 'manageFinance')
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const paymentMethodOptions = resolveLedgerPaymentMethods(company)
   const formProjects = data.projects.map((p) => ({
     projectId: p.projectId,
     code: p.code,
@@ -65,7 +69,11 @@ export default async function FinanceContactArPage({
             客戶常付整數、跨多項目一次過付。可 FIFO 或人手分到期數。
           </p>
           <div className="mt-3">
-            <PaymentBatchForm projects={formProjects} payerCustomerId={id} />
+            <PaymentBatchForm
+              projects={formProjects}
+              payerCustomerId={id}
+              paymentMethodOptions={paymentMethodOptions}
+            />
           </div>
         </section>
       ) : null}

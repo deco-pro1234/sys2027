@@ -125,6 +125,40 @@ export async function saveLedgerCategories(formData: FormData) {
   revalidatePath('/projects')
 }
 
+/** Finance-level: editable payment-method option list (shared by ledger / collections). */
+export async function saveLedgerPaymentMethods(formData: FormData) {
+  const session = await requireSession()
+  const { requireModule } = await import('@/lib/modules')
+  await requireModule('finance')
+  requireCapability(session, 'manageFinance')
+  await ensureCompany()
+
+  const {
+    parsePaymentMethodList,
+    serializePaymentMethodList,
+    DEFAULT_LEDGER_PAYMENT_METHODS,
+  } = await import('@/lib/ledger-payment-methods')
+
+  const parsed = parsePaymentMethodList(String(formData.get('ledgerPaymentMethods') || ''))
+  const list = parsed.length > 0 ? parsed : [...DEFAULT_LEDGER_PAYMENT_METHODS]
+
+  await prisma.companyProfile.update({
+    where: { id: 'default' },
+    data: { ledgerPaymentMethods: serializePaymentMethodList(list) },
+  })
+
+  await writeAudit({
+    entityType: 'CompanyProfile',
+    entityId: 'default',
+    action: 'UPDATE',
+    summary: `更新付款方式選單（${list.length} 項）`,
+    actorId: session.userId,
+  })
+
+  revalidatePath('/finance')
+  revalidatePath('/projects')
+}
+
 export async function getCompanyProfile() {
   return ensureCompany()
 }

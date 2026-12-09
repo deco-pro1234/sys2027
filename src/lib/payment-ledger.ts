@@ -29,6 +29,8 @@ export async function createPaymentWithLedger(
   const amount = roundMoney(opts.amount)
   if (!(amount > 0)) throw new Error('收款金額須大於 0')
 
+  const paymentMethod = opts.method?.trim() || null
+
   let ledgerEntryId = opts.existingLedgerEntryId || null
   if (!ledgerEntryId) {
     const note =
@@ -42,6 +44,7 @@ export async function createPaymentWithLedger(
         category: RECEIVABLE_INCOME_CATEGORY,
         content: opts.content?.trim() || null,
         note,
+        paymentMethod,
         projectId: opts.projectId,
         reducesReceivable: true,
         createdById: opts.recordedById ?? null,
@@ -76,6 +79,7 @@ export async function createSharedCollectionLedger(
     projectId: string | null
     note?: string | null
     content?: string | null
+    method?: string | null
     recordedById?: string | null
   }
 ) {
@@ -89,6 +93,7 @@ export async function createSharedCollectionLedger(
       category: RECEIVABLE_INCOME_CATEGORY,
       content: opts.content?.trim() || null,
       note: opts.note?.trim() || '應收收款',
+      paymentMethod: opts.method?.trim() || null,
       projectId: opts.projectId,
       reducesReceivable: true,
       createdById: opts.recordedById ?? null,

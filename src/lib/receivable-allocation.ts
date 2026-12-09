@@ -55,6 +55,7 @@ export async function applyCollectionToReceivablesFifo(
       projectId: opts.projectId,
       note: opts.note,
       content: opts.content,
+      method: opts.method,
       recordedById: opts.recordedById,
     })
   }
@@ -138,6 +139,7 @@ export async function applyCollectionAcrossProjects(
     projectId: projectIds.length === 1 ? projectIds[0] : null,
     note: opts.note,
     content: opts.content,
+    method: opts.method,
     recordedById: opts.recordedById,
   })
 

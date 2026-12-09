@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPaymentBatch } from '@/app/actions/finance'
+import { PaymentMethodSelect } from '@/components/LedgerPaymentMethodField'
 import { formatHkd, roundMoney } from '@/lib/money'
 
 export type PaymentBatchProjectOption = {
@@ -26,10 +27,12 @@ export default function PaymentBatchForm({
   projects,
   payerCustomerId,
   payerCompanyName,
+  paymentMethodOptions = [],
 }: {
   projects: PaymentBatchProjectOption[]
   payerCustomerId?: string | null
   payerCompanyName?: string | null
+  paymentMethodOptions?: string[]
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
@@ -154,10 +157,11 @@ export default function PaymentBatchForm({
             className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
           />
         </label>
-        <label className="block">
-          <span className="mb-1 block text-xs text-zinc-500">方法</span>
-          <input name="method" className="w-full rounded-xl border border-zinc-200 px-3 py-2.5" />
-        </label>
+        <PaymentMethodSelect
+          name="method"
+          options={paymentMethodOptions}
+          label="付款方式"
+        />
         <label className="block">
           <span className="mb-1 block text-xs text-zinc-500">備註</span>
           <input name="note" className="w-full rounded-xl border border-zinc-200 px-3 py-2.5" />
