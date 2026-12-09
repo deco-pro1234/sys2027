@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     if (!session) return bad('未登入', 401)
     const { requireModule, ModuleDisabledError } = await import('@/lib/modules')
     try {
-      await requireModule('quotes-ops')
+      await requireModule('quotes')
       await requireModule('ai')
     } catch (e) {
       if (e instanceof ModuleDisabledError) return bad(e.message, 403)

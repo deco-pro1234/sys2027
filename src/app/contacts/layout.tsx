@@ -6,11 +6,11 @@ export default async function ContactsLayout({
 }: {
   children: React.ReactNode
 }) {
-  if (!(await isModulePageOpen('quotes-ops'))) {
+  if (!(await isModulePageOpen('quotes'))) {
     return (
       <ModuleLockedPanel
-        moduleId="quotes-ops"
-        blurb="聯絡人資料隨「報價＋項目／工作」一併開通。"
+        moduleId="quotes"
+        blurb="聯絡人隨報價板塊提供。開通「報價」後即可管理客戶聯絡資料。"
       />
     )
   }

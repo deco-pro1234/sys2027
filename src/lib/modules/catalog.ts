@@ -1,6 +1,16 @@
-export const MODULE_IDS = ['finance', 'quotes-ops', 'whatsapp', 'ai', 'entities'] as const
+export const MODULE_IDS = [
+  'finance',
+  'quotes',
+  'projects',
+  'whatsapp',
+  'ai',
+  'entities',
+] as const
 
 export type ModuleId = (typeof MODULE_IDS)[number]
+
+/** Pre-split bundle id; still read for entitlement migration / fallback. */
+export const LEGACY_QUOTES_OPS_MODULE_ID = 'quotes-ops'
 
 export type ModuleDefinition = {
   id: ModuleId
@@ -20,9 +30,14 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: 'Ledger 入帳、公司報表、應付（不含 AI／OCR 呼叫）',
   },
   {
-    id: 'quotes-ops',
-    label: '報價＋項目／工作',
-    description: '報價、接單、項目、排程、後加單、項目應收',
+    id: 'quotes',
+    label: '報價',
+    description: '報價單、聯絡人、接單確認（訂單）；不必然建立項目或應收',
+  },
+  {
+    id: 'projects',
+    label: '項目／工作',
+    description: '項目、排程、後加單、項目應收與營運日誌',
   },
   {
     id: 'whatsapp',
@@ -47,6 +62,7 @@ export function isModuleId(value: string): value is ModuleId {
 }
 
 export function moduleLabel(id: string) {
+  if (id === LEGACY_QUOTES_OPS_MODULE_ID) return '報價＋項目／工作（舊）'
   return MODULE_CATALOG.find((m) => m.id === id)?.label || id
 }
 
@@ -64,14 +80,18 @@ export function moduleForPath(pathname: string): ModuleId | null {
     pathname.startsWith('/quotes/') ||
     pathname.startsWith('/api/quotes/') ||
     pathname === '/contacts' ||
-    pathname.startsWith('/contacts/') ||
+    pathname.startsWith('/contacts/')
+  ) {
+    return 'quotes'
+  }
+  if (
     pathname === '/projects' ||
     pathname.startsWith('/projects/') ||
     pathname === '/schedule' ||
     pathname.startsWith('/schedule/') ||
     pathname.startsWith('/api/schedule/')
   ) {
-    return 'quotes-ops'
+    return 'projects'
   }
   if (
     pathname === '/settings/whatsapp' ||
@@ -96,9 +116,8 @@ export function moduleForPath(pathname: string): ModuleId | null {
 
 export function moduleForNavHref(href: string): ModuleId | null {
   if (href === '/finance') return 'finance'
-  if (href === '/quotes' || href === '/contacts' || href === '/projects' || href === '/schedule') {
-    return 'quotes-ops'
-  }
+  if (href === '/quotes' || href === '/contacts') return 'quotes'
+  if (href === '/projects' || href === '/schedule') return 'projects'
   if (href === '/entities') return 'entities'
   return null
 }

@@ -6,11 +6,11 @@ export default async function ScheduleLayout({
 }: {
   children: React.ReactNode
 }) {
-  if (!(await isModulePageOpen('quotes-ops'))) {
+  if (!(await isModulePageOpen('projects'))) {
     return (
       <ModuleLockedPanel
-        moduleId="quotes-ops"
-        blurb="工作排程總覽屬於「報價＋項目／工作」板塊。開通後即可查看與安排。"
+        moduleId="projects"
+        blurb="工作排程總覽屬於「項目／工作」板塊。開通後即可查看與安排。"
       />
     )
   }

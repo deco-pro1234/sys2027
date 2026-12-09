@@ -6,11 +6,11 @@ export default async function ProjectsLayout({
 }: {
   children: React.ReactNode
 }) {
-  if (!(await isModulePageOpen('quotes-ops'))) {
+  if (!(await isModulePageOpen('projects'))) {
     return (
       <ModuleLockedPanel
-        moduleId="quotes-ops"
-        blurb="項目與現場工作管理已在系統內提供。開通「報價＋項目／工作」後即可使用。"
+        moduleId="projects"
+        blurb="項目、排程、後加與項目應收已在系統內提供。開通「項目／工作」後即可使用；可獨立運作或由已確認訂單晉升。"
       />
     )
   }

@@ -26,7 +26,7 @@ function readContact(formData: FormData): ContactInput {
 
 export async function createContact(formData: FormData) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('quotes')
   const contact = await createContactRecord(session, readContact(formData))
   revalidatePath('/contacts')
   redirect(`/contacts/${contact.id}`)
@@ -34,7 +34,7 @@ export async function createContact(formData: FormData) {
 
 export async function updateContact(id: string, formData: FormData) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('quotes')
   await updateContactRecord(session, id, readContact(formData))
   revalidatePath('/contacts')
   revalidatePath(`/contacts/${id}`)
@@ -43,7 +43,7 @@ export async function updateContact(id: string, formData: FormData) {
 
 export async function deleteContact(id: string) {
   const session = await requireSession()
-  await requireModule('quotes-ops')
+  await requireModule('quotes')
   await deleteContactRecord(session, id)
   revalidatePath('/contacts')
   redirect('/contacts')

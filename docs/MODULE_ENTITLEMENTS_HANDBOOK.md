@@ -25,7 +25,7 @@
 |------|------|
 | 形態 | 單一 codebase、單一 DB；**功能開通**，不做多服務／多 DB 拆分 |
 | 基礎套餐 | `finance`（公司恆常收支） |
-| 伸延 | `quotes-ops`（報價＋訂單／項目／工作）→ `whatsapp`；**`ai` 為獨立付費板塊** |
+| 伸延 | `quotes`／`projects` → `whatsapp`；**`ai` 為獨立付費板塊** |
 | 收費 | 線下；**不做**網上支付通道 |
 | 開通管理 | 本專案內 **Super Admin** 控制版 |
 | 限期 | 每板塊可設 `endsAt`；過期＝未開通 |
@@ -68,17 +68,20 @@
 | moduleId | 名稱 | 涵蓋表面 |
 |----------|------|----------|
 | `finance` | 恆常收支（基礎） | `/finance/**`、公司報表、應付；**不含** AI／OCR 呼叫本身 |
-| `quotes-ops` | 報價＋訂單／項目／工作 | `/quotes/**`、`/projects/**`、`/schedule/**`、後加單、項目應收 |
+| `quotes` | 報價 | `/quotes/**`、`/contacts/**`、接單確認（Order）；**不必然**建項目／應收 |
+| `projects` | 項目／工作 | `/projects/**`、`/schedule/**`、後加單、項目應收；可獨立建項目或由訂單晉升 |
 | `whatsapp` | WhatsApp 通道 | `/settings/whatsapp`、inbound、提醒／技能通道 |
 | `ai` | AI（獨立產品） | Ledger／報價等 OCR／Vision、WA 意圖／潤飾、AI 相關設定；**耗 token 的呼叫** |
-| `contacts` | 聯絡人 | 第一版**綁定** `quotes-ops`（或之後獨立 moduleId） |
-| `entities` | 實體（規劃） | 代管公司／品牌：L1 掛鉤、子帳本報表、文件、事項、合約 — 見 `ENTITY_HUB_HANDBOOK.md` |
+| `entities` | 實體 | 代管公司樹、入帳關聯、向上彙總報表、文件／事項／合約 — 見 `ENTITY_HUB_HANDBOOK.md` |
 | `platform` | 平台核心 | 登入、用戶、公司資料、`/super`、稽核 — **永遠開啟、不可關** |
+
+**相容：** 舊 `quotes-ops` 列仍可讀；`ensureEntitlementRowsSeeded` 會遷移為 `quotes`＋`projects`。雙開時確認報價＝一步建訂單＋項目；僅開報價時只建訂單。
 
 **依賴建議**
 
-- `whatsapp`：建議至少 `finance` 或 `quotes-ops` 之一已開通；否則技能少、設定頁提示。
+- `whatsapp`：建議至少 `finance`／`quotes`／`projects` 之一已開通；否則技能少、設定頁提示。
 - `ai`：可單獨開通；實際按鈕出現在已開通業務畫面內，並受角色限權。AI 關閉時業務流程（人手入帳、人手指令）仍可用。
+- 會計邊界：有 **Project** 才種子化應收；報價 ACCEPTED alone 不進財務。
 
 ---
 
@@ -106,7 +109,7 @@
 | 欄位 | 說明 |
 |------|------|
 | `id` | PK |
-| `moduleId` | `finance` / `quotes-ops` / `whatsapp` …（唯一） |
+| `moduleId` | `finance` / `quotes` / `projects` / `whatsapp` …（唯一） |
 | `enabled` | boolean |
 | `startsAt` | DateTime? |
 | `endsAt` | DateTime?（null＝不限期） |
@@ -192,7 +195,8 @@ canUse(feature) =
 | moduleId | 主要表面 |
 |----------|----------|
 | `finance` | `/finance/**`、財務相關 capability 入口 |
-| `quotes-ops` | `/quotes/**`、`/projects/**`、`/schedule/**`、`/contacts/**` |
+| `quotes` | `/quotes/**`、`/contacts/**` |
+| `projects` | `/projects/**`、`/schedule/**` |
 | `whatsapp` | `/settings/whatsapp`、inbound、dispatch |
 | `platform` | `/login`、`/settings/company|users`、`/super`、auth |
 
@@ -210,7 +214,7 @@ canUse(feature) =
 2. Deploy 後 seed：三個 `moduleId` → `enabled=true`、`endsAt=null`。  
 3. 實作 `src/lib/modules`（含無列＝全開）。  
 4. `/super` UI＋audit。  
-5. 測試：關 `quotes-ops` 再於測試實例驗證；生產保持全開直至營運需要。
+5. 測試：分別關 `quotes`／`projects` 再於測試實例驗證；生產可先雙開直至營運需要。
 
 **DoD：** 舊業務表列數／內容不變；未改 entitlement 前行為與上線前一致；可設限期。
 
@@ -256,7 +260,8 @@ canUse(feature) =
 | 只開 `finance`（P2 後） | 有權角色仍見報價／項目／WA／AI 入口但鎖定；無權角色完全不見；DB 內舊 quote 仍在 |
 | 財務員 + 未開 `ai` | 見 AI 按鈕，點擊說明需開通；API 403／模組錯誤 |
 | 臨時工 + 公司全開 | 仍只見其角色允許的表面 |
-| `finance`＋`quotes-ops` | 可接單；WA／AI 視各自開關 |
+| `finance`＋`quotes`＋`projects` | 可接單並開項目；WA／AI 視各自開關 |
+| `quotes` only | 可報價／確認訂單；無項目／應收 |
 | `whatsapp` 開、業務關 | skills 空或提示；有權者見鎖定業務入口 |
 | 板塊過期 | 等同未開通（顯示鎖定，不可寫） |
 | 未持平台 cookie 訪 `/super` | 導向 `/super/login` |

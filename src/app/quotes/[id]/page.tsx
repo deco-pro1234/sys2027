@@ -6,7 +6,8 @@ import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
 import { formatDocDate } from '@/lib/quote-document'
 import { listStaffOptions } from '@/lib/staff'
-import { acceptQuote, setQuoteStatus } from '@/app/actions/quotes'
+import { acceptQuote, promoteOrderToProject, setQuoteStatus } from '@/app/actions/quotes'
+import { isModuleActive } from '@/lib/modules'
 import QuotePdfButton from '@/components/QuotePdfButton'
 
 export const dynamic = 'force-dynamic'
@@ -16,7 +17,7 @@ export default async function QuoteDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ from?: string }>
+  searchParams: Promise<{ from?: string; accepted?: string }>
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
@@ -37,6 +38,7 @@ export default async function QuoteDetailPage({
   if (!quote) notFound()
 
   const staff = await listStaffOptions()
+  const projectsOn = await isModuleActive('projects')
   const total = quote.lines.reduce((sum, line) => sum + line.amount, 0)
   const canEdit =
     can(session, 'manageQuotes') && (quote.status === 'DRAFT' || quote.status === 'SENT')
@@ -48,7 +50,15 @@ export default async function QuoteDetailPage({
   const owner = quote.owner
   const defaultAcceptOwnerId = owner?.id || quote.createdById || session.userId
   const linkedProject = quote.order?.project
+  const orderOnly =
+    Boolean(quote.order) && !linkedProject
+  const canPromote =
+    orderOnly &&
+    projectsOn &&
+    can(session, 'acceptQuotes') &&
+    Boolean(quote.order)
   const fromProject = sp.from === 'project' && linkedProject
+  const justAcceptedOrder = sp.accepted === 'order' && orderOnly
 
   async function markSent() {
     'use server'
@@ -65,6 +75,12 @@ export default async function QuoteDetailPage({
   async function acceptAction(formData: FormData) {
     'use server'
     await acceptQuote(id, formData)
+  }
+  const orderIdForPromote = quote.order?.id || ''
+  async function promoteAction(formData: FormData) {
+    'use server'
+    if (!orderIdForPromote) throw new Error('尚無訂單')
+    await promoteOrderToProject(orderIdForPromote, formData)
   }
 
   return (
@@ -109,6 +125,22 @@ export default async function QuoteDetailPage({
           <QuotePdfButton quoteId={quote.id} quoteNumber={quote.number} />
         </div>
       </div>
+
+      {justAcceptedOrder ? (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
+          已確認接受並建立訂單
+          {quote.order ? ` ${quote.order.number}` : ''}
+          。項目板塊尚未開通，故未建立項目／應收（與會計無關）。開通「項目／工作」後可在此晉升為項目。
+        </div>
+      ) : null}
+
+      {orderOnly && !projectsOn ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          此報價已確認為訂單
+          {quote.order ? ` ${quote.order.number}` : ''}
+          ，但仍停在訂單確認階段。請聯絡供應商開通「項目／工作」板塊後，再晉升為項目以產生應收。
+        </div>
+      ) : null}
 
       {owner ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
@@ -256,7 +288,7 @@ export default async function QuoteDetailPage({
           <form action={acceptAction} className="space-y-3">
             <div>
               <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                訂單／項目負責人（可與報價不同）
+                {projectsOn ? '訂單／項目負責人（可與報價不同）' : '訂單負責人（可與報價不同）'}
               </label>
               <select
                 name="ownerId"
@@ -272,13 +304,45 @@ export default async function QuoteDetailPage({
               </select>
             </div>
             <p className="text-xs text-zinc-500">
-              若已填報價施工日期，接受後會自動寫入項目工作排程（可再於項目頁調整）。
+              {projectsOn
+                ? '項目板塊已開通：確認後一步建立訂單＋項目＋應收。若已填施工日期，會寫入工作排程。'
+                : '項目板塊未開通：確認後只建立訂單，不會產生項目或應收（與會計無關）。'}
             </p>
             <button
               type="submit"
               className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
             >
-              確認接受 → 建訂單＋項目
+              {projectsOn ? '確認接受 → 建訂單＋項目' : '確認接受 → 建訂單'}
+            </button>
+          </form>
+        ) : null}
+
+        {canPromote ? (
+          <form action={promoteAction} className="space-y-3 border-t border-zinc-100 pt-3">
+            <p className="text-sm text-zinc-700">
+              訂單已確認。可晉升為項目以種子化應收並進入營運／財務。
+            </p>
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                項目負責人
+              </label>
+              <select
+                name="ownerId"
+                defaultValue={quote.order?.ownerId || defaultAcceptOwnerId}
+                className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
+              >
+                {staff.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} · {s.role}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
+            >
+              晉升為項目 → 產生應收
             </button>
           </form>
         ) : null}

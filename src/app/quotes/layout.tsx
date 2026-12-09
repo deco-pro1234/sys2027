@@ -6,11 +6,11 @@ export default async function QuotesLayout({
 }: {
   children: React.ReactNode
 }) {
-  if (!(await isModulePageOpen('quotes-ops'))) {
+  if (!(await isModulePageOpen('quotes'))) {
     return (
       <ModuleLockedPanel
-        moduleId="quotes-ops"
-        blurb="報價、接單與項目營運已在系統內提供。開通後即可建立報價與管理項目。"
+        moduleId="quotes"
+        blurb="報價與接單確認已在系統內提供。開通後可建立報價單；項目營運請另開「項目／工作」板塊。"
       />
     )
   }
