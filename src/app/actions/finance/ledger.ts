@@ -1,0 +1,488 @@
+'use server'
+
+import { prisma } from '@/lib/prisma'
+import { requireSession } from '@/lib/auth'
+import { can, requireCanCreateLedger, requireCapability } from '@/lib/roles'
+import { voidLedgerEntryInTx } from '@/lib/ledger-void'
+import { writeAudit } from '@/lib/audit'
+import { formatHkd, roundMoney } from '@/lib/money'
+import { enqueueNotify, notifyFinanceStaff } from '@/lib/reminders/event-notify'
+import {
+  categoryImpliesReducesReceivable,
+  parseLedgerCategoryForType,
+} from '@/lib/ledger-categories'
+import { applyCollectionToReceivablesFifo } from '@/lib/receivable-allocation'
+import { parseHkDateInput, requireHkDateInput } from '@/lib/hk-date-input'
+import type { LedgerType } from '@prisma/client'
+import { requireModule } from '@/lib/modules'
+import { revalidateFinancePaths } from './finance-shared'
+
+export async function createLedgerEntry(formData: FormData) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const typeRaw = String(formData.get('type') || '').trim().toUpperCase()
+  if (typeRaw !== 'INCOME' && typeRaw !== 'EXPENSE') throw new Error('請選擇收入或支出')
+  const type = typeRaw as LedgerType
+
+  const amount = roundMoney(Number(formData.get('amount')))
+  if (!(amount > 0)) throw new Error('金額須大於 0')
+
+  const date = requireHkDateInput(String(formData.get('date') || ''))
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const category = parseLedgerCategoryForType(formData.get('category'), type, company)
+  const contentRaw = String(formData.get('content') || '').trim()
+  const content = contentRaw ? contentRaw.slice(0, 40) : null
+  const note = String(formData.get('note') || '').trim() || null
+  const linkProject = String(formData.get('linkProject') || '').trim() === '1'
+  const projectIdRaw = String(formData.get('projectId') || '').trim()
+
+  let projectId: string | null = null
+  let projectCode: string | null = null
+  if (linkProject) {
+    if (!projectIdRaw) throw new Error('請選擇關聯項目')
+    const project = await prisma.project.findUnique({
+      where: { id: projectIdRaw },
+      select: { id: true, code: true },
+    })
+    if (!project) throw new Error('項目不存在')
+    projectId = project.id
+    projectCode = project.code
+  }
+
+  const wantReduce =
+    formData.get('reducesReceivable') === '1' ||
+    formData.get('reducesReceivable') === 'on' ||
+    formData.get('reducesReceivable') === 'true' ||
+    categoryImpliesReducesReceivable(category)
+  const reducesReceivable = type === 'INCOME' && Boolean(projectId) && wantReduce
+
+  if (reducesReceivable && !projectId) {
+    throw new Error('沖減應收必須關聯項目')
+  }
+  // Settling AR via ledger must match recordPayment's manageFinance gate.
+  if (reducesReceivable) {
+    requireCapability(session, 'manageFinance')
+  }
+
+  const wantPayable =
+    formData.get('isPayable') === '1' ||
+    formData.get('isPayable') === 'on' ||
+    formData.get('isPayable') === 'true'
+  const isPayable = type === 'EXPENSE' && wantPayable
+  const payableDueDate = isPayable
+    ? parseHkDateInput(String(formData.get('payableDueDate') || ''))
+    : null
+
+  const { resolveOptionalEntityId } = await import('@/lib/entities')
+  const entityId = await resolveOptionalEntityId(formData.get('entityId'))
+  let entityLabel: string | null = null
+  if (entityId) {
+    const { formatEntityLabel } = await import('@/lib/reminders/relation-labels')
+    const entity = await prisma.entity.findUnique({
+      where: { id: entityId },
+      select: { name: true, code: true },
+    })
+    entityLabel = formatEntityLabel(entity)
+  }
+
+  const entryId = await prisma.$transaction(async (tx) => {
+    const entry = await tx.ledgerEntry.create({
+      data: {
+        type,
+        date,
+        amount,
+        category,
+        content,
+        note,
+        projectId,
+        entityId,
+        reducesReceivable,
+        isPayable,
+        payableDueDate,
+        createdById: session.userId,
+      },
+    })
+
+    if (reducesReceivable && projectId) {
+      const { leftover } = await applyCollectionToReceivablesFifo(tx, {
+        projectId,
+        amount,
+        paidAt: date,
+        method: 'ledger',
+        note: note ? `Ledger／${category}：${note}` : `Ledger／${category}`,
+        content,
+        recordedById: session.userId,
+        existingLedgerEntryId: entry.id,
+      })
+      if (leftover > 0.009) {
+        throw new Error(
+          `沖減應收超過未收合計（多出 $${leftover.toFixed(2)}）。請調低金額或先確認期數應收。`
+        )
+      }
+    }
+
+    return entry.id
+  })
+
+  await writeAudit({
+    entityType: 'LedgerEntry',
+    entityId: entryId,
+    projectId,
+    action: 'CREATE',
+    summary: `${type === 'INCOME' ? '收入' : '支出'} ${category} $${amount.toFixed(2)}${
+      projectId ? '（掛項目）' : '（公司恆常）'
+    }${reducesReceivable ? '／FIFO 沖減應收' : ''}${isPayable ? '／應付款' : ''}`,
+    actorId: session.userId,
+  })
+
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `ledger:create:${entryId}`,
+      headline: `【${type === 'INCOME' ? '收入' : '支出'}入帳】${formatHkd(amount)}`,
+      lines: [
+        `${category}${projectCode ? ` · ${projectCode}` : ' · 公司恆常'}`,
+        entityLabel ? `關聯實體：${entityLabel}` : '',
+        reducesReceivable ? '已 FIFO 沖減應收' : '',
+        isPayable ? '標記應付款' : '',
+      ].filter(Boolean),
+      linkPath: entityId
+        ? `/entities/${entityId}`
+        : projectId
+          ? `/projects/${projectId}`
+          : '/finance',
+      actorName: session.name,
+      projectId,
+    })
+  )
+
+  revalidateFinancePaths(projectId, entityId)
+  return entryId
+}
+
+/**
+ * Soft-void a ledger entry (income/expense/AP/AR collection mirror).
+ * Row kept for audit; excluded from all accounting maths. Linked Payments
+ * are soft-voided and Receivable.paidAmount rolled back.
+ */
+export async function voidLedgerEntry(ledgerEntryId: string, formData?: FormData) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const id = String(ledgerEntryId || '').trim()
+  if (!id) throw new Error('缺少帳目')
+
+  const existing = await prisma.ledgerEntry.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      createdById: true,
+      voidedAt: true,
+      type: true,
+      amount: true,
+      category: true,
+      projectId: true,
+      reducesReceivable: true,
+      isPayable: true,
+    },
+  })
+  if (!existing) throw new Error('帳目不存在')
+  if (existing.voidedAt) throw new Error('此帳目已撤銷')
+
+  const isOwner = existing.createdById === session.userId
+  if (!isOwner && !can(session, 'manageFinance')) {
+    throw new Error('只能撤銷自己建立的帳目，或由財務／管理員撤銷')
+  }
+
+  const voidReason = formData
+    ? String(formData.get('voidReason') || '').trim() || null
+    : null
+
+  const result = await prisma.$transaction((tx) =>
+    voidLedgerEntryInTx(tx, {
+      ledgerEntryId: id,
+      voidedById: session.userId,
+      voidReason,
+    })
+  )
+
+  await writeAudit({
+    entityType: 'LedgerEntry',
+    entityId: id,
+    projectId: result.projectId,
+    action: 'VOID',
+    summary: `撤銷${result.type === 'INCOME' ? '收入' : '支出'} ${result.category || ''} $${result.amount.toFixed(2)}${
+      result.reducesReceivable ? '／回滾應收沖減' : ''
+    }${result.isPayable ? '／應付款' : ''}${voidReason ? `：${voidReason}` : ''}`,
+    actorId: session.userId,
+    payload: {
+      voidReason,
+      reversedPaymentCount: result.reversedPaymentCount,
+    },
+  })
+
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `ledger:void:${id}`,
+      headline: `【撤銷入帳】${formatHkd(result.amount)}`,
+      lines: [
+        `${result.category || (result.type === 'INCOME' ? '收入' : '支出')}`,
+        result.reducesReceivable ? '已回滾應收沖減' : '',
+        voidReason || '',
+      ].filter(Boolean),
+      linkPath: result.projectId ? `/projects/${result.projectId}` : '/finance',
+      actorName: session.name,
+      projectId: result.projectId,
+    })
+  )
+
+  revalidateFinancePaths(result.projectId)
+  return id
+}
+
+/**
+ * Mark an open accounts-payable expense as paid.
+ * Caller should upload payment-proof attachments after this returns (same ledger entry).
+ */
+export async function markLedgerPayablePaid(ledgerEntryId: string, formData: FormData) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const existing = await prisma.ledgerEntry.findUnique({ where: { id: ledgerEntryId } })
+  if (!existing) throw new Error('帳目不存在')
+  if (existing.voidedAt) throw new Error('此帳目已撤銷，無法標記已付')
+  if (existing.type !== 'EXPENSE' || !existing.isPayable) {
+    throw new Error('此筆不是應付款支出')
+  }
+  if (existing.payablePaidAt) throw new Error('此筆應付款已標記為已付')
+
+  const paidAt = requireHkDateInput(String(formData.get('paidAt') || ''))
+  const payablePaidNote = String(formData.get('payablePaidNote') || '').trim() || null
+  const { normalizePaymentMethodInput } = await import('@/lib/ledger-payment-methods')
+  const paymentMethod =
+    normalizePaymentMethodInput(formData.get('paymentMethod')) || existing.paymentMethod
+
+  await prisma.ledgerEntry.update({
+    where: { id: ledgerEntryId },
+    data: {
+      payablePaidAt: paidAt,
+      payablePaidNote,
+      ...(paymentMethod ? { paymentMethod } : {}),
+    },
+  })
+
+  await writeAudit({
+    entityType: 'LedgerEntry',
+    entityId: ledgerEntryId,
+    projectId: existing.projectId,
+    action: 'PAYABLE_PAID',
+    summary: `應付款已付：${existing.category || '支出'} $${existing.amount.toFixed(2)}${
+      paymentMethod ? `／${paymentMethod}` : ''
+    }`,
+    actorId: session.userId,
+    payload: { paidAt: paidAt.toISOString(), payablePaidNote, paymentMethod },
+  })
+
+  enqueueNotify(() =>
+    notifyFinanceStaff({
+      eventKey: `ledger:payable-paid:${ledgerEntryId}`,
+      headline: `【應付款已付】${formatHkd(existing.amount)}`,
+      lines: [
+        existing.category || '支出',
+        paymentMethod || '',
+        payablePaidNote || '',
+      ].filter(Boolean),
+      linkPath: existing.projectId ? `/projects/${existing.projectId}` : '/finance',
+      actorName: session.name,
+      projectId: existing.projectId,
+    })
+  )
+
+  revalidateFinancePaths(existing.projectId)
+}
+
+/**
+ * Post-save settlement field: payment method can be set or changed without voiding.
+ */
+export async function updateLedgerPaymentMethod(ledgerEntryId: string, formData: FormData) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const id = String(ledgerEntryId || '').trim()
+  if (!id) throw new Error('缺少帳目')
+
+  const entry = await prisma.ledgerEntry.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      projectId: true,
+      voidedAt: true,
+      paymentMethod: true,
+      createdById: true,
+      category: true,
+      amount: true,
+    },
+  })
+  if (!entry) throw new Error('帳目不存在')
+  if (entry.voidedAt) throw new Error('已撤銷的帳目不可改付款方式')
+
+  const isOwner = entry.createdById === session.userId
+  if (!isOwner && !can(session, 'manageFinance')) {
+    throw new Error('只能更新自己建立的帳目，或由財務／管理員更新')
+  }
+
+  const { normalizePaymentMethodInput } = await import('@/lib/ledger-payment-methods')
+  const paymentMethod = normalizePaymentMethodInput(formData.get('paymentMethod'))
+
+  await prisma.ledgerEntry.update({
+    where: { id },
+    data: { paymentMethod },
+  })
+
+  await writeAudit({
+    entityType: 'LedgerEntry',
+    entityId: id,
+    projectId: entry.projectId,
+    action: 'UPDATE',
+    summary: paymentMethod
+      ? `更新付款方式：${paymentMethod}`
+      : '清除付款方式',
+    actorId: session.userId,
+    payload: { from: entry.paymentMethod, to: paymentMethod },
+  })
+
+  revalidateFinancePaths(entry.projectId)
+}
+
+export async function deleteLedgerAttachment(ledgerEntryId: string, attachmentId: string) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const existing = await prisma.attachment.findFirst({
+    where: { id: attachmentId, ledgerEntryId },
+    include: {
+      ledgerEntry: { select: { projectId: true, voidedAt: true } },
+    },
+  })
+  if (!existing) throw new Error('附件不存在')
+  if (existing.ledgerEntry?.voidedAt) throw new Error('此帳目已撤銷，無法刪除附件')
+
+  await prisma.attachment.delete({ where: { id: attachmentId } })
+
+  await writeAudit({
+    entityType: 'Attachment',
+    entityId: attachmentId,
+    projectId: existing.ledgerEntry?.projectId ?? existing.projectId,
+    action: 'DELETE',
+    summary: `刪除收支附件：${existing.sourceName || existing.fileName || attachmentId}`,
+    actorId: session.userId,
+  })
+
+  revalidateFinancePaths(existing.ledgerEntry?.projectId ?? existing.projectId)
+}
+
+/** Append-only status note on a saved ledger entry (like project log). */
+export async function addLedgerEntryUpdate(ledgerEntryId: string, formData: FormData) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const id = String(ledgerEntryId || '').trim()
+  if (!id) throw new Error('缺少帳目')
+  const body = String(formData.get('body') || '').trim()
+  if (!body) throw new Error('請輸入備註內容')
+
+  const entry = await prisma.ledgerEntry.findUnique({
+    where: { id },
+    select: { id: true, projectId: true, voidedAt: true, category: true, amount: true },
+  })
+  if (!entry) throw new Error('帳目不存在')
+  if (entry.voidedAt) throw new Error('已撤銷的帳目不可新增備註')
+
+  const update = await prisma.ledgerEntryUpdate.create({
+    data: {
+      ledgerEntryId: id,
+      authorId: session.userId,
+      body: body.slice(0, 2000),
+    },
+  })
+
+  await writeAudit({
+    entityType: 'LedgerEntryUpdate',
+    entityId: update.id,
+    projectId: entry.projectId,
+    action: 'CREATE',
+    summary: `收支備註：${body.slice(0, 80)}`,
+    actorId: session.userId,
+    payload: { ledgerEntryId: id },
+  })
+
+  revalidateFinancePaths(entry.projectId)
+  return update.id
+}
+
+/**
+ * Apply OCR-suggested content/note onto an existing ledger (empty fields only,
+ * unless overwrite is set). Amount/date are not changed after save.
+ */
+export async function applyLedgerOcrFields(
+  ledgerEntryId: string,
+  fields: { content?: string | null; note?: string | null; overwrite?: boolean }
+) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const id = String(ledgerEntryId || '').trim()
+  if (!id) throw new Error('缺少帳目')
+
+  const entry = await prisma.ledgerEntry.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      projectId: true,
+      voidedAt: true,
+      content: true,
+      note: true,
+      createdById: true,
+    },
+  })
+  if (!entry) throw new Error('帳目不存在')
+  if (entry.voidedAt) throw new Error('已撤銷的帳目不可套用辨識')
+
+  const isOwner = entry.createdById === session.userId
+  if (!isOwner && !can(session, 'manageFinance')) {
+    throw new Error('只能更新自己建立的帳目，或由財務／管理員更新')
+  }
+
+  const overwrite = Boolean(fields.overwrite)
+  const nextContent = fields.content?.trim()
+    ? fields.content.trim().slice(0, 40)
+    : null
+  const nextNote = fields.note?.trim() || null
+
+  const data: { content?: string; note?: string } = {}
+  if (nextContent && (overwrite || !entry.content)) data.content = nextContent
+  if (nextNote && (overwrite || !entry.note)) {
+    data.note = overwrite || !entry.note
+      ? nextNote.slice(0, 280)
+      : `${entry.note}；${nextNote}`.slice(0, 280)
+  }
+  if (Object.keys(data).length === 0) return
+
+  await prisma.ledgerEntry.update({ where: { id }, data })
+  await writeAudit({
+    entityType: 'LedgerEntry',
+    entityId: id,
+    projectId: entry.projectId,
+    action: 'UPDATE',
+    summary: `套用 AI 辨識欄位${data.content ? '／內容' : ''}${data.note ? '／備註' : ''}`,
+    actorId: session.userId,
+  })
+  revalidateFinancePaths(entry.projectId)
+}

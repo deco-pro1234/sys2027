@@ -9,6 +9,10 @@
 
 ## 2026-12-10
 
+### 可維護性 Wave 3
+
+- 拆 `actions/finance.ts`（752 行）→ `finance/payments.ts`＋`finance/ledger.ts`＋`finance-shared`；`actions/finance.ts` 保持 barrel re-export，呼叫端不用改
+
 ### 可維護性 Wave 2
 
 - 拆 `whatsapp/ai/analyze.ts` → `analyze-shared`／`analyze-heuristics`／`analyze-llm`／`analyze-followup`＋薄 orchestration；公開 API／`__test` 不變
