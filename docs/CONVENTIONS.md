@@ -47,7 +47,7 @@
 2. 新增 `skills/<name>.ts`（`prepare`／`execute`）
 3. `registry.ts` 註冊＋`moduleId`
 4. 需要短碼：`shortCodes`（最長優先；`P10` 不會被 `P1` 吃掉）
-5. `ai/analyze.ts`：`VALID_INTENTS`＋啟發式＋LLM 提示字串同步更新
+5. `ai/analyze*.ts`：`analyze-shared` 的 `VALID_INTENTS`＋`analyze-heuristics`＋`analyze-llm` 提示字串同步更新（入口仍是 `analyzeWhatsAppText`）
 6. 查詢：`requiresConfirm: false`＋`immediate: true`；寫入要確認流
 
 期間欄位：用 `period-fields.ts`（`extract*`／`resolveCompanyPeriodFromFields`／`companyPeriodPrintQuery`），勿在 skill 內再複製一份。
