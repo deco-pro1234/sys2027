@@ -7,6 +7,7 @@ import type { SessionUser } from '@/lib/auth'
 import { moduleForNavHref, type ModuleId } from '@/lib/modules/catalog'
 import { ROLE_LABELS, navLinksFor } from '@/lib/roles'
 import BrandMark from '@/components/BrandMark'
+import GlobalSearchBox from '@/components/GlobalSearchBox'
 
 function linkLocked(
   href: string,
@@ -63,9 +64,9 @@ export default function AppNav({
   return (
     <>
       <header className="app-chrome sticky top-0 z-40 border-b border-zinc-200/80 bg-[color:var(--area-nav-bg)]/95 backdrop-blur supports-[backdrop-filter]:bg-[color:var(--area-nav-bg)]/85">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-3 py-2.5 sm:px-4">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-3 py-2.5 sm:px-4 md:max-w-5xl">
           <BrandMark href="/" size={28} />
-          <nav className="hidden items-center gap-0.5 md:flex">
+          <nav className="hidden items-center gap-0.5 lg:flex">
             {links.map((link) => {
               const active =
                 link.href === '/'
@@ -90,13 +91,23 @@ export default function AppNav({
               )
             })}
           </nav>
-          <div className="flex min-w-0 items-center gap-2 text-right text-xs text-zinc-500 sm:text-sm">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 text-right text-xs text-zinc-500 sm:gap-3 sm:text-sm">
             {user ? (
               <>
+                <div className="hidden min-w-0 flex-1 sm:block md:max-w-[12rem] lg:max-w-xs">
+                  <GlobalSearchBox compact />
+                </div>
+                <Link
+                  href="/search"
+                  className="shrink-0 rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 sm:hidden"
+                >
+                  搜尋
+                </Link>
                 <div className="min-w-0 truncate">
                   <span className="font-medium text-zinc-800">{user.name}</span>
                   <span className="mx-1 text-zinc-300">·</span>
-                  <span>{ROLE_LABELS[user.role] || user.role}</span>
+                  <span className="hidden sm:inline">{ROLE_LABELS[user.role] || user.role}</span>
+                  <span className="sm:hidden">{user.role}</span>
                 </div>
                 <button
                   type="button"

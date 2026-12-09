@@ -1,7 +1,7 @@
 /** Short-code help + dialog follow-up heuristics. */
 import { extractEntityQuery } from '@/lib/whatsapp/resolve-entity'
 import type { AnalyzeResult } from '../skills/types'
-import { extractProjectKey } from './analyze-shared'
+import { extractGlobalSearchQuery, extractProjectKey } from './analyze-shared'
 
 export function helpFromShortCode(text: string): AnalyzeResult | null {
   const t = text.trim()
@@ -22,6 +22,24 @@ export function heuristicFollowUp(text: string, recentContext?: string): Analyze
   if (!recentContext) return null
   const t = text.trim()
   if (!t || t.length > 48) return null
+
+  if (
+    /intent=global_search/.test(recentContext) ||
+    /【全局搜尋】|請回關鍵字|P11 \+/.test(recentContext)
+  ) {
+    if (!/財報|財務報表|付款通知|通訊錄|新建聯絡|重設密碼/.test(t)) {
+      const query = extractGlobalSearchQuery(t) || t
+      if (query && query.length <= 40) {
+        return {
+          intent: 'global_search',
+          confidence: 0.9,
+          fields: { query },
+          missing: [],
+          notes: 'heuristic_followup_global_search',
+        }
+      }
+    }
+  }
 
   if (
     /intent=list_entity_contacts/.test(recentContext) ||

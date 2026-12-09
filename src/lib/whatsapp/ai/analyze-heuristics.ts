@@ -5,7 +5,12 @@ import {
 } from '@/lib/whatsapp/period-fields'
 import { extractEntityQuery } from '@/lib/whatsapp/resolve-entity'
 import type { AnalyzeResult, WhatsAppIntent } from '../skills/types'
-import { extractProjectKey, extractQuoteKey, lineField } from './analyze-shared'
+import {
+  extractGlobalSearchQuery,
+  extractProjectKey,
+  extractQuoteKey,
+  lineField,
+} from './analyze-shared'
 
 export function heuristicAnalyze(text: string): AnalyzeResult {
   const t = text.trim()
@@ -139,6 +144,19 @@ export function heuristicAnalyze(text: string): AnalyzeResult {
       t
     )
 
+  /**
+   * Global fuzzy search — colloquial「搵／找／搜尋」etc.
+   * Evaluated after specific pull intents so 查應收／查通訊錄／項目清單 keep their skills.
+   */
+  const wantsGlobalSearch =
+    /全局\s*搜尋|全局\s*搜索|fuzzy\s*search|global\s*search/i.test(t) ||
+    /^(搜尋|搜索|查找|搵|揾|找)([\s:：吓下]|$)/i.test(t) ||
+    /(幫我|唔該|麻煩|請|可唔可以)?\s*(搵|揾|找|搜|搜索|搜尋|查找)\s*(吓|下|一下|一吓)?/i.test(
+      t
+    ) ||
+    /(有冇|邊個|邊度).{0,16}(項目|報價|聯絡|實體|單)/i.test(t) ||
+    /\b(search|find)\b.+/i.test(t)
+
   const hasContactFields = Boolean(
     lineField(t, ['聯絡人', '姓名']) || lineField(t, ['公司名', '公司名稱', '公司'])
   )
@@ -165,6 +183,7 @@ export function heuristicAnalyze(text: string): AnalyzeResult {
     else if (wantsRemind) focus = 'remind_receivables'
     else if (wantsListProjects) focus = 'list_projects'
     else if (wantsListQuotes) focus = 'list_quotes'
+    else if (wantsGlobalSearch) focus = 'global_search'
     else if (wantsPayment) focus = 'record_payment'
     else if (wantsUpdate) focus = 'add_project_update'
     // Keep intent=help so we show skill helpText instead of running the query.
@@ -416,6 +435,18 @@ export function heuristicAnalyze(text: string): AnalyzeResult {
       fields: { projectCode, body },
       missing,
       notes: 'heuristic_update',
+    }
+  }
+
+  // After specific skills — catch colloquial「幫我搵吓…」without stealing 查應收／通訊錄等.
+  if (wantsGlobalSearch) {
+    const query = extractGlobalSearchQuery(t)
+    return {
+      intent: 'global_search',
+      confidence: query ? 0.9 : 0.88,
+      fields: query ? { query } : {},
+      missing: query ? [] : ['query'],
+      notes: 'heuristic_global_search',
     }
   }
 

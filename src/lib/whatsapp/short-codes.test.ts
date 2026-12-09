@@ -2,17 +2,24 @@ import { describe, expect, it } from 'vitest'
 import { matchShortCodeIntent } from './short-codes'
 
 describe('matchShortCodeIntent', () => {
-  it('maps P1 / P2 / P9 / P10', () => {
+  it('maps P1 / P2 / P9 / P10 / P11', () => {
     expect(matchShortCodeIntent('P1')?.intent).toBe('company_finance_report')
     expect(matchShortCodeIntent('P2 P-2026-001')?.intent).toBe('project_finance_report')
     expect(matchShortCodeIntent('P9 ABC公司 本月')?.intent).toBe('entity_finance_report')
     expect(matchShortCodeIntent('P10 ABC公司')?.intent).toBe('list_entity_contacts')
+    expect(matchShortCodeIntent('P11 九龍')?.intent).toBe('global_search')
   })
 
   it('does not treat P10 as P1', () => {
     const hit = matchShortCodeIntent('P10 ABC')
     expect(hit?.intent).toBe('list_entity_contacts')
     expect(hit?.notes).toMatch(/P10/i)
+  })
+
+  it('does not treat P11 as P1', () => {
+    const hit = matchShortCodeIntent('P11 ABC')
+    expect(hit?.intent).toBe('global_search')
+    expect(hit?.fields.query).toBe('ABC')
   })
 
   it('extracts entityQuery for P10', () => {
