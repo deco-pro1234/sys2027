@@ -350,6 +350,20 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
           </div>
         </div>
 
+        {data.quote.workDate || data.quote.location ? (
+          <div className="qp-block qp-keep" style={{ marginTop: 12 }}>
+            <div className="qp-label">施工日期／地點 Work date / Location</div>
+            <div className="qp-value" style={{ marginTop: 4 }}>
+              {[
+                data.quote.workDate ? `施工 ${formatDocDate(data.quote.workDate)}` : null,
+                data.quote.location ? `地點 ${data.quote.location}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </div>
+          </div>
+        ) : null}
+
         <div className="qp-table-wrap">
           <table className="qp-lines">
             <thead>
@@ -361,39 +375,14 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
               </tr>
             </thead>
             <tbody>
-              {data.lines.map((line, i) => {
-                const meta = [
-                  line.workDate ? `施工 ${formatDocDate(line.workDate)}` : null,
-                  line.location ? `地點 ${line.location}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-                return (
-                  <tr key={i}>
-                    <td>
-                      <div>{line.description}</div>
-                      {meta ? (
-                        <div style={{ marginTop: 4, fontSize: 10, color: '#71717a' }}>{meta}</div>
-                      ) : null}
-                      {line.workNotes ? (
-                        <div
-                          style={{
-                            marginTop: 4,
-                            fontSize: 10,
-                            color: '#52525b',
-                            whiteSpace: 'pre-wrap',
-                          }}
-                        >
-                          工作內容：{line.workNotes}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td>{line.quantity}</td>
-                    <td>{formatHkd(line.unitPrice)}</td>
-                    <td style={{ textAlign: 'right' }}>{formatHkd(line.amount)}</td>
-                  </tr>
-                )
-              })}
+              {data.lines.map((line, i) => (
+                <tr key={i}>
+                  <td>{line.description}</td>
+                  <td>{line.quantity}</td>
+                  <td>{formatHkd(line.unitPrice)}</td>
+                  <td style={{ textAlign: 'right' }}>{formatHkd(line.amount)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
           <div className="qp-total">合計 Total {formatHkd(total)}</div>

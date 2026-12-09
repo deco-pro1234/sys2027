@@ -53,7 +53,18 @@ export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array
   doc.text(`Date: ${formatDocDate(data.quote.createdAt)}`, pageW / 2, y)
   y += 6
   doc.text(`Project: ${data.quote.title}`, margin, y)
-  y += 8
+  y += 6
+  if (data.quote.workDate || data.quote.location) {
+    const site = [
+      data.quote.workDate ? `Work date: ${formatDocDate(data.quote.workDate)}` : null,
+      data.quote.location ? `Location: ${data.quote.location}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    doc.text(site, margin, y)
+    y += 6
+  }
+  y += 2
 
   const cust = customerFields(data.customer)
     .map((f) => `${f.label}: ${f.value}`)
@@ -77,23 +88,12 @@ export async function buildQuotePdf(data: QuoteDocumentData): Promise<Uint8Array
   autoTable(doc, {
     startY: y,
     head: [['Item / Description', 'Qty', 'Unit', 'Amount']],
-    body: data.lines.map((line) => {
-      const meta = [
-        line.workDate
-          ? `施工 ${new Date(line.workDate).toLocaleDateString('zh-HK', { timeZone: 'Asia/Hong_Kong' })}`
-          : null,
-        line.location ? `地點 ${line.location}` : null,
-        line.workNotes ? `工作內容：${line.workNotes}` : null,
-      ]
-        .filter(Boolean)
-        .join('\n')
-      return [
-        meta ? `${line.description}\n${meta}` : line.description,
-        String(line.quantity),
-        formatHkd(line.unitPrice),
-        formatHkd(line.amount),
-      ]
-    }),
+    body: data.lines.map((line) => [
+      line.description,
+      String(line.quantity),
+      formatHkd(line.unitPrice),
+      formatHkd(line.amount),
+    ]),
     styles: { fontSize: 9, cellPadding: 2 },
     headStyles: { fillColor: [24, 24, 27], textColor: 255 },
     margin: { left: margin, right: margin },

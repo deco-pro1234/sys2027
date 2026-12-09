@@ -8,6 +8,8 @@ export type QuoteDocumentData = {
     notes: string | null
     terms: string | null
     paymentMethod: string | null
+    workDate?: Date | string | null
+    location?: string | null
     createdAt: Date | string
     validUntil: Date | string | null
   }
@@ -16,9 +18,6 @@ export type QuoteDocumentData = {
     quantity: number
     unitPrice: number
     amount: number
-    workDate?: Date | string | null
-    location?: string | null
-    workNotes?: string | null
   }>
   installments: Array<{
     label: string
