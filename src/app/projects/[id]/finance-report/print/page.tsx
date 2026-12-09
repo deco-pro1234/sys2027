@@ -6,6 +6,8 @@ import { prisma } from '@/lib/prisma'
 import { buildProjectFinanceReport } from '@/lib/project-finance-report'
 import ProjectFinanceReportLive from '@/components/ProjectFinanceReportLive'
 import PrintTitle from '@/components/PrintTitle'
+import AuditExportButton from '@/components/AuditExportButton'
+import { hkParts } from '@/lib/schedule-hub'
 
 export const dynamic = 'force-dynamic'
 
@@ -49,6 +51,7 @@ export default async function ProjectFinanceReportPrintPage({
   if (!project) notFound()
 
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const now = hkParts(new Date())
 
   const data = buildProjectFinanceReport({
     project: {
@@ -100,13 +103,22 @@ export default async function ProjectFinanceReportPrintPage({
   return (
     <div className="space-y-4">
       <PrintTitle title={`財務報告 · ${project.code}`} />
-      <div className="no-print">
+      <div className="no-print flex flex-wrap items-start gap-2">
         <Link
           href={`/projects/${project.id}?tab=overview`}
           className="inline-flex rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-800"
         >
           ← 返回項目
         </Link>
+        <AuditExportButton
+          scope="project"
+          params={{
+            projectId: project.id,
+            mode: 'year',
+            year: String(now.year),
+          }}
+          label={`匯出完整記錄（${now.year}）`}
+        />
       </div>
       <ProjectFinanceReportLive data={data} />
     </div>

@@ -5,6 +5,7 @@ import { can } from '@/lib/roles'
 import { requireModule } from '@/lib/modules'
 import { assertEntityAccess, getEntityOrThrow } from '@/lib/entities'
 import { hkParts } from '@/lib/schedule-hub'
+import AuditExportFormButtons from '@/components/AuditExportFormButtons'
 
 export const dynamic = 'force-dynamic'
 
@@ -90,12 +91,7 @@ export default async function EntityFinanceReportFilterPage({
               ))}
             </select>
           </label>
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white"
-          >
-            產生報表
-          </button>
+          <AuditExportFormButtons scope="entity" entityId={id} />
         </form>
 
         <form
@@ -119,12 +115,7 @@ export default async function EntityFinanceReportFilterPage({
               ))}
             </select>
           </label>
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white"
-          >
-            產生報表
-          </button>
+          <AuditExportFormButtons scope="entity" entityId={id} />
         </form>
 
         <form
@@ -152,12 +143,7 @@ export default async function EntityFinanceReportFilterPage({
               className="w-full rounded-xl border border-zinc-200 px-3 py-2"
             />
           </label>
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white"
-          >
-            產生報表
-          </button>
+          <AuditExportFormButtons scope="entity" entityId={id} />
         </form>
       </div>
     </div>
