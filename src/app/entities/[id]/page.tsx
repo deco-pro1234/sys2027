@@ -8,6 +8,11 @@ import {
   listEntityLedgerEntries,
 } from '@/lib/entities'
 import { ENTITY_MAX_DEPTH, entityDepthLabel } from '@/lib/entity-tree'
+import {
+  ENTITY_DETAIL_TABS,
+  parseEntityDetailTab,
+  type EntityDetailTab,
+} from '@/lib/entity-detail-tabs'
 import { formatHkd } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
 import { toHkDateInputValue } from '@/lib/hk-date-input'
@@ -15,6 +20,7 @@ import { toHkDatetimeLocal } from '@/lib/schedule'
 import { prisma } from '@/lib/prisma'
 import { updateEntity } from '@/app/actions/entities'
 import EntityCreateForm from '@/components/EntityCreateForm'
+import EntityDetailTabNav from '@/components/EntityDetailTabNav'
 import EntityEditForm from '@/components/EntityEditForm'
 import EntityDocumentsPanel from '@/components/EntityDocumentsPanel'
 import EntityTasksPanel from '@/components/EntityTasksPanel'
@@ -26,14 +32,17 @@ export const dynamic = 'force-dynamic'
 
 export default async function EntityDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ tab?: string }>
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
   if (!can(session, 'viewEntities')) redirect('/')
 
   const { id } = await params
+  const sp = await searchParams
   try {
     await assertEntityAccess(session, id, 'VIEW')
   } catch {
@@ -148,6 +157,15 @@ export default async function EntityDetailPage({
 
   const layer = entityDepthLabel(entity.depth)
   const canAddChild = canManageStaff && entity.depth < ENTITY_MAX_DEPTH && entity.status === 'ACTIVE'
+  const showTreeTab = entity.children.length > 0 || canAddChild || entity.depth < ENTITY_MAX_DEPTH
+
+  const allowedTabs: EntityDetailTab[] = ENTITY_DETAIL_TABS.filter((tab) => {
+    if (tab === 'tree') return showTreeTab
+    return true
+  })
+  const activeTab = parseEntityDetailTab(sp.tab, allowedTabs)
+
+  const openTaskCount = tasks.filter((t) => t.status === 'OPEN').length
 
   return (
     <div className="space-y-4">
@@ -183,63 +201,99 @@ export default async function EntityDetailPage({
               : ''}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href="/entities"
-            className="rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-700"
-          >
-            ← 列表
-          </Link>
-          <Link
-            href={`/entities/${id}/finance-report`}
-            className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
-          >
-            產生財務報告
-          </Link>
-        </div>
+        <Link
+          href="/entities"
+          className="rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-700"
+        >
+          ← 列表
+        </Link>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">收入</div>
-          <div className="mt-1 text-lg font-semibold">{formatHkd(incomeTotal)}</div>
-        </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">支出</div>
-          <div className="mt-1 text-lg font-semibold">{formatHkd(expenseTotal)}</div>
-        </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">結餘</div>
-          <div className="mt-1 text-lg font-semibold">
-            {formatHkd(incomeTotal - expenseTotal)}
+      <EntityDetailTabNav
+        entityId={id}
+        active={activeTab}
+        tabs={allowedTabs}
+        counts={{
+          tree: entity.children.length || undefined,
+          members: members.length || undefined,
+          documents: documents.length || undefined,
+          tasks: openTaskCount || undefined,
+          contracts: contracts.length || undefined,
+          ledger: rows.length || undefined,
+        }}
+      />
+
+      {activeTab === 'overview' ? (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                收入
+              </div>
+              <div className="mt-1 text-lg font-semibold">{formatHkd(incomeTotal)}</div>
+            </div>
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                支出
+              </div>
+              <div className="mt-1 text-lg font-semibold">{formatHkd(expenseTotal)}</div>
+            </div>
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                結餘
+              </div>
+              <div className="mt-1 text-lg font-semibold">
+                {formatHkd(incomeTotal - expenseTotal)}
+              </div>
+              {openPayableTotal > 0 ? (
+                <p className="mt-1 text-xs text-amber-800">
+                  未付應付 {formatHkd(openPayableTotal)}
+                </p>
+              ) : null}
+            </div>
           </div>
-          {openPayableTotal > 0 ? (
-            <p className="mt-1 text-xs text-amber-800">
-              未付應付 {formatHkd(openPayableTotal)}
-            </p>
+
+          <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-900">實體財務報告</h2>
+                <p className="mt-1 text-xs text-zinc-500">
+                  彙總本節點與子孫帳目，下載／列印期間報表。
+                </p>
+              </div>
+              <Link
+                href={`/entities/${id}/finance-report`}
+                className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+              >
+                產生財務報告
+              </Link>
+            </div>
+          </section>
+
+          {canManageStaff ? (
+            <EntityEditForm
+              action={save}
+              initial={{
+                name: entity.name,
+                code: entity.code || '',
+                note: entity.note || '',
+                status: entity.status,
+              }}
+            />
           ) : null}
         </div>
-      </div>
-
-      {canManageStaff ? (
-        <EntityEditForm
-          action={save}
-          initial={{
-            name: entity.name,
-            code: entity.code || '',
-            note: entity.note || '',
-            status: entity.status,
-          }}
-        />
       ) : null}
 
-      {entity.children.length > 0 || canAddChild ? (
+      {activeTab === 'tree' ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4">
           <h2 className="text-sm font-semibold text-zinc-900">
             下層（{entityDepthLabel(entity.depth + 1)}）
           </h2>
+          <p className="mt-1 text-xs text-zinc-500">
+            分支／單元獨立關聯帳目；本節點報表會向上彙總子孫。
+          </p>
           {entity.children.length === 0 ? (
-            <p className="mt-2 text-sm text-zinc-500">尚無下層節點。</p>
+            <p className="mt-3 text-sm text-zinc-500">尚無下層節點。</p>
           ) : (
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {entity.children.map((c) => (
@@ -273,54 +327,109 @@ export default async function EntityDetailPage({
         </section>
       ) : null}
 
-      <EntityMembersPanel
-        entityId={id}
-        members={members}
-        candidates={candidates}
-        canManage={canManageStaff}
-      />
+      {activeTab === 'members' ? (
+        <EntityMembersPanel
+          entityId={id}
+          members={members}
+          candidates={candidates}
+          canManage={canManageStaff}
+        />
+      ) : null}
 
-      <EntityDocumentsPanel entityId={id} documents={documents} canManage={canEdit} />
+      {activeTab === 'documents' ? (
+        <EntityDocumentsPanel entityId={id} documents={documents} canManage={canEdit} />
+      ) : null}
 
-      <EntityTasksPanel
-        entityId={id}
-        tasks={tasks}
-        assignees={assigneeOptions}
-        canEdit={canEdit}
-      />
+      {activeTab === 'tasks' ? (
+        <EntityTasksPanel
+          entityId={id}
+          tasks={tasks}
+          assignees={assigneeOptions}
+          canEdit={canEdit}
+        />
+      ) : null}
 
-      <EntityContractsPanel entityId={id} contracts={contracts} canEdit={canEdit} />
+      {activeTab === 'contracts' ? (
+        <EntityContractsPanel entityId={id} contracts={contracts} canEdit={canEdit} />
+      ) : null}
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-zinc-900">近期收支</h2>
-        <p className="mt-1 text-xs text-zinc-500">
-          含本節點與子孫直接關聯的帳目（及舊版 L1 掛鉤未遷移帳）；最多 120 筆。
-        </p>
-        {rows.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">尚無符合的帳目</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-zinc-100 text-sm">
-            {rows.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
-                <div>
-                  <div className="font-medium text-zinc-900">
-                    {e.type === 'INCOME' ? '收入' : '支出'} · {e.category || '—'}
-                    {e.isPayable && !e.payablePaidAtLabel ? (
-                      <span className="ml-2 text-xs font-semibold text-amber-800">應付</span>
-                    ) : null}
-                  </div>
-                  <div className="mt-0.5 text-xs text-zinc-500">
-                    {e.dateLabel}
-                    {e.project ? ` · ${e.project.code}` : ''}
-                    {e.note ? ` · ${e.note}` : ''}
-                  </div>
-                </div>
-                <div className="font-semibold text-zinc-900">{formatHkd(e.amount)}</div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {activeTab === 'ledger' ? (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                收入
+              </div>
+              <div className="mt-1 text-lg font-semibold">{formatHkd(incomeTotal)}</div>
+            </div>
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                支出
+              </div>
+              <div className="mt-1 text-lg font-semibold">{formatHkd(expenseTotal)}</div>
+            </div>
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                結餘
+              </div>
+              <div className="mt-1 text-lg font-semibold">
+                {formatHkd(incomeTotal - expenseTotal)}
+              </div>
+            </div>
+          </div>
+
+          <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-900">實體財務報告</h2>
+                <p className="mt-1 text-xs text-zinc-500">
+                  彙總本節點與子孫帳目，下載／列印期間報表。
+                </p>
+              </div>
+              <Link
+                href={`/entities/${id}/finance-report`}
+                className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+              >
+                產生財務報告
+              </Link>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+            <h2 className="text-sm font-semibold text-zinc-900">近期收支</h2>
+            <p className="mt-1 text-xs text-zinc-500">
+              含本節點與子孫直接關聯的帳目（及舊版 L1 掛鉤未遷移帳）；最多 120 筆。入帳請到財務或項目選「關聯實體」。
+            </p>
+            {rows.length === 0 ? (
+              <p className="mt-3 text-sm text-zinc-500">尚無符合的帳目</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-zinc-100 text-sm">
+                {rows.map((e) => (
+                  <li
+                    key={e.id}
+                    className="flex flex-wrap items-start justify-between gap-2 py-3"
+                  >
+                    <div>
+                      <div className="font-medium text-zinc-900">
+                        {e.type === 'INCOME' ? '收入' : '支出'} · {e.category || '—'}
+                        {e.isPayable && !e.payablePaidAtLabel ? (
+                          <span className="ml-2 text-xs font-semibold text-amber-800">應付</span>
+                        ) : null}
+                      </div>
+                      <div className="mt-0.5 text-xs text-zinc-500">
+                        {e.dateLabel}
+                        {e.project ? ` · ${e.project.code}` : ''}
+                        {e.note ? ` · ${e.note}` : ''}
+                      </div>
+                    </div>
+                    <div className="font-semibold text-zinc-900">{formatHkd(e.amount)}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      ) : null}
     </div>
   )
 }
