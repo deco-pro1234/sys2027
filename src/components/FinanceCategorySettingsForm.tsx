@@ -34,6 +34,55 @@ function countDescendants(node: LedgerCategoryNode): number {
   return kids.reduce((sum, c) => sum + 1 + countDescendants(c), 0)
 }
 
+function moveInList<T>(list: T[], index: number, dir: -1 | 1): T[] {
+  const j = index + dir
+  if (j < 0 || j >= list.length) return list
+  const next = [...list]
+  const tmp = next[index]
+  next[index] = next[j]
+  next[j] = tmp
+  return next
+}
+
+function SortButtons({
+  canUp,
+  canDown,
+  onUp,
+  onDown,
+}: {
+  canUp: boolean
+  canDown: boolean
+  onUp: () => void
+  onDown: () => void
+}) {
+  if (!canUp && !canDown) return null
+  return (
+    <span className="inline-flex shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-white">
+      <button
+        type="button"
+        disabled={!canUp}
+        onClick={onUp}
+        className="px-2 py-1 text-xs font-semibold text-zinc-700 disabled:opacity-30"
+        aria-label="上移"
+        title="上移"
+      >
+        ↑
+      </button>
+      <span className="w-px bg-zinc-200" aria-hidden />
+      <button
+        type="button"
+        disabled={!canDown}
+        onClick={onDown}
+        className="px-2 py-1 text-xs font-semibold text-zinc-700 disabled:opacity-30"
+        aria-label="下移"
+        title="下移"
+      >
+        ↓
+      </button>
+    </span>
+  )
+}
+
 function Chevron({ open }: { open: boolean }) {
   return (
     <span
@@ -51,6 +100,10 @@ function TreeNodeEditor({
   pathLabel,
   onChange,
   onRemove,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp,
+  canMoveDown,
   ledgerType,
   entityOptions,
   boundEntityId,
@@ -61,6 +114,10 @@ function TreeNodeEditor({
   pathLabel: string
   onChange: (next: LedgerCategoryNode) => void
   onRemove: () => void
+  onMoveUp?: () => void
+  onMoveDown?: () => void
+  canMoveUp?: boolean
+  canMoveDown?: boolean
   ledgerType: LedgerType
   entityOptions: EntityBindOption[]
   boundEntityId: string | null
@@ -144,14 +201,7 @@ function TreeNodeEditor({
   }
 
   function moveChild(i: number, dir: -1 | 1) {
-    if (!editing) return
-    const j = i + dir
-    if (j < 0 || j >= children.length) return
-    const list = [...children]
-    const tmp = list[i]
-    list[i] = list[j]
-    list[j] = tmp
-    onChange({ ...node, children: list })
+    onChange({ ...node, children: moveInList(children, i, dir) })
   }
 
   return (
@@ -208,6 +258,12 @@ function TreeNodeEditor({
             已掛實體
           </span>
         ) : null}
+        <SortButtons
+          canUp={Boolean(canMoveUp)}
+          canDown={Boolean(canMoveDown)}
+          onUp={() => onMoveUp?.()}
+          onDown={() => onMoveDown?.()}
+        />
         {editing ? (
           <>
             <button
@@ -285,6 +341,10 @@ function TreeNodeEditor({
                   pathLabel={`${pathLabel} / ${child.name}`}
                   onChange={(next) => updateChild(i, next)}
                   onRemove={() => removeChild(i)}
+                  onMoveUp={() => moveChild(i, -1)}
+                  onMoveDown={() => moveChild(i, 1)}
+                  canMoveUp={i > 0}
+                  canMoveDown={i < children.length - 1}
                   ledgerType={ledgerType}
                   entityOptions={entityOptions}
                   boundEntityId={null}
@@ -320,32 +380,6 @@ function TreeNodeEditor({
               >
                 加子層
               </button>
-              {children.length > 1 ? (
-                <span className="flex gap-1">
-                  {children.map((_, i) => (
-                    <span key={i} className="flex gap-0.5">
-                      {i > 0 ? (
-                        <button
-                          type="button"
-                          className="rounded border border-zinc-200 px-1 text-[10px]"
-                          onClick={() => moveChild(i, -1)}
-                        >
-                          ↑
-                        </button>
-                      ) : null}
-                      {i < children.length - 1 ? (
-                        <button
-                          type="button"
-                          className="rounded border border-zinc-200 px-1 text-[10px]"
-                          onClick={() => moveChild(i, 1)}
-                        >
-                          ↓
-                        </button>
-                      ) : null}
-                    </span>
-                  ))}
-                </span>
-              ) : null}
             </div>
           ) : null}
         </div>
@@ -445,6 +479,10 @@ function CategoryTreeEditor({
                     onChange(list)
                   }}
                   onRemove={() => onChange(tree.filter((_, idx) => idx !== i))}
+                  onMoveUp={() => onChange(moveInList(tree, i, -1))}
+                  onMoveDown={() => onChange(moveInList(tree, i, 1))}
+                  canMoveUp={i > 0}
+                  canMoveDown={i < tree.length - 1}
                   ledgerType={ledgerType}
                   entityOptions={entityOptions}
                   boundEntityId={boundIdFor(node.name)}
@@ -539,7 +577,7 @@ export default function FinanceCategorySettingsForm({
         <p className="text-sm text-zinc-500">
           支援最多 {MAX_CATEGORY_DEPTH}{' '}
           層（例如：支出 → 材料 → 木材 → 進口）。有子分類的節點只作分組；真正入帳選末端分類。預設只顯示
-          L1 名稱；點 ▸ 展開子層，按「編輯」後才可改名／刪除／加子層／掛實體。
+          L1 名稱；↑↓ 調整同層順序（儲存後生效）；點 ▸ 展開子層，按「編輯」後才可改名／刪除／加子層／掛實體。
         </p>
         <button
           type="button"
@@ -553,7 +591,7 @@ export default function FinanceCategorySettingsForm({
       <div className="grid gap-4 lg:grid-cols-2">
         <CategoryTreeEditor
           title="收入分類（多層）"
-          hint="入帳選「收入」時逐級選擇。可加子層至 L4。L1 可掛實體。預設全部摺起，按「編輯」才可改。"
+          hint="入帳選「收入」時逐級選擇。可加子層至 L4。L1 可掛實體。↑↓ 自訂同層排序；預設摺起，按「編輯」才可改。"
           tree={income}
           onChange={setIncome}
           warnMissing={incomeWarn}
@@ -564,7 +602,7 @@ export default function FinanceCategorySettingsForm({
         />
         <CategoryTreeEditor
           title="支出分類（多層）"
-          hint="入帳選「支出」時逐級選擇。與收入分類完全獨立。L1 可掛實體。預設全部摺起，按「編輯」才可改。"
+          hint="入帳選「支出」時逐級選擇。與收入分類完全獨立。L1 可掛實體。↑↓ 自訂同層排序；預設摺起，按「編輯」才可改。"
           tree={expense}
           onChange={setExpense}
           ledgerType="EXPENSE"
