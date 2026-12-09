@@ -3,13 +3,9 @@ import { UserRole } from '@prisma/client'
 import { getSession } from '@/lib/auth'
 import { ROLE_LABELS, can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
-import {
-  createUser,
-  resetUserPassword,
-  saveRoleFeatureFlags,
-  updateUserProfile,
-} from '@/app/actions/users'
-import DeleteUserButton from '@/components/DeleteUserButton'
+import { createUser } from '@/app/actions/users'
+import UserProfileEditCard from '@/components/UserProfileEditCard'
+import RoleFlagsEditForm from '@/components/RoleFlagsEditForm'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,17 +33,12 @@ export default async function UsersSettingsPage() {
     await createUser(formData)
   }
 
-  async function saveRoleFlags(formData: FormData) {
-    'use server'
-    await saveRoleFeatureFlags(formData)
-  }
-
   return (
     <div className="space-y-5">
       <div>
         <h2 className="text-base font-semibold text-zinc-900">用戶與角色</h2>
         <p className="mt-1 text-sm text-zinc-500">
-          填寫電話並勾選白名單後，會同步寫入 WhatsApp 本地白名單（有 Token 時再推 Gateway）。
+          填寫電話並勾選白名單後，會同步寫入 WhatsApp 本地白名單（有 Token 時再推 Gateway）。已有用戶須先按「編輯」才可改資料。
         </p>
       </div>
 
@@ -73,29 +64,9 @@ export default async function UsersSettingsPage() {
         </ul>
       </div>
 
-      <form action={saveRoleFlags} className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-zinc-900">角色功能開關</h2>
-        <p className="text-xs text-zinc-500">
-          針對「成員」角色。管理員／財務員／業務員新增工作不受此開關限制。
-        </p>
-        <label className="flex items-start gap-2 text-sm text-zinc-700">
-          <input
-            type="checkbox"
-            name="updaterCanCreateScheduleItems"
-            defaultChecked={company.updaterCanCreateScheduleItems}
-            className="mt-1"
-          />
-          <span>
-            允許<strong>成員</strong>新增工作排程行（關閉後仍可檢視／編輯／完成既有工作）
-          </span>
-        </label>
-        <button
-          type="submit"
-          className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
-        >
-          儲存角色開關
-        </button>
-      </form>
+      <RoleFlagsEditForm
+        updaterCanCreateScheduleItems={company.updaterCanCreateScheduleItems}
+      />
 
       <form action={createAction} className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4">
         <h2 className="text-sm font-semibold">新增用戶</h2>
@@ -156,112 +127,20 @@ export default async function UsersSettingsPage() {
       <ul className="space-y-3">
         {users.map((user) => {
           const wa = waByUser.get(user.id)
-          const isSelf = user.id === session.userId
           return (
-            <li key={user.id} className="rounded-2xl border border-zinc-200 bg-white p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div className="font-medium text-zinc-900">
-                    {user.name}
-                    {isSelf ? (
-                      <span className="ml-2 text-xs font-normal text-zinc-400">（目前登入）</span>
-                    ) : null}
-                  </div>
-                  <div className="text-sm text-zinc-500">{user.email}</div>
-                  <div className="mt-1 text-xs text-zinc-500">
-                    {user.phoneDigits ? `電話 ${user.phoneDigits}` : '未設電話'}
-                    {wa?.enabled ? (
-                      <span className="ml-2 text-emerald-700">· 已在 WhatsApp 白名單</span>
-                    ) : user.phoneDigits ? (
-                      <span className="ml-2 text-amber-700">· 未加入白名單</span>
-                    ) : null}
-                  </div>
-                </div>
-                <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">
-                  {ROLE_LABELS[user.role]}
-                </span>
-              </div>
-
-              <form
-                action={async (formData) => {
-                  'use server'
-                  await updateUserProfile(user.id, formData)
-                }}
-                className="mt-3 space-y-2"
-              >
-                <input
-                  name="name"
-                  defaultValue={user.name}
-                  required
-                  className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
-                  placeholder="姓名"
-                />
-                <input
-                  name="phoneDigits"
-                  defaultValue={user.phoneDigits || ''}
-                  inputMode="tel"
-                  placeholder="電話 852…"
-                  className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
-                />
-                <select
-                  name="role"
-                  defaultValue={user.role}
-                  className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
-                >
-                  {ROLES.map((role) => (
-                    <option key={role} value={role}>
-                      {ROLE_LABELS[role]}
-                    </option>
-                  ))}
-                </select>
-                <label className="flex items-start gap-2 text-sm text-zinc-700">
-                  <input
-                    type="checkbox"
-                    name="waWhitelist"
-                    defaultChecked={Boolean(wa?.enabled)}
-                    className="mt-1"
-                  />
-                  <span>加入 WhatsApp 白名單</span>
-                </label>
-                <label className="flex items-start gap-2 text-sm text-zinc-700">
-                  <input
-                    type="checkbox"
-                    name="canCreateLedgerEntries"
-                    defaultChecked={user.canCreateLedgerEntries}
-                    className="mt-1"
-                  />
-                  <span>可輸入帳目（Ledger 收支入帳）</span>
-                </label>
-                <button
-                  type="submit"
-                  className="w-full rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white sm:w-auto"
-                >
-                  儲存資料
-                </button>
-              </form>
-
-              <form
-                action={async (formData) => {
-                  'use server'
-                  await resetUserPassword(user.id, formData)
-                }}
-                className="mt-2 flex flex-wrap items-center gap-2"
-              >
-                <input
-                  name="password"
-                  type="password"
-                  minLength={8}
-                  required
-                  placeholder="新密碼"
-                  className="min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-sm"
-                />
-                <button type="submit" className="rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold">
-                  重設密碼
-                </button>
-              </form>
-
-              {!isSelf ? <DeleteUserButton userId={user.id} userName={user.name} /> : null}
-            </li>
+            <UserProfileEditCard
+              key={user.id}
+              user={{
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                phoneDigits: user.phoneDigits,
+                role: user.role,
+                canCreateLedgerEntries: user.canCreateLedgerEntries,
+              }}
+              waEnabled={Boolean(wa?.enabled)}
+              isSelf={user.id === session.userId}
+            />
           )
         })}
       </ul>
