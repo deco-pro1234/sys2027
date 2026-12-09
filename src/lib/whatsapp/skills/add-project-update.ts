@@ -2,6 +2,7 @@ import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { addProjectUpdateForActor } from '@/lib/project-updates'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
+import { fieldsFor, projectCodeFromFields } from './intent-fields'
 
 async function resolveProject(raw: string) {
   const q = raw.trim()
@@ -52,10 +53,9 @@ export const addProjectUpdateSkill: WhatsAppSkill = {
       }
     }
 
-    const projectKey = String(
-      analysis.fields.projectCode || analysis.fields.project || analysis.fields.code || ''
-    ).trim()
-    const body = String(analysis.fields.body || analysis.fields.content || analysis.fields.note || '').trim()
+    const fields = fieldsFor(analysis, 'add_project_update')
+    const projectKey = projectCodeFromFields(fields)
+    const body = String(fields.body || fields.content || fields.note || '').trim()
 
     if (!projectKey || !body) {
       const missing = [

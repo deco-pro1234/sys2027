@@ -2,34 +2,40 @@ import type { SessionUser } from '@/lib/auth'
 import type { ModuleId } from '@/lib/modules/catalog'
 import type { Capability } from '@/lib/roles'
 import type { WhatsAppPillar } from '@/lib/whatsapp/pillars'
+import type {
+  AnyIntentFields,
+  IntentFieldsBag,
+  IntentFieldsMap,
+  IntentFieldsOf,
+  WhatsAppIntent,
+} from '@/lib/whatsapp/skills/intent-fields'
 
-export type WhatsAppIntent =
-  | 'create_contact'
-  | 'record_payment'
-  | 'add_project_update'
-  | 'query_receivables'
-  | 'query_overdue'
-  | 'payment_notice'
-  | 'remind_receivables'
-  | 'list_projects'
-  | 'list_quotes'
-  | 'open_schedule'
-  | 'project_finance_report'
-  | 'company_finance_report'
-  | 'entity_finance_report'
-  | 'list_entity_contacts'
-  | 'pull_menu'
-  | 'upload_menu'
-  | 'open_ledger_entry'
-  | 'reset_password'
-  | 'help'
-  | 'unknown'
+export type {
+  AnyIntentFields,
+  IntentFieldsBag,
+  IntentFieldsMap,
+  IntentFieldsOf,
+  WhatsAppIntent,
+}
 
+/** Typed analyze payload for one intent (prefer in new skill code). */
+export type AnalyzeResultFor<I extends WhatsAppIntent> = {
+  intent: I
+  /** Confidence 0–1 from model or heuristic */
+  confidence: number
+  fields: IntentFieldsOf<I>
+  /** Missing required field keys for this intent */
+  missing: Array<Extract<keyof IntentFieldsOf<I>, string> | string>
+  /** Short note for logs / debug */
+  notes?: string
+}
+
+/** Runtime analyze result — fields are a flat optional bag (see IntentFieldsMap). */
 export type AnalyzeResult = {
   intent: WhatsAppIntent
   /** Confidence 0–1 from model or heuristic */
   confidence: number
-  fields: Record<string, unknown>
+  fields: IntentFieldsBag
   /** Missing required field keys for this intent */
   missing: string[]
   /** Short note for logs / debug */

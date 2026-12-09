@@ -10,8 +10,10 @@ import {
 } from '@/lib/finance-receivables'
 import { formatReceivableLines } from '@/lib/whatsapp/format-receivables-text'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
+import type { MonthFields } from './intent-fields'
+import { fieldsFor } from './intent-fields'
 
-function resolveYearMonth(fields: Record<string, unknown>) {
+function resolveYearMonth(fields: MonthFields) {
   if (typeof fields.month === 'string' && /^\d{4}-\d{2}$/.test(fields.month)) {
     return parseMonthParam(fields.month)
   }
@@ -46,7 +48,7 @@ export const queryReceivablesSkill: WhatsAppSkill = {
       }
     }
 
-    const { year, month } = resolveYearMonth(analysis.fields)
+    const { year, month } = resolveYearMonth(fieldsFor(analysis, 'query_receivables'))
     const { from, to } = hkMonthRange(year, month)
     const rows = await listReceivablesDueInRange(from, to)
     const total = sumRemaining(rows)

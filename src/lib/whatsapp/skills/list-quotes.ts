@@ -5,6 +5,7 @@ import { appPath } from '@/lib/app-url'
 import { buildPullPdfReply } from '@/lib/whatsapp/pull-pdf'
 import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
+import { fieldsFor, quoteNumberFromFields } from './intent-fields'
 
 async function resolveQuote(raw: string) {
   const q = raw.trim()
@@ -67,9 +68,8 @@ export const listQuotesSkill: WhatsAppSkill = {
       }
     }
 
-    const quoteKey = String(
-      analysis.fields.quoteNumber || analysis.fields.quote || analysis.fields.number || ''
-    ).trim()
+    const fields = fieldsFor(analysis, 'list_quotes')
+    const quoteKey = quoteNumberFromFields(fields)
 
     if (quoteKey) {
       const resolved = await resolveQuote(quoteKey)

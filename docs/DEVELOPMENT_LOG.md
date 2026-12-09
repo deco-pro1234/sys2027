@@ -9,6 +9,11 @@
 
 ## 2026-12-10
 
+### 可維護性 Wave 7
+
+- WhatsApp `IntentFieldsMap`／`IntentFieldsBag`／`AnalyzeResultFor`；skills 用 `fieldsFor`／`projectCodeFromFields` 等讀欄
+- `period-fields` 回傳 `MonthFields`／`CompanyPeriodFields`；LLM／短碼 `coerceIntentFields`
+
 ### 修復：server actions barrel 導致 Railway build 失敗
 
 - Next/Turbopack 對 `export { fn } from './mod'` 的 `'use server'` 會變成「無匯出」→ client 組件 import 炸

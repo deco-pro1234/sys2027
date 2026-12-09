@@ -5,6 +5,10 @@ import {
   type CompanyFinancePeriod,
 } from '@/lib/company-finance-report'
 import { hkParts, parseMonthParam, shiftMonth } from '@/lib/finance-receivables'
+import type {
+  CompanyPeriodFields,
+  MonthFields,
+} from '@/lib/whatsapp/skills/intent-fields'
 
 const CN_MONTH: Record<string, number> = {
   一: 1,
@@ -26,7 +30,7 @@ function padMonth(m: number) {
 }
 
 /** Parse「2026年12月」「十二月」「12月份」「本月」等 → month YYYY-MM or monthOffset. */
-export function extractMonthFields(text: string): { month?: string; monthOffset?: number } {
+export function extractMonthFields(text: string): MonthFields {
   const ym = text.match(/(20\d{2})\s*[-/年]\s*(\d{1,2})\s*月?/)
   if (ym) {
     const monthNum = Number(ym[2])
@@ -61,7 +65,7 @@ export function extractMonthFields(text: string): { month?: string; monthOffset?
   return { monthOffset: 0 }
 }
 
-export function extractCompanyPeriodFields(text: string): Record<string, unknown> {
+export function extractCompanyPeriodFields(text: string): CompanyPeriodFields {
   if (
     (/(20\d{2})\s*年/.test(text) || /全年|整年|本年|今年|this\s*year/i.test(text)) &&
     !/\d{1,2}\s*月/.test(text) &&
@@ -77,7 +81,7 @@ export function extractCompanyPeriodFields(text: string): Record<string, unknown
 
 /** Map analyze/short-code fields → company／entity finance period. */
 export function resolveCompanyPeriodFromFields(
-  fields: Record<string, unknown>
+  fields: CompanyPeriodFields
 ): CompanyFinancePeriod {
   const modeRaw = String(fields.mode || '').trim().toLowerCase()
   if (modeRaw === 'year') {
@@ -110,7 +114,7 @@ export function resolveCompanyPeriodFromFields(
 }
 
 /** Query string for `/finance/report/print` and entity finance print pages. */
-export function companyPeriodPrintQuery(fields: Record<string, unknown>): string {
+export function companyPeriodPrintQuery(fields: CompanyPeriodFields): string {
   const modeRaw = String(fields.mode || '').trim().toLowerCase()
   if (modeRaw === 'year') {
     const year =

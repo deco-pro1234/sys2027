@@ -4,6 +4,7 @@ import { formatHkd } from '@/lib/money'
 import { loadProjectFinanceReport } from '@/lib/load-project-finance-report'
 import { buildPullPdfReply } from '@/lib/whatsapp/pull-pdf'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
+import { fieldsFor, projectCodeFromFields } from './intent-fields'
 
 async function resolveProject(raw: string) {
   const q = raw.trim()
@@ -52,9 +53,8 @@ export const projectFinanceReportSkill: WhatsAppSkill = {
       }
     }
 
-    const projectKey = String(
-      analysis.fields.projectCode || analysis.fields.project || analysis.fields.code || ''
-    ).trim()
+    const fields = fieldsFor(analysis, 'project_finance_report')
+    const projectKey = projectCodeFromFields(fields)
     if (!projectKey) {
       return {
         ok: false,

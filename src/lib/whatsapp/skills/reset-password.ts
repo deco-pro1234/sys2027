@@ -4,6 +4,7 @@ import { writeAudit } from '@/lib/audit'
 import { prisma } from '@/lib/prisma'
 import { enqueueNotify, notifyAdmins } from '@/lib/reminders/event-notify'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
+import { fieldsFor } from './intent-fields'
 
 const MIN_PASSWORD_LEN = 8
 
@@ -16,7 +17,10 @@ function generateTempPassword(length = 12) {
   return out
 }
 
-function resolveNewPassword(fields: Record<string, unknown>): {
+function resolveNewPassword(fields: {
+  password?: string
+  newPassword?: string
+}): {
   password: string
   generated: boolean
   error?: string
@@ -66,7 +70,7 @@ export const resetPasswordSkill: WhatsAppSkill = {
   ].join('\n'),
 
   async prepare(actor, analysis: AnalyzeResult) {
-    const resolved = resolveNewPassword(analysis.fields)
+    const resolved = resolveNewPassword(fieldsFor(analysis, 'reset_password'))
     if (resolved.error) {
       return {
         ok: false,

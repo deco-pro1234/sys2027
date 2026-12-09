@@ -9,6 +9,7 @@ import {
 } from '@/lib/whatsapp/period-fields'
 import { resolveEntityForActor } from '@/lib/whatsapp/resolve-entity'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
+import { fieldsFor, entityQueryFromFields } from './intent-fields'
 
 function formatEntityLabel(e: { name: string; code: string | null }) {
   return e.code ? `${e.name}（${e.code}）` : e.name
@@ -53,13 +54,8 @@ export const entityFinanceReportSkill: WhatsAppSkill = {
       }
     }
 
-    const entityQuery = String(
-      analysis.fields.entityQuery ||
-        analysis.fields.entityName ||
-        analysis.fields.entity ||
-        analysis.fields.entityCode ||
-        ''
-    ).trim()
+    const fields = fieldsFor(analysis, 'entity_finance_report')
+    const entityQuery = entityQueryFromFields(fields)
 
     if (!entityQuery) {
       return {
@@ -108,7 +104,7 @@ export const entityFinanceReportSkill: WhatsAppSkill = {
 
     let period
     try {
-      period = resolveCompanyPeriodFromFields(analysis.fields)
+      period = resolveCompanyPeriodFromFields(fields)
     } catch (err) {
       return {
         ok: false,
@@ -118,7 +114,7 @@ export const entityFinanceReportSkill: WhatsAppSkill = {
     }
 
     const data = await buildEntityFinanceReport(entity.id, period)
-    const q = companyPeriodPrintQuery(analysis.fields)
+    const q = companyPeriodPrintQuery(fields)
     const label = formatEntityLabel(data.entity)
 
     return {
