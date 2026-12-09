@@ -33,13 +33,15 @@ export default async function EditQuotePage({
     redirect(`/quotes/${id}`)
   }
 
-  const [customers, company, staff] = await Promise.all([
+  const { isModuleActive } = await import('@/lib/modules')
+  const [customers, company, staff, aiModuleActive] = await Promise.all([
     prisma.customer.findMany({
       orderBy: { name: 'asc' },
       select: { id: true, name: true, phone: true, companyName: true },
     }),
     prisma.companyProfile.findUnique({ where: { id: 'default' } }),
     listStaffOptions(),
+    isModuleActive('ai'),
   ])
 
   async function save(formData: FormData) {
@@ -66,6 +68,7 @@ export default async function EditQuotePage({
         defaultOwnerId={quote.ownerId || quote.createdById}
         defaultTerms={company?.defaultTerms}
         defaultPaymentMethod={company?.bankInfo}
+        aiModuleActive={aiModuleActive}
         initial={{
           title: quote.title,
           notes: quote.notes,

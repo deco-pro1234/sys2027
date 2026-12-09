@@ -24,8 +24,17 @@ export function platformAdminConfigured() {
   return isPlatformTokenConfigured()
 }
 
+/**
+ * @deprecated Prefer layout/page ModuleLockedPanel (show+lock).
+ * Kept for callers that still hard-gate; redirects home with banner.
+ */
 export async function assertModulePage(moduleId: ModuleId) {
   if (!(await isModuleActive(moduleId))) {
     redirect(`/?module=disabled&id=${encodeURIComponent(moduleId)}`)
   }
+}
+
+/** True when company entitlement allows the module (role checked separately). */
+export async function isModulePageOpen(moduleId: ModuleId) {
+  return isModuleActive(moduleId)
 }

@@ -37,6 +37,7 @@ export default async function HomePage({
 
   const activeModules = await getActiveModuleIds()
 
+  // Role filter only; unpaid modules stay visible (locked).
   const shortcuts = [
     { href: '/quotes/new', label: '新增報價', show: can(session, 'manageQuotes') },
     { href: '/quotes', label: '報價列表', show: can(session, 'manageQuotes') },
@@ -45,23 +46,23 @@ export default async function HomePage({
     { href: '/schedule', label: '工作排程總覽', show: can(session, 'viewProjects') },
     { href: '/finance', label: '財務', show: can(session, 'viewFinance') },
     { href: '/settings', label: '設定', show: canAccessSettings(session) },
-  ].filter((item) => {
-    if (!item.show) return false
-    const mod = shortcutModule(item.href)
-    if (mod && !activeModules.has(mod)) return false
-    return true
-  })
+  ]
+    .filter((item) => item.show)
+    .map((item) => {
+      const mod = shortcutModule(item.href)
+      const locked = Boolean(mod && !activeModules.has(mod))
+      return { ...item, locked, moduleId: mod }
+    })
 
-  const primaryCta =
-    !session
-      ? { href: '/login', label: '登入開始' }
-      : can(session, 'manageQuotes') && activeModules.has('quotes-ops')
-        ? { href: '/quotes/new', label: '新增報價' }
-        : can(session, 'viewProjects') && activeModules.has('quotes-ops')
-          ? { href: '/projects', label: '前往項目' }
-          : can(session, 'viewFinance') && activeModules.has('finance')
-            ? { href: '/finance', label: '前往財務' }
-            : { href: '/settings', label: '前往設定' }
+  const primaryCta = !session
+    ? { href: '/login', label: '登入開始' }
+    : can(session, 'manageQuotes')
+      ? { href: '/quotes/new', label: '新增報價' }
+      : can(session, 'viewProjects')
+        ? { href: '/projects', label: '前往項目' }
+        : can(session, 'viewFinance')
+          ? { href: '/finance', label: '前往財務' }
+          : { href: '/settings', label: '前往設定' }
 
   return (
     <div className="space-y-6">
@@ -105,9 +106,19 @@ export default async function HomePage({
             <Link
               key={item.href}
               href={item.href}
-              className="rounded-2xl border border-zinc-200 bg-white px-4 py-4 text-sm font-semibold text-zinc-900 shadow-sm active:bg-zinc-50"
+              title={item.locked ? '板塊未開通（可查看說明）' : undefined}
+              className={`rounded-2xl border px-4 py-4 text-sm font-semibold shadow-sm active:bg-zinc-50 ${
+                item.locked
+                  ? 'border-amber-200 bg-amber-50/80 text-zinc-600'
+                  : 'border-zinc-200 bg-white text-zinc-900'
+              }`}
             >
               {item.label}
+              {item.locked ? (
+                <span className="mt-1 block text-[11px] font-medium text-amber-800/90">
+                  未開通
+                </span>
+              ) : null}
             </Link>
           ))}
         </section>

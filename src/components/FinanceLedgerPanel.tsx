@@ -36,6 +36,7 @@ export default function FinanceLedgerPanel({
   title,
   description,
   createLabel,
+  aiModuleActive = true,
 }: {
   canManage: boolean
   projects: LedgerProjectOption[]
@@ -53,6 +54,7 @@ export default function FinanceLedgerPanel({
   title?: string
   description?: string
   createLabel?: string
+  aiModuleActive?: boolean
 }) {
   const filtered =
     entryType === 'ALL' ? entries : entries.filter((e) => e.type === entryType)
@@ -117,6 +119,7 @@ export default function FinanceLedgerPanel({
                 expenseCategoryTree={expenseCategoryTree}
                 defaultType={lockedType || 'EXPENSE'}
                 lockType={Boolean(lockedType)}
+                aiModuleActive={aiModuleActive}
               />
             </CollapsibleCreatePanel>
           </div>

@@ -13,24 +13,27 @@ export const SETTINGS_TAB_LABELS: Record<SettingsTab, string> = {
   ops: '運作日誌',
 }
 
+/**
+ * Settings tabs by **role only**. Module lock is shown on the tab / page
+ * (show+lock); do not hide WhatsApp／AI from entitled-looking admins.
+ */
 export function settingsTabsFor(
   user: SessionUser | null | undefined,
-  activeModules?: ReadonlySet<ModuleId> | 'all'
+  _activeModules?: ReadonlySet<ModuleId> | 'all'
 ): SettingsTab[] {
   const tabs: SettingsTab[] = []
   if (can(user, 'manageCompany')) tabs.push('company')
   if (can(user, 'manageUsers')) tabs.push('users')
-  if (
-    can(user, 'manageWhatsApp') &&
-    (activeModules === 'all' ||
-      !activeModules ||
-      activeModules.has('whatsapp'))
-  ) {
-    tabs.push('whatsapp')
-  }
+  if (can(user, 'manageWhatsApp')) tabs.push('whatsapp')
   if (can(user, 'manageCompany')) tabs.push('ai')
   if (can(user, 'viewOpsReview')) tabs.push('ops')
   return tabs
+}
+
+export function settingsTabModule(tab: SettingsTab): ModuleId | null {
+  if (tab === 'whatsapp') return 'whatsapp'
+  if (tab === 'ai') return 'ai'
+  return null
 }
 
 export function settingsHref(tab: SettingsTab) {

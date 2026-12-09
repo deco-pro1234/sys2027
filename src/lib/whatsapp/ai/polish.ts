@@ -12,6 +12,9 @@ export async function polishWhatsAppReply(text: string): Promise<string> {
   const original = String(text || '').trim()
   if (!original || original.length < 12) return original
 
+  const { isModuleActive } = await import('@/lib/modules')
+  if (!(await isModuleActive('ai'))) return original
+
   const apiKey = aiApiKey()
   if (!apiKey) return original
   const textModel = await resolveAiTextModel()

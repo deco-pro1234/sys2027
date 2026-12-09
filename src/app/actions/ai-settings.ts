@@ -31,6 +31,8 @@ function pickModel(raw: FormDataEntryValue | null, allowed: Set<string>) {
 export async function saveAiModelSettings(formData: FormData) {
   const session = await requireSession()
   requireCapability(session, 'manageCompany')
+  const { requireModule } = await import('@/lib/modules')
+  await requireModule('ai')
 
   const aiTextModel = pickModel(formData.get('aiTextModel'), ALLOWED_TEXT)
   const aiVisionModel = pickModel(formData.get('aiVisionModel'), ALLOWED_VISION)

@@ -13,6 +13,17 @@ export default async function SettingsAiPage() {
   if (!session) redirect('/login')
   if (!can(session, 'manageCompany')) redirect('/settings')
 
+  const { isModulePageOpen } = await import('@/lib/modules/guard')
+  if (!(await isModulePageOpen('ai'))) {
+    const { default: ModuleLockedPanel } = await import('@/components/ModuleLockedPanel')
+    return (
+      <ModuleLockedPanel
+        moduleId="ai"
+        blurb="AI 為獨立付費板塊：收據／報價 OCR、Vision、WhatsApp 意圖與潤飾。開通後可在此選擇模型。"
+      />
+    )
+  }
+
   const status = await getAiSettingsStatus()
 
   return (

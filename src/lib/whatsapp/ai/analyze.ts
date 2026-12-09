@@ -649,7 +649,10 @@ export async function analyzeWhatsAppText(
     return heuristic
   }
 
-  const llm = await llmAnalyze(text, opts?.recentContext)
+  const { isModuleActive } = await import('@/lib/modules')
+  const llm = (await isModuleActive('ai'))
+    ? await llmAnalyze(text, opts?.recentContext)
+    : null
   if (llm) {
     if (llm.intent !== 'unknown') {
       // Same intent: merge heuristic fields (e.g. extracted projectCode) when useful.

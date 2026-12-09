@@ -39,6 +39,7 @@ export default function LedgerEntryForm({
   lockProject = false,
   defaultType = 'EXPENSE',
   lockType = false,
+  aiModuleActive = true,
   onCreated,
 }: {
   projects: LedgerProjectOption[]
@@ -51,6 +52,8 @@ export default function LedgerEntryForm({
   defaultType?: 'INCOME' | 'EXPENSE'
   /** Lock type selector (e.g. finance income/expense tabs). */
   lockType?: boolean
+  /** Company AI entitlement — show OCR affordance but block calls when false. */
+  aiModuleActive?: boolean
   onCreated?: () => void
 }) {
   const router = useRouter()
@@ -122,6 +125,12 @@ export default function LedgerEntryForm({
         /\.(png|jpe?g|webp|pdf)$/i.test(f.name)
     )
     if (!candidate) return
+
+    if (!aiModuleActive) {
+      setError('「AI」板塊尚未開通，無法自動辨識收據；請人手填寫。')
+      setStatus('')
+      return
+    }
 
     setStatus('AI 辨識收據中…')
     setError('')
@@ -462,7 +471,10 @@ export default function LedgerEntryForm({
         {lockProject
           ? '已關聯本項目。客戶款可選收入＋「沖減項目應收」，或用「登記收款」指定某一期。'
           : '勾選關聯項目＝納入該項目結算；沖減應收會按到期日由早到晚扣期數。'}{' '}
-        附件同工作施工圖（PDF／圖→WebP）；琥珀色欄位為 AI 建議，儲存前請核對。
+        附件同工作施工圖（PDF／圖→WebP）
+        {aiModuleActive
+          ? '；琥珀色欄位為 AI 建議，儲存前請核對。'
+          : '。「AI」板塊未開通時不會自動辨識收據，請人手填寫。'}
       </p>
 
       {status ? <p className="text-xs text-amber-800">{status}</p> : null}
