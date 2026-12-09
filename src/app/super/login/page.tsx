@@ -4,6 +4,7 @@ import { getPlatformSession, isPlatformTokenConfigured } from '@/lib/platform-au
 import { loginPlatformAdmin } from '@/app/actions/super-access'
 
 export const dynamic = 'force-dynamic'
+export const revalidate = 0
 
 export default async function SuperLoginPage({
   searchParams,
@@ -28,16 +29,20 @@ export default async function SuperLoginPage({
           <code className="mx-1 rounded bg-zinc-100 px-1.5 py-0.5 text-xs">
             PLATFORM_ADMIN_TOKEN
           </code>
-          的值。
+          的值（至少 8 字元）。
         </p>
       </div>
 
       {!configured ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          伺服器尚未設定 <code className="rounded bg-amber-100 px-1">PLATFORM_ADMIN_TOKEN</code>
-          （至少 8 字元）。請在 Railway Web 服務 Variables 新增後 Redeploy。
+          伺服器尚未讀到 <code className="rounded bg-amber-100 px-1">PLATFORM_ADMIN_TOKEN</code>
+          。請確認加在 <strong>Web</strong> 服務 Variables，長度 ≥ 8，然後 Redeploy。完成後請強制重新整理本頁。
         </div>
-      ) : null}
+      ) : (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          已偵測到 PLATFORM_ADMIN_TOKEN，可輸入後登入。
+        </div>
+      )}
 
       {params.error ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -65,8 +70,7 @@ export default async function SuperLoginPage({
         </div>
         <button
           type="submit"
-          disabled={!configured}
-          className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+          className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white active:bg-zinc-800"
         >
           進入板塊管理
         </button>
