@@ -608,21 +608,4 @@ export async function extractQuoteScope(input: {
   }
 }
 
-/** @deprecated Prefer extractQuoteScope — kept for call sites that only pass buffers. */
-export async function extractQuoteScopeFromImages(
-  buffers: Buffer[]
-): Promise<QuoteScopeOcrResult | null> {
-  const result = await extractQuoteScope({ buffers })
-  if (!result.ok) return null
-  return {
-    title: result.title,
-    notes: result.notes,
-    workDate: result.workDate,
-    location: result.location,
-    lines: result.lines,
-    warnings: result.warnings,
-    transcribedText: result.transcribedText,
-  }
-}
-
 export const __quoteScopeOcrLimits = { MAX_LINES, MAX_PAGES }

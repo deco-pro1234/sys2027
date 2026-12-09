@@ -1,4 +1,10 @@
-/** Shared period parsing for WhatsApp short-codes / heuristics / entity reports. */
+/** Shared period parsing for WhatsApp short-codes / heuristics / finance skills. */
+
+import {
+  parseCompanyFinancePeriod,
+  type CompanyFinancePeriod,
+} from '@/lib/company-finance-report'
+import { hkParts, parseMonthParam, shiftMonth } from '@/lib/finance-receivables'
 
 const CN_MONTH: Record<string, number> = {
   一: 1,
@@ -67,4 +73,62 @@ export function extractCompanyPeriodFields(text: string): Record<string, unknown
     return { mode: 'year' }
   }
   return { mode: 'month', ...extractMonthFields(text) }
+}
+
+/** Map analyze/short-code fields → company／entity finance period. */
+export function resolveCompanyPeriodFromFields(
+  fields: Record<string, unknown>
+): CompanyFinancePeriod {
+  const modeRaw = String(fields.mode || '').trim().toLowerCase()
+  if (modeRaw === 'year') {
+    const year =
+      typeof fields.year === 'number'
+        ? fields.year
+        : Number(fields.year) || hkParts(new Date()).year
+    return parseCompanyFinancePeriod({ mode: 'year', year: String(year) })
+  }
+  if (typeof fields.month === 'string' && /^\d{4}-\d{2}$/.test(fields.month)) {
+    const { year, month } = parseMonthParam(fields.month)
+    return parseCompanyFinancePeriod({
+      mode: 'month',
+      year: String(year),
+      month: String(month),
+    })
+  }
+  const offset = Number(fields.monthOffset ?? 0)
+  const base = hkParts(new Date())
+  const { year, month } = shiftMonth(
+    base.year,
+    base.month,
+    Number.isFinite(offset) ? offset : 0
+  )
+  return parseCompanyFinancePeriod({
+    mode: 'month',
+    year: String(year),
+    month: String(month),
+  })
+}
+
+/** Query string for `/finance/report/print` and entity finance print pages. */
+export function companyPeriodPrintQuery(fields: Record<string, unknown>): string {
+  const modeRaw = String(fields.mode || '').trim().toLowerCase()
+  if (modeRaw === 'year') {
+    const year =
+      typeof fields.year === 'number'
+        ? fields.year
+        : Number(fields.year) || hkParts(new Date()).year
+    return `mode=year&year=${year}`
+  }
+  if (typeof fields.month === 'string' && /^\d{4}-\d{2}$/.test(fields.month)) {
+    const [y, m] = fields.month.split('-')
+    return `mode=month&year=${y}&month=${Number(m)}`
+  }
+  const offset = Number(fields.monthOffset ?? 0)
+  const base = hkParts(new Date())
+  const { year, month } = shiftMonth(
+    base.year,
+    base.month,
+    Number.isFinite(offset) ? offset : 0
+  )
+  return `mode=month&year=${year}&month=${month}`
 }

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
-import type { ModuleId } from '@/lib/modules/catalog'
 import { isModuleActive } from '@/lib/modules/entitlements'
+import type { ModuleId } from '@/lib/modules/catalog'
 import {
   getPlatformSession,
   isPlatformTokenConfigured,
@@ -22,16 +22,6 @@ export async function requirePlatformAdminOrRedirect() {
 
 export function platformAdminConfigured() {
   return isPlatformTokenConfigured()
-}
-
-/**
- * @deprecated Prefer layout/page ModuleLockedPanel (show+lock).
- * Kept for callers that still hard-gate; redirects home with banner.
- */
-export async function assertModulePage(moduleId: ModuleId) {
-  if (!(await isModuleActive(moduleId))) {
-    redirect(`/?module=disabled&id=${encodeURIComponent(moduleId)}`)
-  }
 }
 
 /** True when company entitlement allows the module (role checked separately). */

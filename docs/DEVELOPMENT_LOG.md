@@ -9,6 +9,13 @@
 
 ## 2026-12-10
 
+### 可維護性 Wave 1
+
+- 共用：`resolveCompanyPeriodFromFields`／`companyPeriodPrintQuery`；`loadProjectFinanceReport`（網頁＋WA P2）
+- 刪死碼：`assertModulePage`、OCR `extractQuoteScopeFromImages`、`receivable-reminders` shim；生產選單不再列未實作技能
+- 慣例：`docs/CONVENTIONS.md`；加 `npm test`（vitest）覆蓋短碼／期間解析／heuristic 抽樣
+- 接手優先：勿重寫架構；先測意圖路由＋抽共用 loader
+
 ### 審計「匯出完整記錄」MVP
 
 - API：`GET /api/finance/audit-export?scope=company|entity|project|my&…期間`
@@ -409,7 +416,8 @@
 ### WhatsApp AI 指令骨架
 
 - 白名單→User／`can()`；analyze（LLM 可選＋heuristic）；pending 確認  
-- 技能：`create_contact`；`record_payment`／`add_project_update` stub  
+- 技能：`create_contact`；`record_payment`／`add_project_update`（其後已實作為真技能）  
+
 - `src/lib/whatsapp/*`、inbound 處理  
 - PR #1｜migration `20261208040000_whatsapp_ai_commands`  
 - **未做：** Gateway E2E、入帳／日誌真技能、固定指令選單

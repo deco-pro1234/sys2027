@@ -24,27 +24,15 @@ export const WHATSAPP_PILLAR_LABELS: Record<
   },
 }
 
-/** Roadmap rows shown under help when not yet implemented as live skills. */
+/**
+ * Optional roadmap rows for pull/upload menus.
+ * Keep empty in production so help does not advertise unimplemented commands.
+ * Add entries only while a skill is actively being built.
+ */
 export type PlannedWhatsAppSkill = {
   pillar: WhatsAppPillar
   label: string
   note: string
 }
 
-export const PLANNED_WHATSAPP_SKILLS: PlannedWhatsAppSkill[] = [
-  {
-    pillar: 'upload',
-    label: '新建報價單',
-    note: '規劃：回指令後發網頁連結填寫',
-  },
-  {
-    pillar: 'upload',
-    label: '新建項目工作（排程行）',
-    note: '規劃：回指令後發網頁連結填寫',
-  },
-  {
-    pillar: 'upload',
-    label: '新建後加單',
-    note: '規劃：回指令後發網頁連結填寫',
-  },
-]
+export const PLANNED_WHATSAPP_SKILLS: PlannedWhatsAppSkill[] = []

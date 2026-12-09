@@ -6,6 +6,7 @@ Greenfield 專案：**報價 → 正式訂單 → 項目（動態／排程／後
 
 | 文件 | 用途 |
 |------|------|
+| [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) | **接手慣例**：分層、模組 ID、WA 技能、測試 |
 | [`docs/DEVELOPMENT_REPORT.md`](docs/DEVELOPMENT_REPORT.md) | **開發報告**：計劃、分期現況、架構、下一步 |
 | [`docs/DEVELOPMENT_LOG.md`](docs/DEVELOPMENT_LOG.md) | **開發日誌**：逐日／逐 PR，方便接續 |
 | [`docs/SHIPPING_ROADMAP.md`](docs/SHIPPING_ROADMAP.md) | 精簡路線圖 |
@@ -29,6 +30,7 @@ npm install
 npx prisma migrate deploy
 npm run db:seed
 npm run dev
+npm test   # 短碼／期間／意圖 heuristic
 ```
 
 ## Deploy（Railway）

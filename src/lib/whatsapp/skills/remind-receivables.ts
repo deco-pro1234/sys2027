@@ -1,9 +1,9 @@
 import { can } from '@/lib/roles'
 import { formatHkd } from '@/lib/money'
 import {
-  previewReceivableReminderPass,
-  runReceivableReminderPass,
-} from '@/lib/reminders/receivable-reminders'
+  previewFinanceArApDigestPass,
+  runFinanceArApDigestPass,
+} from '@/lib/reminders/finance-ar-ap-digest'
 import type { WhatsAppSkill } from './types'
 
 export const remindReceivablesSkill: WhatsAppSkill = {
@@ -32,7 +32,7 @@ export const remindReceivablesSkill: WhatsAppSkill = {
       }
     }
 
-    const preview = await previewReceivableReminderPass()
+    const preview = await previewFinanceArApDigestPass()
     if (preview.targetCount === 0) {
       return {
         ok: false,
@@ -55,8 +55,8 @@ export const remindReceivablesSkill: WhatsAppSkill = {
       payload: { requestedBy: actor.userId },
       previewText: [
         '將發送應付應收日報：',
-        `· 應收即將到期（7 日）：${preview.dueSoonCount} 筆`,
-        `· 應收逾期：${preview.overdueCount} 筆（合計 ${formatHkd(preview.overdueTotal)}）`,
+        `· 應收即將到期（7 日）：${preview.arDueSoonCount} 筆`,
+        `· 應收逾期：${preview.arOverdueCount} 筆（合計 ${formatHkd(preview.arOverdueTotal)}）`,
         `· 應付即將到期（7 日）：${preview.apDueSoonCount} 筆`,
         `· 應付逾期：${preview.apOverdueCount} 筆（合計 ${formatHkd(preview.apOverdueTotal)}）`,
         `· 應付未付合計：${preview.apOpenCount} 筆`,
@@ -69,7 +69,7 @@ export const remindReceivablesSkill: WhatsAppSkill = {
 
   async execute() {
     const forceKey = `manual-${Date.now()}`
-    const result = await runReceivableReminderPass({ forceDigestKey: forceKey })
+    const result = await runFinanceArApDigestPass({ forceDigestKey: forceKey })
     const sent = result.results.filter((r) => r.status === 'sent').length
     const failed = result.results.filter((r) => r.status === 'failed').length
     const skipped = result.results.filter((r) => r.status === 'skipped').length
@@ -79,7 +79,7 @@ export const remindReceivablesSkill: WhatsAppSkill = {
       ok: true,
       replyText: [
         '已觸發應付應收日報。',
-        `應收即將／逾期：${result.dueSoonCount}/${result.overdueCount}；應付即將／逾期：${result.apDueSoonCount}/${result.apOverdueCount}`,
+        `應收即將／逾期：${result.counts.arDueSoon}/${result.counts.arOverdue}；應付即將／逾期：${result.counts.apDueSoon}/${result.counts.apOverdue}`,
         `發送：${sent} · 略過／已送：${already + skipped} · 失敗：${failed}`,
       ].join('\n'),
     }
