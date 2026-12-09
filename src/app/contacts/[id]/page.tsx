@@ -28,6 +28,11 @@ export default async function ContactDetailPage({
     where: { id },
     include: {
       quotes: { orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, number: true, title: true } },
+      entityContacts: {
+        include: { entity: { select: { id: true, name: true, code: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 40,
+      },
     },
   })
   if (!contact) notFound()
@@ -35,6 +40,8 @@ export default async function ContactDetailPage({
   const canViewAr = can(session, 'viewFinance')
   const ar = canViewAr ? await loadContactArStatement(id) : null
   const companyDisplay = displayCompanyName(contact.companyName)
+  const { isModuleActive } = await import('@/lib/modules')
+  const enableOcr = await isModuleActive('ai')
 
   async function save(formData: FormData) {
     'use server'
@@ -61,6 +68,7 @@ export default async function ContactDetailPage({
       <ContactForm
         action={save}
         submitLabel="儲存變更"
+        enableOcr={enableOcr}
         initial={{
           name: contact.name,
           companyName: contact.companyName,
@@ -72,6 +80,28 @@ export default async function ContactDetailPage({
           note: contact.note,
         }}
       />
+
+      {contact.entityContacts.length ? (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-4">
+          <h2 className="text-sm font-semibold text-zinc-900">所屬實體通訊錄</h2>
+          <ul className="mt-2 space-y-2 text-sm">
+            {contact.entityContacts.map((row) => (
+              <li key={row.id}>
+                <Link
+                  href={`/entities/${row.entity.id}?tab=contacts`}
+                  className="font-medium text-zinc-800 underline"
+                >
+                  {row.entity.name}
+                  {row.entity.code ? `（${row.entity.code}）` : ''}
+                </Link>
+                {row.roleLabel ? (
+                  <span className="ml-2 text-xs text-zinc-500">{row.roleLabel}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {ar ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">

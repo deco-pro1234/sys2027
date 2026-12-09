@@ -23,6 +23,12 @@
 - 啟發式／LLM：「我想要ABC公司十二月份的財務報表」→ 實體＋期間；與綜合／項目財報分流
 - 中文月份「十二月」等按當年解析（`period-fields.ts`）
 
+### 實體通訊錄＋名片 OCR
+
+- `EntityContact`：Customer ↔ Entity 多對多；實體詳情 Tab「通訊錄」
+- 新增／掛入／移除（移除只取消關聯）；需實體 EDIT＋`manageContacts`
+- 名片 Vision OCR：`/api/contacts/card-ocr`；新增聯絡人表單（全域＋實體內）可上傳圖片填欄
+
 ---
 
 ## 怎樣繼續開發（給下一位／下一次 Agent）

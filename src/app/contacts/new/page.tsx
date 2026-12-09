@@ -20,7 +20,7 @@ export default async function NewContactPage() {
           返回
         </Link>
       </div>
-      <ContactForm action={createContact} submitLabel="建立聯絡人" />
+      <ContactForm action={createContact} submitLabel="建立聯絡人" enableOcr />
     </div>
   )
 }
