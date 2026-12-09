@@ -23,6 +23,13 @@ export async function POST(request: Request) {
   try {
     const session = await getSession().catch(() => null)
     if (!session) return bad('未登入', 401)
+    const { requireModule, ModuleDisabledError } = await import('@/lib/modules')
+    try {
+      await requireModule('quotes-ops')
+    } catch (e) {
+      if (e instanceof ModuleDisabledError) return bad(e.message, 403)
+      throw e
+    }
     if (!can(session, 'manageQuotes') && !can(session, 'viewQuotes')) {
       return bad('權限不足', 403)
     }

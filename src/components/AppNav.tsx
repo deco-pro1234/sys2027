@@ -4,15 +4,27 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTransition } from 'react'
 import type { SessionUser } from '@/lib/auth'
+import type { ModuleId } from '@/lib/modules/catalog'
 import { ROLE_LABELS, navLinksFor } from '@/lib/roles'
 import BrandMark from '@/components/BrandMark'
 
-export default function AppNav({ user }: { user: SessionUser | null }) {
+export default function AppNav({
+  user,
+  activeModules = 'all',
+}: {
+  user: SessionUser | null
+  activeModules?: ModuleId[] | 'all'
+}) {
   const pathname = usePathname()
   const router = useRouter()
   const [loggingOut, startLogout] = useTransition()
   const isPrintView = pathname.includes('/print')
-  const links = navLinksFor(user)
+  const isSuper = pathname === '/super' || pathname.startsWith('/super/')
+  const moduleSet =
+    activeModules === 'all' ? ('all' as const) : new Set<ModuleId>(activeModules)
+  const links = navLinksFor(user, moduleSet)
+
+  if (isSuper) return null
 
   if (isPrintView) return null
   // Mobile bottom bar: keep core ops links the user can see (max 5).

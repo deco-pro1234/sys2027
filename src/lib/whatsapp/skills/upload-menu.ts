@@ -17,7 +17,7 @@ export const uploadMenuSkill: WhatsAppSkill = {
     return {
       ok: true,
       immediate: true,
-      replyText: buildUploadMenuReply(actor),
+      replyText: await buildUploadMenuReply(actor),
     }
   },
 

@@ -16,6 +16,7 @@ import {
   formatDialogForPrompt,
   getDialogTurns,
 } from '@/lib/whatsapp/dialog-context'
+import { isModuleActive } from '@/lib/modules'
 import { getSkill } from '@/lib/whatsapp/skills/registry'
 import { buildHelpReply } from '@/lib/whatsapp/help-guide'
 import { recordOpsInteraction } from '@/lib/ops-log/write'
@@ -107,6 +108,18 @@ async function handleConfirm(actor: SessionUser, address: string, eventId: strin
     })
     return
   }
+  if (skill.moduleId && !(await isModuleActive(skill.moduleId))) {
+    await clearPendingAction(address)
+    await reply(address, `「${skill.label}」所屬板塊尚未開通或已到期。`, eventId)
+    logWa({
+      actorUserId: actor.userId,
+      kind: 'WA_MODULE_DISABLED',
+      outcome: 'FORBIDDEN',
+      intent: pending.intent,
+      narrative: `${actor.name} 確認失敗：模組 ${skill.moduleId} 未開通`,
+    })
+    return
+  }
   const result = await skill.execute(actor, pending.payload as Record<string, unknown>)
   await clearPendingAction(address)
   await reply(address, result.replyText, eventId)
@@ -190,7 +203,7 @@ export async function processInboundEvent(payload: InboundPayload) {
   }
 
   if (!text) {
-    const help = buildHelpReply(actor, undefined, { phoneDigits: address })
+    const help = await buildHelpReply(actor, undefined, { phoneDigits: address })
     await reply(address, help, eventId)
     await remember('(空白)', help, 'help')
     logWa({
@@ -229,7 +242,7 @@ export async function processInboundEvent(payload: InboundPayload) {
         : typeof focusRaw === 'string'
           ? (focusRaw as Parameters<typeof buildHelpReply>[1])
           : undefined
-    const guide = buildHelpReply(actor, focus, { phoneDigits: address })
+    const guide = await buildHelpReply(actor, focus, { phoneDigits: address })
     const replyText =
       analysis.intent === 'unknown'
         ? [
@@ -260,7 +273,7 @@ export async function processInboundEvent(payload: InboundPayload) {
 
   const skill = getSkill(analysis.intent)
   if (!skill) {
-    const help = buildHelpReply(actor, undefined, { phoneDigits: address })
+    const help = await buildHelpReply(actor, undefined, { phoneDigits: address })
     await reply(address, help, eventId)
     await remember(text, help, analysis.intent)
     logWa({
@@ -290,6 +303,24 @@ export async function processInboundEvent(payload: InboundPayload) {
       narrative: `${actor.name} 無權使用「${skill.label}」`,
     })
     return { handled: true, reason: 'forbidden' }
+  }
+
+  if (skill.moduleId && !(await isModuleActive(skill.moduleId))) {
+    const replyText = [
+      `「${skill.label}」所屬板塊尚未開通或已到期。`,
+      '',
+      '回「幫助」查看目前可用的指令。',
+    ].join('\n')
+    await reply(address, replyText, eventId)
+    await remember(text, replyText, analysis.intent)
+    logWa({
+      actorUserId: actor.userId,
+      kind: 'WA_MODULE_DISABLED',
+      outcome: 'FORBIDDEN',
+      intent: analysis.intent,
+      narrative: `${actor.name} 模組 ${skill.moduleId} 未開通（${skill.label}）`,
+    })
+    return { handled: true, reason: 'module_disabled' }
   }
 
   const prepared = await skill.prepare(actor, analysis)

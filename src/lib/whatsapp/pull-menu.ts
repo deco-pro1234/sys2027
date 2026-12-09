@@ -1,4 +1,5 @@
 import type { SessionUser } from '@/lib/auth'
+import { getActiveModuleIds } from '@/lib/modules'
 import { ROLE_LABELS, can } from '@/lib/roles'
 import { listSkillsByPillar } from '@/lib/whatsapp/skills/registry'
 import type { WhatsAppIntent, WhatsAppSkill } from '@/lib/whatsapp/skills/types'
@@ -23,9 +24,10 @@ function actorCanUsePullSkill(actor: SessionUser, skill: WhatsAppSkill) {
 }
 
 /** Reply when user sends bare「拉取」／「報表」／P — list commands they can type next. */
-export function buildPullMenuReply(actor: SessionUser) {
+export async function buildPullMenuReply(actor: SessionUser) {
   const meta = WHATSAPP_PILLAR_LABELS.pull
-  const skills = listSkillsByPillar(actor, 'pull').filter((s) =>
+  const activeModules = await getActiveModuleIds()
+  const skills = listSkillsByPillar(actor, 'pull', activeModules).filter((s) =>
     actorCanUsePullSkill(actor, s)
   )
   const planned = PLANNED_WHATSAPP_SKILLS.filter((p) => p.pillar === 'pull')

@@ -17,6 +17,7 @@ import {
 import { resolveOwnerId } from '@/lib/staff'
 import { parseHkDateInput } from '@/lib/hk-date-input'
 import { enqueueNotify, notifyFinanceStaff } from '@/lib/reminders/event-notify'
+import { requireModule } from '@/lib/modules'
 
 const QUOTE_STATUS_ZH: Record<string, string> = {
   DRAFT: '草稿',
@@ -103,6 +104,7 @@ function receivableKindFromLabel(label: string, index: number, total: number): R
 
 export async function createQuote(formData: FormData) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'manageQuotes')
 
   const title = String(formData.get('title') || '').trim()
@@ -184,6 +186,7 @@ export async function createQuote(formData: FormData) {
 
 export async function updateQuote(quoteId: string, formData: FormData) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'manageQuotes')
 
   const existing = await prisma.quote.findUnique({ where: { id: quoteId } })
@@ -265,6 +268,7 @@ export async function updateQuote(quoteId: string, formData: FormData) {
 
 export async function setQuoteStatus(quoteId: string, status: QuoteStatus) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'manageQuotes')
   const quote = await prisma.quote.findUnique({ where: { id: quoteId } })
   if (!quote) throw new Error('報價不存在')
@@ -304,6 +308,7 @@ export async function setQuoteStatus(quoteId: string, status: QuoteStatus) {
 /** Accept quote → create Order + Project + receivables from installments. */
 export async function acceptQuote(quoteId: string, formData?: FormData) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'acceptQuotes')
 
   const quote = await prisma.quote.findUnique({

@@ -1,4 +1,5 @@
 import type { SessionUser } from '@/lib/auth'
+import { getActiveModuleIds } from '@/lib/modules'
 import { ROLE_LABELS, can, canCreateLedger } from '@/lib/roles'
 import { listSkillsByPillar } from '@/lib/whatsapp/skills/registry'
 import type { WhatsAppIntent, WhatsAppSkill } from '@/lib/whatsapp/skills/types'
@@ -22,9 +23,10 @@ function actorCanUseUploadSkill(actor: SessionUser, skill: WhatsAppSkill) {
 }
 
 /** Reply when user sends bare「上傳」／U — list commands they can type next. */
-export function buildUploadMenuReply(actor: SessionUser) {
+export async function buildUploadMenuReply(actor: SessionUser) {
   const meta = WHATSAPP_PILLAR_LABELS.upload
-  const skills = listSkillsByPillar(actor, 'upload').filter((s) =>
+  const activeModules = await getActiveModuleIds()
+  const skills = listSkillsByPillar(actor, 'upload', activeModules).filter((s) =>
     actorCanUseUploadSkill(actor, s)
   )
   const planned = PLANNED_WHATSAPP_SKILLS.filter((p) => p.pillar === 'upload')

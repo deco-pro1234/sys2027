@@ -12,6 +12,11 @@ import {
  * Gateway AbortSignal timeout is 8000ms; do not wait for AI / outbound inside the request.
  */
 export async function POST(request: Request) {
+  const { isModuleActive } = await import('@/lib/modules')
+  if (!(await isModuleActive('whatsapp'))) {
+    return NextResponse.json({ ok: false, error: 'whatsapp_module_disabled' }, { status: 503 })
+  }
+
   const secret = process.env.WA_INBOUND_WEBHOOK_SECRET?.trim()
   if (!secret) {
     return NextResponse.json({ ok: false, error: 'webhook_not_configured' }, { status: 503 })

@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { getActiveModuleIds } from '@/lib/modules'
 import { canAccessSettings } from '@/lib/roles'
 import { settingsTabsFor } from '@/lib/settings-tabs'
 import SettingsTabNav from '@/components/SettingsTabNav'
@@ -13,7 +14,8 @@ export default async function SettingsLayout({
   if (!session) redirect('/login')
   if (!canAccessSettings(session)) redirect('/')
 
-  const tabs = settingsTabsFor(session)
+  const activeModules = await getActiveModuleIds()
+  const tabs = settingsTabsFor(session, activeModules)
 
   return (
     <div className="space-y-4">

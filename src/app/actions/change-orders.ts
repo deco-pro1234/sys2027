@@ -11,6 +11,7 @@ import { nextChangeOrderNumber, type ChangeOrderTypeValue } from '@/lib/change-o
 import { resolveChangeOrderTerms } from '@/lib/change-order-defaults'
 import { enqueueNotify, notifyFinanceStaff } from '@/lib/reminders/event-notify'
 import { formatHkd } from '@/lib/money'
+import { requireModule } from '@/lib/modules'
 
 function parseLines(formData: FormData) {
   const raw = String(formData.get('linesJson') || '[]')
@@ -103,6 +104,7 @@ async function applyDeltaToReceivables(
 
 export async function createChangeOrder(projectId: string, formData: FormData) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'manageQuotes')
 
   const project = await prisma.project.findUnique({ where: { id: projectId } })
@@ -185,6 +187,7 @@ export async function createChangeOrder(projectId: string, formData: FormData) {
 
 export async function confirmChangeOrder(projectId: string, changeOrderId: string) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'manageQuotes')
 
   const order = await prisma.changeOrder.findFirst({
@@ -236,6 +239,7 @@ export async function updateChangeOrderContent(
   formData: FormData
 ) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'manageQuotes')
 
   const order = await prisma.changeOrder.findFirst({
@@ -271,6 +275,7 @@ export async function updateChangeOrderContent(
 
 export async function voidChangeOrder(projectId: string, changeOrderId: string) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'manageQuotes')
 
   const order = await prisma.changeOrder.findFirst({

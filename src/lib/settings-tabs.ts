@@ -1,4 +1,5 @@
 import type { SessionUser } from '@/lib/auth'
+import type { ModuleId } from '@/lib/modules/catalog'
 import { can } from '@/lib/roles'
 
 export const SETTINGS_TABS = ['company', 'users', 'whatsapp', 'ai', 'ops'] as const
@@ -12,11 +13,21 @@ export const SETTINGS_TAB_LABELS: Record<SettingsTab, string> = {
   ops: '運作日誌',
 }
 
-export function settingsTabsFor(user: SessionUser | null | undefined): SettingsTab[] {
+export function settingsTabsFor(
+  user: SessionUser | null | undefined,
+  activeModules?: ReadonlySet<ModuleId> | 'all'
+): SettingsTab[] {
   const tabs: SettingsTab[] = []
   if (can(user, 'manageCompany')) tabs.push('company')
   if (can(user, 'manageUsers')) tabs.push('users')
-  if (can(user, 'manageWhatsApp')) tabs.push('whatsapp')
+  if (
+    can(user, 'manageWhatsApp') &&
+    (activeModules === 'all' ||
+      !activeModules ||
+      activeModules.has('whatsapp'))
+  ) {
+    tabs.push('whatsapp')
+  }
   if (can(user, 'manageCompany')) tabs.push('ai')
   if (can(user, 'viewOpsReview')) tabs.push('ops')
   return tabs

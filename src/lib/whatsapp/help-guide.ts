@@ -1,4 +1,5 @@
 import type { SessionUser } from '@/lib/auth'
+import { getActiveModuleIds, isModuleActive } from '@/lib/modules'
 import { ROLE_LABELS, can } from '@/lib/roles'
 import { getSkill, listSkillsByPillar } from '@/lib/whatsapp/skills/registry'
 import type { WhatsAppIntent } from '@/lib/whatsapp/skills/types'
@@ -14,7 +15,7 @@ function maskPhone(digits: string) {
  * Role-scoped WhatsApp usage guide — keep short.
  * Detail lives in「拉取」／「上傳」menus, not in this card.
  */
-export function buildHelpReply(
+export async function buildHelpReply(
   actor: SessionUser,
   focus?: WhatsAppIntent,
   opts?: { phoneDigits?: string | null }
@@ -22,7 +23,7 @@ export function buildHelpReply(
   return buildRoleHelpGuide(actor, { phoneDigits: opts?.phoneDigits, focus })
 }
 
-export function buildRoleHelpGuide(
+export async function buildRoleHelpGuide(
   actor: SessionUser,
   opts?: { phoneDigits?: string | null; focus?: WhatsAppIntent }
 ) {
@@ -41,6 +42,17 @@ export function buildRoleHelpGuide(
           `你的帳號無權使用「${skill.label}」。`,
           '',
           '回「P」／「拉取」或「U」／「上傳」查看操作清單。',
+        ].join('\n')
+      )
+    }
+    if (skill.moduleId && !(await isModuleActive(skill.moduleId))) {
+      return truncateWhatsAppText(
+        [
+          `你好 ${actor.name}。`,
+          '',
+          `「${skill.label}」所屬板塊尚未開通或已到期。`,
+          '',
+          '回「P」／「U」查看目前可用指令。',
         ].join('\n')
       )
     }
@@ -79,7 +91,8 @@ export function buildRoleHelpGuide(
     ? `核對號碼：${maskPhone(opts.phoneDigits)}`
     : null
 
-  const remindSkills = listSkillsByPillar(actor, 'remind')
+  const activeModules = await getActiveModuleIds()
+  const remindSkills = listSkillsByPillar(actor, 'remind', activeModules)
   const remindLines = remindSkills
     .map((s) => {
       const code = s.shortCodes?.[0]

@@ -18,6 +18,7 @@ import {
   notifyFinanceStaff,
   notifyProjectOpsGroup,
 } from '@/lib/reminders/event-notify'
+import { requireModule } from '@/lib/modules'
 
 const PROJECT_STATUSES: ProjectStatus[] = ['ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED']
 
@@ -45,6 +46,7 @@ function readScheduleForm(formData: FormData) {
 
 export async function addProjectUpdate(projectId: string, formData: FormData) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   await addProjectUpdateForActor(session, {
     projectId,
     body: String(formData.get('body') || ''),
@@ -57,6 +59,7 @@ export async function addProjectUpdate(projectId: string, formData: FormData) {
 /** Bind / clear project WhatsApp group for ops reminders. */
 export async function updateProjectWhatsAppGroup(projectId: string, formData: FormData) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   if (!can(session, 'manageQuotes') && !can(session, 'viewFinance') && !can(session, 'manageWhatsApp')) {
     throw new Error('權限不足')
   }
@@ -96,6 +99,7 @@ export async function updateProjectWhatsAppGroup(projectId: string, formData: Fo
 /** Change project-stage owner; optionally mirror to linked order. */
 export async function updateProjectOwner(projectId: string, formData: FormData) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   // Ops leads can reassign; UPDATER cannot.
   if (!can(session, 'manageQuotes') && !can(session, 'viewFinance')) {
     throw new Error('權限不足')
@@ -146,6 +150,7 @@ export async function updateProjectOwner(projectId: string, formData: FormData) 
  */
 export async function updateProjectStatus(projectId: string, formData: FormData) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   if (!can(session, 'viewFinance') && !can(session, 'manageUsers')) {
     throw new Error('權限不足（需財務員／管理員變更項目狀態）')
   }
@@ -206,6 +211,7 @@ export async function updateProjectStatus(projectId: string, formData: FormData)
 
 export async function addProjectScheduleItem(projectId: string, formData: FormData) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'updateProjectLog')
 
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
@@ -269,6 +275,7 @@ export async function updateProjectScheduleItem(
   formData: FormData
 ) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'updateProjectLog')
 
   const existing = await prisma.scheduleItem.findFirst({
@@ -315,6 +322,7 @@ export async function updateProjectScheduleItem(
 
 export async function toggleProjectScheduleComplete(projectId: string, itemId: string) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'updateProjectLog')
 
   const existing = await prisma.scheduleItem.findFirst({
@@ -354,6 +362,7 @@ export async function toggleProjectScheduleComplete(projectId: string, itemId: s
 
 export async function deleteProjectScheduleItem(projectId: string, itemId: string) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'updateProjectLog')
 
   const existing = await prisma.scheduleItem.findFirst({
@@ -426,6 +435,7 @@ export async function uploadScheduleItemAttachments(
   formData: FormData
 ) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'updateProjectLog')
 
   const item = await prisma.scheduleItem.findFirst({
@@ -516,6 +526,7 @@ export async function deleteScheduleItemAttachment(
   attachmentId: string
 ) {
   const session = await requireSession()
+  await requireModule('quotes-ops')
   requireCapability(session, 'updateProjectLog')
 
   const existing = await prisma.attachment.findFirst({
