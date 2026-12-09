@@ -101,6 +101,22 @@ export default async function ProjectDetailPage({
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
   const { isModuleActive } = await import('@/lib/modules')
   const aiModuleActive = await isModuleActive('ai')
+  let entityLedgerOptions: Array<{ id: string; label: string; depth: number }> = []
+  try {
+    if (await isModuleActive('entities')) {
+      const { flattenEntityOptions, loadEntityForestForUser } = await import(
+        '@/lib/entity-tree'
+      )
+      const { isEntityStaff } = await import('@/lib/entities')
+      const forest = await loadEntityForestForUser({
+        staff: isEntityStaff(session),
+        userId: session.userId,
+      })
+      entityLedgerOptions = flattenEntityOptions(forest)
+    }
+  } catch {
+    // Entity tables may not exist yet before migration.
+  }
   const incomeCategoryTree = resolveLedgerCategoryTree('INCOME', company)
   const expenseCategoryTree = resolveLedgerCategoryTree('EXPENSE', company)
   const paymentMethodOptions = resolveLedgerPaymentMethods(company)
@@ -422,6 +438,7 @@ export default async function ProjectDetailPage({
                   .map(mapLedgerRow)}
                 aiModuleActive={aiModuleActive}
                 paymentMethodOptions={paymentMethodOptions}
+                entityOptions={entityLedgerOptions}
               />
               <FinancePayablesPanel
                 items={projectPayables.filter((p) =>
@@ -533,6 +550,7 @@ export default async function ProjectDetailPage({
                 entries={project.ledgerEntries.map(mapLedgerRow)}
                 aiModuleActive={aiModuleActive}
                 paymentMethodOptions={paymentMethodOptions}
+                entityOptions={entityLedgerOptions}
               />
               <FinancePayablesPanel
                 items={projectPayables}

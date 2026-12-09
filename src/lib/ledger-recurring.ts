@@ -253,6 +253,7 @@ export type CreateRecurringRuleInput = {
   note?: string | null
   amount: number
   projectId?: string | null
+  entityId?: string | null
   isPayable?: boolean
   paymentMethod?: string | null
   intervalUnit: RecurringIntervalUnitValue
@@ -279,6 +280,7 @@ export async function createRecurringRule(input: CreateRecurringRuleInput) {
       note: input.note?.trim() || null,
       amount,
       projectId: input.projectId || null,
+      entityId: input.entityId || null,
       isPayable: input.type === 'EXPENSE' && Boolean(input.isPayable),
       paymentMethod: input.paymentMethod?.trim() || null,
       intervalUnit: input.intervalUnit,
@@ -351,6 +353,7 @@ export async function postRecurringOccurrence(opts: {
           : `重複收支／${formatRecurringCadence(rule.intervalUnit, rule.intervalCount)}`,
         paymentMethod,
         projectId: rule.projectId,
+        entityId: rule.entityId,
         isPayable,
         payableDueDate: isPayable ? date : null,
         createdById: opts.actorId,

@@ -254,8 +254,8 @@ function TreeNodeEditor({
           </span>
         ) : null}
         {!open && depth === 1 && boundEntityId ? (
-          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-            已掛實體
+          <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+            舊掛鉤
           </span>
         ) : null}
         <SortButtons
@@ -301,9 +301,9 @@ function TreeNodeEditor({
       {open ? (
         <div className="mt-2 space-y-2">
           {depth === 1 && canBindEntity ? (
-            <div>
+            <div className="rounded-lg border border-dashed border-zinc-200 bg-zinc-50 p-2">
               <label className="block text-[11px] text-zinc-500">
-                實體掛鉤（代管公司／品牌）
+                舊：L1 掛實體（僅未直接關聯實體的歷史帳）
                 <select
                   className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm disabled:bg-zinc-100"
                   value={boundEntityId || ''}
@@ -319,9 +319,9 @@ function TreeNodeEditor({
                   ))}
                 </select>
               </label>
-              {!editing ? (
-                <p className="mt-1 text-[11px] text-zinc-400">按「編輯」後可改掛鉤。</p>
-              ) : null}
+              <p className="mt-1 text-[11px] text-zinc-400">
+                新帳請在入帳表單選「關聯實體」。此掛鉤只過渡舊資料。
+              </p>
               {entityOptions.length === 0 ? (
                 <p className="mt-1 text-[11px] text-zinc-400">
                   尚未建立實體（請到「實體」板塊新增）。
@@ -577,7 +577,7 @@ export default function FinanceCategorySettingsForm({
         <p className="text-sm text-zinc-500">
           支援最多 {MAX_CATEGORY_DEPTH}{' '}
           層（例如：支出 → 材料 → 木材 → 進口）。有子分類的節點只作分組；真正入帳選末端分類。預設只顯示
-          L1 名稱；↑↓ 調整同層順序（儲存後生效）；點 ▸ 展開子層，按「編輯」後才可改名／刪除／加子層／掛實體。
+          L1 名稱；↑↓ 調整同層順序（儲存後生效）；點 ▸ 展開子層，按「編輯」後才可改名／刪除／加子層。實體請在入帳時選。
         </p>
         <button
           type="button"
@@ -591,7 +591,7 @@ export default function FinanceCategorySettingsForm({
       <div className="grid gap-4 lg:grid-cols-2">
         <CategoryTreeEditor
           title="收入分類（多層）"
-          hint="入帳選「收入」時逐級選擇。可加子層至 L4。L1 可掛實體。↑↓ 自訂同層排序；預設摺起，按「編輯」才可改。"
+          hint="入帳選「收入」時逐級選擇。可加子層至 L4。↑↓ 自訂同層排序；預設摺起，按「編輯」才可改。舊 L1 掛鉤僅過渡。"
           tree={income}
           onChange={setIncome}
           warnMissing={incomeWarn}
@@ -602,7 +602,7 @@ export default function FinanceCategorySettingsForm({
         />
         <CategoryTreeEditor
           title="支出分類（多層）"
-          hint="入帳選「支出」時逐級選擇。與收入分類完全獨立。L1 可掛實體。↑↓ 自訂同層排序；預設摺起，按「編輯」才可改。"
+          hint="入帳選「支出」時逐級選擇。與收入分類完全獨立。↑↓ 自訂同層排序；預設摺起，按「編輯」才可改。舊 L1 掛鉤僅過渡。"
           tree={expense}
           onChange={setExpense}
           ledgerType="EXPENSE"

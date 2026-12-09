@@ -32,13 +32,18 @@ function receivableStatusAfterPaid(amount: number, paidAmount: number): Receivab
   return 'PARTIAL'
 }
 
-function revalidateFinancePaths(projectId?: string | null) {
+function revalidateFinancePaths(projectId?: string | null, entityId?: string | null) {
   revalidatePath('/finance')
   revalidatePath('/finance/accounts')
   if (projectId) {
     revalidatePath(`/projects/${projectId}`)
     revalidatePath(`/projects/${projectId}/payment-notice/print`)
     revalidatePath(`/projects/${projectId}/finance-report/print`)
+  }
+  if (entityId) {
+    revalidatePath('/entities')
+    revalidatePath(`/entities/${entityId}`)
+    revalidatePath(`/entities/${entityId}/finance-report/print`)
   }
 }
 
@@ -334,6 +339,9 @@ export async function createLedgerEntry(formData: FormData) {
     ? parseHkDateInput(String(formData.get('payableDueDate') || ''))
     : null
 
+  const { resolveOptionalEntityId } = await import('@/lib/entities')
+  const entityId = await resolveOptionalEntityId(formData.get('entityId'))
+
   const entryId = await prisma.$transaction(async (tx) => {
     const entry = await tx.ledgerEntry.create({
       data: {
@@ -344,6 +352,7 @@ export async function createLedgerEntry(formData: FormData) {
         content,
         note,
         projectId,
+        entityId,
         reducesReceivable,
         isPayable,
         payableDueDate,
@@ -398,7 +407,7 @@ export async function createLedgerEntry(formData: FormData) {
     })
   )
 
-  revalidateFinancePaths(projectId)
+  revalidateFinancePaths(projectId, entityId)
   return entryId
 }
 

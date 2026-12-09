@@ -2,8 +2,10 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
-import { listEntitiesForUser } from '@/lib/entities'
+import { isEntityStaff } from '@/lib/entities'
+import { loadEntityForestForUser } from '@/lib/entity-tree'
 import EntityCreateForm from '@/components/EntityCreateForm'
+import EntityTreeList from '@/components/EntityTreeList'
 import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
 
 export const dynamic = 'force-dynamic'
@@ -14,10 +16,13 @@ export default async function EntitiesPage() {
   if (!can(session, 'viewEntities')) redirect('/')
 
   const canManage = can(session, 'manageEntities')
-  let entities: Awaited<ReturnType<typeof listEntitiesForUser>> = []
+  let forest: Awaited<ReturnType<typeof loadEntityForestForUser>> = []
   let dbError = ''
   try {
-    entities = await listEntitiesForUser(session)
+    forest = await loadEntityForestForUser({
+      staff: isEntityStaff(session),
+      userId: session.userId,
+    })
   } catch (e) {
     dbError = e instanceof Error ? e.message : 'database_unavailable'
   }
@@ -27,10 +32,8 @@ export default async function EntitiesPage() {
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">實體</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          代管公司／品牌：子帳本、文件、事項、合約。
-          {!canManage
-            ? ' 你只會看到獲授權的實體。'
-            : ' 將財務分類的第 1 層掛到實體後，可獨立查看收支與產生報表。'}
+          代管公司／品牌樹：實體（L1）→ 分支（L2）→ 單元（L3）。入帳時選節點；報表含本節點與子孫。
+          {!canManage ? ' 你只會看到獲授權的實體及其下層。' : ''}
         </p>
       </div>
 
@@ -41,54 +44,29 @@ export default async function EntitiesPage() {
       ) : null}
 
       {canManage ? (
-        <CollapsibleCreatePanel buttonLabel="＋ 新增實體">
+        <CollapsibleCreatePanel buttonLabel="＋ 新增實體（L1）">
           <EntityCreateForm />
         </CollapsibleCreatePanel>
       ) : null}
 
-      {entities.length === 0 ? (
+      {forest.length === 0 ? (
         <p className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-500">
           尚無實體。
           {canManage
-            ? '請新增實體，再到「財務 → 分類設置」為收入／支出 L1 選擇實體。'
+            ? '請先新增頂層實體，再到詳情頁新增分支／單元；入帳時於財務表單選擇實體。'
             : '請聯絡管理員為你授權實體。'}
         </p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {entities.map((e) => (
-            <li key={e.id}>
-              <Link
-                href={`/entities/${e.id}`}
-                className="block rounded-2xl border border-zinc-200 bg-white px-4 py-4 shadow-sm active:bg-zinc-50"
-              >
-                <div className="font-semibold text-zinc-900">
-                  {e.name}
-                  {e.code ? (
-                    <span className="ml-2 text-xs font-medium text-zinc-500">{e.code}</span>
-                  ) : null}
-                </div>
-                <div className="mt-1 text-xs text-zinc-500">
-                  {e.bindings.length === 0
-                    ? '尚未掛鉤分類 L1'
-                    : e.bindings
-                        .map(
-                          (b) =>
-                            `${b.ledgerType === 'INCOME' ? '收入' : '支出'}：${b.l1Name}`
-                        )
-                        .join(' · ')}
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <EntityTreeList forest={forest} />
       )}
 
       {canManage ? (
         <p className="text-xs text-zinc-500">
-          掛鉤分類：
+          舊版「分類 L1 掛鉤」仍可在
           <Link href="/finance?tab=categories" className="ml-1 underline">
             財務 → 分類設置
           </Link>
+          維護，僅影響未直接關聯實體的歷史帳目。
         </p>
       ) : null}
     </div>

@@ -145,6 +145,7 @@ export default async function FinancePage({
     occurrenceCount: number
   }> = []
   let entityBindOptions: { id: string; name: string; code: string | null }[] = []
+  let entityLedgerOptions: Array<{ id: string; label: string; depth: number }> = []
   let entityL1Bindings: Array<{
     ledgerType: 'INCOME' | 'EXPENSE'
     l1Name: string
@@ -166,22 +167,33 @@ export default async function FinancePage({
       ? paymentMethodOptions
       : [...paymentMethodOptions]
 
-    if (canManageFinance) {
+    if (canLedger || canManageFinance) {
       try {
         const { isModuleActive } = await import('@/lib/modules')
         if (await isModuleActive('entities')) {
-          const [ents, binds] = await Promise.all([
-            prisma.entity.findMany({
-              where: { status: 'ACTIVE' },
-              orderBy: { name: 'asc' },
-              select: { id: true, name: true, code: true },
-            }),
-            prisma.entityCategoryBinding.findMany({
-              select: { ledgerType: true, l1Name: true, entityId: true },
-            }),
-          ])
-          entityBindOptions = ents
-          entityL1Bindings = binds
+          const { flattenEntityOptions, loadEntityForestForUser } = await import(
+            '@/lib/entity-tree'
+          )
+          const { isEntityStaff } = await import('@/lib/entities')
+          const forest = await loadEntityForestForUser({
+            staff: isEntityStaff(session),
+            userId: session.userId,
+          })
+          entityLedgerOptions = flattenEntityOptions(forest)
+          if (canManageFinance) {
+            const [ents, binds] = await Promise.all([
+              prisma.entity.findMany({
+                where: { status: 'ACTIVE' },
+                orderBy: [{ depth: 'asc' }, { name: 'asc' }],
+                select: { id: true, name: true, code: true },
+              }),
+              prisma.entityCategoryBinding.findMany({
+                select: { ledgerType: true, l1Name: true, entityId: true },
+              }),
+            ])
+            entityBindOptions = ents
+            entityL1Bindings = binds
+          }
         }
       } catch {
         // Entity tables may not exist yet before migration.
@@ -528,6 +540,7 @@ export default async function FinancePage({
               entryType="INCOME"
               aiModuleActive={aiModuleActive}
               paymentMethodOptions={paymentMethodOptions}
+              entityOptions={entityLedgerOptions}
             />
           ) : null}
 
@@ -546,6 +559,7 @@ export default async function FinancePage({
               entryType="EXPENSE"
               aiModuleActive={aiModuleActive}
               paymentMethodOptions={paymentMethodOptions}
+              entityOptions={entityLedgerOptions}
             />
           ) : null}
 
@@ -592,6 +606,7 @@ export default async function FinancePage({
               paymentMethodOptions={paymentMethodOptions}
               dueItems={recurringDue}
               rules={recurringRules}
+              entityOptions={entityLedgerOptions}
             />
           ) : null}
 
@@ -642,6 +657,7 @@ export default async function FinancePage({
                 description="完整日期篩選與 PDF／列印請用「篩選／產生列表」。"
                 paymentMethodOptions={paymentMethodOptions}
                 aiModuleActive={aiModuleActive}
+                entityOptions={entityLedgerOptions}
               />
             </div>
           ) : null}

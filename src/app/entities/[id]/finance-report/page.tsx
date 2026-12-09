@@ -42,7 +42,8 @@ export default async function EntityFinanceReportFilterPage({
           <h1 className="text-xl font-semibold text-zinc-900">實體財務報表</h1>
           <p className="mt-1 text-sm text-zinc-500">
             {entity.name}
-            {entity.code ? ` · ${entity.code}` : ''} — 僅彙總已掛鉤 L1 下的 Ledger。
+            {entity.code ? ` · ${entity.code}` : ''} — 彙總本節點與子孫直接關聯的
+            Ledger（舊 L1 掛鉤未遷移帳仍計入）。
           </p>
         </div>
         <Link

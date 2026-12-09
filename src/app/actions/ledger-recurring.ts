@@ -65,6 +65,9 @@ export async function createLedgerRecurringRule(formData: FormData) {
       formData.get('isPayable') === 'on' ||
       formData.get('isPayable') === 'true')
 
+  const { resolveOptionalEntityId } = await import('@/lib/entities')
+  const entityId = await resolveOptionalEntityId(formData.get('entityId'))
+
   const rule = await createRecurringRule({
     type,
     category,
@@ -72,6 +75,7 @@ export async function createLedgerRecurringRule(formData: FormData) {
     note: String(formData.get('note') || '').trim() || null,
     amount,
     projectId,
+    entityId,
     isPayable,
     paymentMethod: normalizePaymentMethodInput(formData.get('paymentMethod')),
     intervalUnit,

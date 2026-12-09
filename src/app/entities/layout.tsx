@@ -10,7 +10,7 @@ export default async function EntitiesLayout({
     return (
       <ModuleLockedPanel
         moduleId="entities"
-        blurb="實體板塊可把收支分類 L1 標成代管公司／品牌，並獨立檢視帳目與產生財務報表。開通後即可使用。"
+        blurb="實體板塊可建立代管公司／分支／單元樹，入帳時直接關聯節點，並獨立檢視帳目與產生向上彙總報表。開通後即可使用。"
       />
     )
   }
