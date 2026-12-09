@@ -67,6 +67,11 @@ enum LedgerType {
   EXPENSE
 }
 
+enum EntityStatus {
+  ACTIVE
+  ARCHIVED
+}
+
 enum WhatsAppTargetKind {
   USER
   GROUP
@@ -127,6 +132,7 @@ model User {
   opsInteractionLogs OpsInteractionLog[]
   moduleEntitlementsUpdated ModuleEntitlement[] @relation("ModuleEntitlementUpdater")
   moduleEntitlementAudits   ModuleEntitlementAudit[] @relation("ModuleEntitlementAuditor")
+  entitiesCreated           Entity[]             @relation("EntityCreator")
 }
 
 /** 聯絡人／客戶（含公司資料，供文件套用） */
@@ -568,15 +574,19 @@ model Attachment {
   quoteId        String?
   scheduleItemId String?
   ledgerEntryId  String?
+  /** Entity Hub documents (not project/ledger attachments). */
+  entityId       String?
   createdAt      DateTime @default(now())
 
   project      Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   scheduleItem ScheduleItem? @relation(fields: [scheduleItemId], references: [id], onDelete: Cascade)
   ledgerEntry  LedgerEntry?  @relation(fields: [ledgerEntryId], references: [id], onDelete: Cascade)
+  entity       Entity?       @relation(fields: [entityId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
   @@index([scheduleItemId])
   @@index([ledgerEntryId])
+  @@index([entityId])
 }
 
 model WhatsAppTarget {
@@ -774,4 +784,45 @@ model ModuleEntitlementAudit {
 
   @@index([moduleId, createdAt])
   @@index([createdAt])
+}
+
+/**
+ * 代管業務主體（獨立公司／品牌標籤）。
+ * L1 分類掛鉤見 EntityCategoryBinding；帳目以 category path 第一段歸屬。
+ */
+model Entity {
+  id          String       @id @default(uuid())
+  code        String?
+  name        String
+  status      EntityStatus @default(ACTIVE)
+  note        String?
+  createdById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  createdBy   User?                   @relation("EntityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  bindings    EntityCategoryBinding[]
+  attachments Attachment[]
+
+  @@index([status, name])
+  @@index([code])
+}
+
+/** 收支分類樹 L1 ↔ 實體（同一 ledgerType+l1Name 只能掛一個實體） */
+model EntityCategoryBinding {
+  id         String     @id @default(uuid())
+  entityId   String
+  ledgerType LedgerType
+  l1Name     String
+  /** Stable key; survives L1 rename of l1Name */
+  l1Key      String
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  entity Entity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+
+  @@unique([ledgerType, l1Name])
+  @@unique([entityId, ledgerType])
+  @@index([entityId])
+  @@index([l1Key])
 }

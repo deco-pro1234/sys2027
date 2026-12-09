@@ -122,11 +122,12 @@ export async function ensureEntitlementRowsSeeded(actorId?: string | null) {
       where: { moduleId: def.id },
     })
     if (existing) continue
+    const enabled = def.seedEnabled !== false
     await prisma.moduleEntitlement.create({
       data: {
         moduleId: def.id,
-        enabled: true,
-        note: '自動補齊（全開）',
+        enabled,
+        note: enabled ? '自動補齊（全開）' : '自動補齊（預設關閉）',
         updatedById: actorId || null,
       },
     })

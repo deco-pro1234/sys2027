@@ -109,6 +109,14 @@ export default async function FinancePage({
   let incomeCategoryTree = resolveLedgerCategoryTree('INCOME', null)
   let expenseCategoryTree = resolveLedgerCategoryTree('EXPENSE', null)
   let categorySettings = resolveInitialCategoryLists(null, null)
+  let entityBindOptions: { id: string; name: string; code: string | null }[] = []
+  let entityL1Bindings: Array<{
+    ledgerType: 'INCOME' | 'EXPENSE'
+    l1Name: string
+    entityId: string
+  }> = []
+  const canBindEntities =
+    canManageFinance && can(session, 'manageEntities')
 
   try {
     const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
@@ -118,6 +126,28 @@ export default async function FinancePage({
       company?.ledgerIncomeCategories,
       company?.ledgerExpenseCategories
     )
+
+    if (canManageFinance) {
+      try {
+        const { isModuleActive } = await import('@/lib/modules')
+        if (await isModuleActive('entities')) {
+          const [ents, binds] = await Promise.all([
+            prisma.entity.findMany({
+              where: { status: 'ACTIVE' },
+              orderBy: { name: 'asc' },
+              select: { id: true, name: true, code: true },
+            }),
+            prisma.entityCategoryBinding.findMany({
+              select: { ledgerType: true, l1Name: true, entityId: true },
+            }),
+          ])
+          entityBindOptions = ents
+          entityL1Bindings = binds
+        }
+      } catch {
+        // Entity tables may not exist yet before migration.
+      }
+    }
 
     if (canViewFinance) {
       const [
@@ -560,6 +590,9 @@ export default async function FinancePage({
             <FinanceCategorySettingsForm
               initialIncome={categorySettings.income}
               initialExpense={categorySettings.expense}
+              entityOptions={entityBindOptions}
+              entityBindings={entityL1Bindings}
+              canBindEntity={canBindEntities}
             />
           ) : null}
         </>

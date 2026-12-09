@@ -1,4 +1,4 @@
-export const MODULE_IDS = ['finance', 'quotes-ops', 'whatsapp', 'ai'] as const
+export const MODULE_IDS = ['finance', 'quotes-ops', 'whatsapp', 'ai', 'entities'] as const
 
 export type ModuleId = (typeof MODULE_IDS)[number]
 
@@ -6,6 +6,11 @@ export type ModuleDefinition = {
   id: ModuleId
   label: string
   description: string
+  /**
+   * When ensureEntitlementRowsSeeded inserts a missing row.
+   * Default true (legacy modules). Sellable add-ons may set false.
+   */
+  seedEnabled?: boolean
 }
 
 export const MODULE_CATALOG: ModuleDefinition[] = [
@@ -28,6 +33,12 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     id: 'ai',
     label: 'AI',
     description: '收據／報價 OCR、Vision、WhatsApp 意圖／潤飾（耗模型）',
+  },
+  {
+    id: 'entities',
+    label: '實體',
+    description: '代管公司／品牌：L1 掛鉤、子帳本報表（文件／事項／合約後續）',
+    seedEnabled: false,
   },
 ]
 
@@ -77,6 +88,9 @@ export function moduleForPath(pathname: string): ModuleId | null {
   ) {
     return 'ai'
   }
+  if (pathname === '/entities' || pathname.startsWith('/entities/')) {
+    return 'entities'
+  }
   return null
 }
 
@@ -85,5 +99,6 @@ export function moduleForNavHref(href: string): ModuleId | null {
   if (href === '/quotes' || href === '/contacts' || href === '/projects' || href === '/schedule') {
     return 'quotes-ops'
   }
+  if (href === '/entities') return 'entities'
   return null
 }
