@@ -191,6 +191,7 @@ model Customer {
   orders         Order[]
   projects       Project[]
   paymentBatches PaymentBatch[]
+  entityContacts EntityContact[]
 
   @@index([companyName])
   @@index([name])
@@ -956,6 +957,7 @@ model Entity {
   tasks       EntityTask[]
   contracts   EntityContract[]
   members     EntityMember[]
+  contacts    EntityContact[]
   ledgerEntries LedgerEntry[]
   ledgerRecurringRules LedgerRecurringRule[]
   receivables Receivable[]
@@ -1042,4 +1044,26 @@ model EntityMember {
 
   @@unique([entityId, userId])
   @@index([userId])
+}
+
+/**
+ * 實體通訊錄：Customer（全域聯絡人）↔ Entity 多對多。
+ * 一人可掛多個實體；實體 Tab 快速查找窗口聯絡人。
+ */
+model EntityContact {
+  id         String   @id @default(uuid())
+  entityId   String
+  customerId String
+  /** 窗口角色／關係，例如「財務」「工地負責人」 */
+  roleLabel  String?
+  note       String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  entity   Entity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([entityId, customerId])
+  @@index([customerId])
+  @@index([entityId, createdAt])
 }

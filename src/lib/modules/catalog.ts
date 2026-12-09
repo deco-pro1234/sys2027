@@ -104,7 +104,8 @@ export function moduleForPath(pathname: string): ModuleId | null {
     pathname === '/settings/ai' ||
     pathname.startsWith('/settings/ai/') ||
     pathname.startsWith('/api/finance/ledger-ocr') ||
-    pathname.startsWith('/api/quotes/scope-ocr')
+    pathname.startsWith('/api/quotes/scope-ocr') ||
+    pathname.startsWith('/api/contacts/card-ocr')
   ) {
     return 'ai'
   }

@@ -26,7 +26,9 @@ import EntityDocumentsPanel from '@/components/EntityDocumentsPanel'
 import EntityTasksPanel from '@/components/EntityTasksPanel'
 import EntityContractsPanel from '@/components/EntityContractsPanel'
 import EntityMembersPanel from '@/components/EntityMembersPanel'
+import EntityContactsPanel from '@/components/EntityContactsPanel'
 import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
+import { isModuleActive } from '@/lib/modules'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,45 +63,68 @@ export default async function EntityDetailPage({
 
   const { entity, rows, incomeTotal, expenseTotal, openPayableTotal } = data
 
-  const [attachmentRows, taskRows, contractRows, memberRows, allUsers] = await Promise.all([
-    prisma.attachment.findMany({
-      where: { entityId: id, entityContractId: null },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        fileUrl: true,
-        fileName: true,
-        sourceName: true,
-        size: true,
-        createdAt: true,
-      },
-    }),
-    prisma.entityTask.findMany({
-      where: { entityId: id },
-      orderBy: [{ status: 'asc' }, { dueAt: 'asc' }, { createdAt: 'desc' }],
-      include: { assignee: { select: { id: true, name: true } } },
-    }),
-    prisma.entityContract.findMany({
-      where: { entityId: id },
-      orderBy: [{ status: 'asc' }, { endAt: 'asc' }, { createdAt: 'desc' }],
-      include: {
-        attachments: {
-          orderBy: { createdAt: 'asc' },
-          select: { id: true, fileUrl: true, fileName: true, sourceName: true },
+  const [attachmentRows, taskRows, contractRows, memberRows, allUsers, contactRows, allCustomers, aiOn] =
+    await Promise.all([
+      prisma.attachment.findMany({
+        where: { entityId: id, entityContractId: null },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          fileUrl: true,
+          fileName: true,
+          sourceName: true,
+          size: true,
+          createdAt: true,
         },
-      },
-    }),
-    prisma.entityMember.findMany({
-      where: { entityId: id },
-      include: { user: { select: { id: true, name: true, email: true } } },
-      orderBy: { createdAt: 'asc' },
-    }),
-    prisma.user.findMany({
-      select: { id: true, name: true, email: true, role: true },
-      orderBy: { name: 'asc' },
-      take: 300,
-    }),
-  ])
+      }),
+      prisma.entityTask.findMany({
+        where: { entityId: id },
+        orderBy: [{ status: 'asc' }, { dueAt: 'asc' }, { createdAt: 'desc' }],
+        include: { assignee: { select: { id: true, name: true } } },
+      }),
+      prisma.entityContract.findMany({
+        where: { entityId: id },
+        orderBy: [{ status: 'asc' }, { endAt: 'asc' }, { createdAt: 'desc' }],
+        include: {
+          attachments: {
+            orderBy: { createdAt: 'asc' },
+            select: { id: true, fileUrl: true, fileName: true, sourceName: true },
+          },
+        },
+      }),
+      prisma.entityMember.findMany({
+        where: { entityId: id },
+        include: { user: { select: { id: true, name: true, email: true } } },
+        orderBy: { createdAt: 'asc' },
+      }),
+      prisma.user.findMany({
+        select: { id: true, name: true, email: true, role: true },
+        orderBy: { name: 'asc' },
+        take: 300,
+      }),
+      prisma.entityContact.findMany({
+        where: { entityId: id },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          customer: {
+            select: {
+              id: true,
+              name: true,
+              companyName: true,
+              title: true,
+              phone: true,
+              email: true,
+            },
+          },
+        },
+      }),
+      prisma.customer.findMany({
+        select: { id: true, name: true, companyName: true, phone: true },
+        orderBy: { name: 'asc' },
+        take: 400,
+      }),
+      isModuleActive('ai'),
+    ])
   const userCandidates = allUsers.filter((u) => u.role === 'QUOTER' || u.role === 'UPDATER')
 
   const documents = attachmentRows.map((a) => ({
@@ -143,12 +168,35 @@ export default async function EntityDetailPage({
     role: m.role,
   }))
 
+  const entityContacts = contactRows.map((row) => ({
+    id: row.id,
+    customerId: row.customer.id,
+    name: row.customer.name,
+    companyName: row.customer.companyName,
+    title: row.customer.title,
+    phone: row.customer.phone,
+    email: row.customer.email,
+    roleLabel: row.roleLabel,
+    note: row.note,
+  }))
+  const linkedCustomerIds = new Set(entityContacts.map((c) => c.customerId))
+  const contactCandidates = allCustomers
+    .filter((c) => !linkedCustomerIds.has(c.id))
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      companyName: c.companyName,
+      phone: c.phone,
+    }))
+
   const memberIds = new Set(members.map((m) => m.userId))
   const candidates = userCandidates
     .filter((u) => !memberIds.has(u.id))
     .map((u) => ({ id: u.id, name: u.name, email: u.email }))
 
   const assigneeOptions = allUsers.map((u) => ({ id: u.id, name: u.name }))
+  const canManageContacts = canEdit && can(session, 'manageContacts')
+  const enableContactOcr = Boolean(aiOn && canManageContacts)
 
   async function save(formData: FormData) {
     'use server'
@@ -216,6 +264,7 @@ export default async function EntityDetailPage({
         counts={{
           tree: entity.children.length || undefined,
           members: members.length || undefined,
+          contacts: entityContacts.length || undefined,
           documents: documents.length || undefined,
           tasks: openTaskCount || undefined,
           contracts: contracts.length || undefined,
@@ -333,6 +382,16 @@ export default async function EntityDetailPage({
           members={members}
           candidates={candidates}
           canManage={canManageStaff}
+        />
+      ) : null}
+
+      {activeTab === 'contacts' ? (
+        <EntityContactsPanel
+          entityId={id}
+          contacts={entityContacts}
+          candidates={contactCandidates}
+          canEdit={canManageContacts}
+          enableOcr={enableContactOcr}
         />
       ) : null}
 
