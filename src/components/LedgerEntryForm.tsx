@@ -7,24 +7,21 @@ import {
   LedgerPendingAttachments,
   uploadLedgerAttachments,
 } from '@/components/LedgerAttachmentFields'
+import LedgerCategoryPathSelect, {
+  isCategoryPathAtLeaf,
+} from '@/components/LedgerCategoryPathSelect'
+import EntitySelect from '@/components/EntitySelect'
+import { todayHkInput } from '@/components/finance-recurring-dates'
 import {
-  CATEGORY_PATH_SEP,
-  MAX_CATEGORY_DEPTH,
   RECEIVABLE_INCOME_CATEGORY,
   categoryImpliesReducesReceivable,
-  childrenAtPath,
   joinCategoryPath,
   type LedgerCategoryNode,
 } from '@/lib/ledger-categories'
-import { prepareScheduleUploads } from '@/lib/media/client-webp'
-import EntitySelect from '@/components/EntitySelect'
+import { runLedgerReceiptOcr } from '@/lib/finance/ledger-receipt-ocr'
 
 export type LedgerProjectOption = { id: string; code: string; title: string }
 export type LedgerEntityOption = { id: string; label: string; depth: number }
-
-function todayHkInput() {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' })
-}
 
 function fieldClass(ai?: boolean) {
   return [
@@ -94,10 +91,7 @@ export default function LedgerEntryForm({
   )
 
   const category = joinCategoryPath(pathParts)
-  const selectedNodeChildren = childrenAtPath(tree, pathParts)
-  const atLeaf =
-    pathParts.length > 0 &&
-    (selectedNodeChildren.length === 0 || pathParts.length >= MAX_CATEGORY_DEPTH)
+  const atLeaf = isCategoryPathAtLeaf(tree, pathParts)
 
   const projectLinked = lockProject || linkProject
   const showReduce = type === 'INCOME' && projectLinked
@@ -116,29 +110,7 @@ export default function LedgerEntryForm({
     setIsPayable(false)
   }
 
-  function onLevelChange(levelIndex: number, value: string) {
-    const next = pathParts.slice(0, levelIndex)
-    if (value) next.push(value)
-    setPathParts(next)
-  }
-
-  function levelOptions(levelIndex: number): LedgerCategoryNode[] {
-    if (levelIndex === 0) return tree
-    return childrenAtPath(tree, pathParts.slice(0, levelIndex))
-  }
-
   async function runOcrOnFile(file: File, key: string) {
-    if (
-      !(
-        file.type.startsWith('image/') ||
-        file.type === 'application/pdf' ||
-        /\.(png|jpe?g|webp|pdf)$/i.test(file.name)
-      )
-    ) {
-      setError('此檔案類型不支援 AI 辨識')
-      return
-    }
-
     if (!aiModuleActive) {
       setError('「AI」板塊尚未開通，無法辨識收據；請人手填寫。')
       setStatus('')
@@ -149,47 +121,10 @@ export default function LedgerEntryForm({
     setStatus('AI 辨識收據中…')
     setError('')
     try {
-      const prepared = await prepareScheduleUploads([file], (msg) =>
-        setStatus(`AI 辨識：${msg}`)
-      )
-      const first = prepared[0]
-      if (!first?.dataBase64) {
-        setStatus('')
-        return
-      }
-
-      const controller = new AbortController()
-      const timer = window.setTimeout(() => controller.abort(), 30000)
-      let res: Response
-      try {
-        res = await fetch('/api/finance/ledger-ocr', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            dataBase64: first.dataBase64,
-            mimeType: first.mimeType,
-            hintType: type,
-          }),
-          signal: controller.signal,
-        })
-      } finally {
-        window.clearTimeout(timer)
-      }
-
-      const json = (await res.json()) as {
-        ok?: boolean
-        error?: string
-        amount?: number | null
-        date?: string | null
-        content?: string | null
-        note?: string | null
-      }
-      if (!res.ok || !json.ok) {
-        setStatus('')
-        setError(json.error || 'AI 辨識未能完成，請人手填寫')
-        return
-      }
+      const json = await runLedgerReceiptOcr(file, {
+        hintType: type,
+        onProgress: setStatus,
+      })
 
       const nextAi = { ...aiFilled }
       if (json.amount && json.amount > 0) {
@@ -217,11 +152,7 @@ export default function LedgerEntryForm({
       setStatus('已用 AI 填入可識別欄位（琥珀色），請核對後儲存')
     } catch (err) {
       setStatus('')
-      if (err instanceof Error && err.name === 'AbortError') {
-        setError('AI 辨識逾時，請人手填寫')
-      } else {
-        setError(err instanceof Error ? err.message : 'AI 辨識失敗')
-      }
+      setError(err instanceof Error ? err.message : 'AI 辨識失敗')
     } finally {
       setAiBusyKey(null)
     }
@@ -297,46 +228,12 @@ export default function LedgerEntryForm({
             </select>
           )}
         </label>
-        <div className="block sm:col-span-1">
-          <span className="mb-1 block text-xs text-zinc-500">
-            分類（必填 · 最多 {MAX_CATEGORY_DEPTH} 層 · {type === 'INCOME' ? '收入' : '支出'}）
-          </span>
-          <input type="hidden" name="category" value={atLeaf ? category : ''} />
-          <div className="space-y-2">
-            {Array.from({ length: MAX_CATEGORY_DEPTH }).map((_, levelIndex) => {
-              const options = levelOptions(levelIndex)
-              const show =
-                levelIndex === 0 ||
-                (pathParts.length >= levelIndex &&
-                  childrenAtPath(tree, pathParts.slice(0, levelIndex)).length > 0)
-              if (!show || options.length === 0) return null
-              const value = pathParts[levelIndex] || ''
-              return (
-                <select
-                  key={`cat-l${levelIndex}`}
-                  value={value}
-                  onChange={(e) => onLevelChange(levelIndex, e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
-                  required={levelIndex === 0}
-                >
-                  <option value="">{`選擇第 ${levelIndex + 1} 層`}</option>
-                  {options.map((opt) => (
-                    <option key={opt.name} value={opt.name}>
-                      {opt.name}
-                      {(opt.children || []).length > 0 ? ' ›' : ''}
-                    </option>
-                  ))}
-                </select>
-              )
-            })}
-          </div>
-          {pathParts.length > 0 ? (
-            <p className="mt-1 text-[11px] text-zinc-500">
-              已選：{pathParts.join(CATEGORY_PATH_SEP)}
-              {!atLeaf ? '（請繼續選下一層至末端）' : ''}
-            </p>
-          ) : null}
-        </div>
+        <LedgerCategoryPathSelect
+          tree={tree}
+          pathParts={pathParts}
+          onChange={setPathParts}
+          label={`分類（必填 · ${type === 'INCOME' ? '收入' : '支出'}）`}
+        />
         <label className="block">
           <span className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
             金額（HKD）

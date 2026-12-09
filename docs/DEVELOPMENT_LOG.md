@@ -9,6 +9,12 @@
 
 ## 2026-12-10
 
+### 可維護性 Wave 10
+
+- 拆 `ProjectScheduleSection` → `ProjectScheduleFields`／`ProjectScheduleAttachmentPanel`／`project-schedule-types`
+- `LedgerEntryForm`：抽 `LedgerCategoryPathSelect`＋`runLedgerReceiptOcr`；共用 `todayHkInput`
+- `npm run build` 已過
+
 ### 接手文件對齊
 
 - 更新 `DEVELOPMENT_REPORT`（日期、§4 Entity／可維護性、§5.1 Waves、架構表、§6 接手優先）
