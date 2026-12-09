@@ -15,20 +15,19 @@ import {
   type ProjectDetailTab,
 } from '@/lib/project-detail-tabs'
 import { evaluateProjectCompletion, PROJECT_STATUS_LABELS } from '@/lib/project-status'
+import ProjectAuditSection from '@/components/ProjectAuditSection'
 import ProjectDetailTabNav from '@/components/ProjectDetailTabNav'
 import ProjectScheduleSection from '@/components/ProjectScheduleSection'
 import ProjectChangeOrderSection from '@/components/ProjectChangeOrderSection'
-import ProjectReceivablesSection from '@/components/ProjectReceivablesSection'
-import ProjectLedgerSection from '@/components/ProjectLedgerSection'
-import FinancePayablesPanel from '@/components/FinancePayablesPanel'
+import ProjectOverviewTab from '@/components/ProjectOverviewTab'
+import ProjectReceivablesTab from '@/components/ProjectReceivablesTab'
 import ProjectLogSection from '@/components/ProjectLogSection'
 import { listOpenPayables, sumOpenPayables } from '@/lib/accounts-payable'
-import ProjectBillingProgress, { sumQuoteLines } from '@/components/ProjectBillingProgress'
-import ProjectStatusPanel from '@/components/ProjectStatusPanel'
-import { formatHkDate } from '@/lib/working-days'
+import { sumQuoteLines } from '@/components/ProjectBillingProgress'
 import { hkParts } from '@/lib/schedule-hub'
 import { resolveLedgerCategoryTree } from '@/lib/ledger-categories'
 import { resolveLedgerPaymentMethods } from '@/lib/ledger-payment-methods'
+import { mapProjectLedgerRow } from '@/lib/project-ledger-row'
 import {
   earliestSetupStartsAt,
   projectCardHeadline,
@@ -167,37 +166,6 @@ export default async function ProjectDetailPage({
   const projectPayableTotal =
     canLedger || canSeePnl ? await sumOpenPayables({ projectId: project.id }) : 0
 
-  const ledgerEntries = project.ledgerEntries
-  function mapLedgerRow(e: (typeof ledgerEntries)[number]) {
-    return {
-      id: e.id,
-      type: e.type,
-      dateLabel: formatHkDate(e.date),
-      amount: e.amount,
-      category: e.category,
-      content: e.content,
-      note: e.note,
-      paymentMethod: e.paymentMethod,
-      isPayable: e.isPayable,
-      payablePaidAtLabel: e.payablePaidAt ? formatHkDate(e.payablePaidAt) : null,
-      voidedAtLabel: e.voidedAt ? formatHkDate(e.voidedAt) : null,
-      voidReason: e.voidReason,
-      attachments: e.attachments.map((a) => ({
-        id: a.id,
-        fileUrl: a.fileUrl,
-        fileName: a.fileName,
-        sourceName: a.sourceName,
-        size: a.size,
-      })),
-      updates: e.statusUpdates.map((u) => ({
-        id: u.id,
-        body: u.body,
-        createdAtLabel: u.createdAt.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' }),
-        authorName: u.author.name,
-      })),
-    }
-  }
-
   const allowedTabs: ProjectDetailTab[] = ['overview', 'work']
   if (canManageChangeOrders) allowedTabs.push('changes')
   allowedTabs.push('log')
@@ -304,181 +272,73 @@ export default async function ProjectDetailPage({
       />
 
       {activeTab === 'overview' ? (
-        <div className="space-y-4">
-          <ProjectStatusPanel
-            projectId={project.id}
-            status={project.status}
-            canManageStatus={canManageStatus}
-            completion={completion}
-          />
-
-          <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
-            <h2 className="text-sm font-semibold text-zinc-900">本公司負責人（可按進程更換）</h2>
-            <dl className="mt-3 space-y-2 text-zinc-600">
-              {canSeeQuotes ? (
-                <>
-                  <div>
-                    <dt className="text-xs text-zinc-400">報價階段</dt>
-                    <dd>{project.order?.quote?.owner?.name || '—'}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-zinc-400">訂單階段</dt>
-                    <dd>{project.order?.owner?.name || '—'}</dd>
-                  </div>
-                </>
-              ) : null}
-              <div>
-                <dt className="text-xs text-zinc-400">項目階段</dt>
-                <dd>
-                  {project.owner
-                    ? `${project.owner.name}${project.owner.phoneDigits ? ` · ${project.owner.phoneDigits}` : ''}`
-                    : '—'}
-                </dd>
-              </div>
-            </dl>
-            {canChangeOwner ? (
-              <form action={changeOwner} className="mt-4 space-y-2">
-                <select
-                  name="ownerId"
-                  defaultValue={project.ownerId || ''}
-                  className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
-                >
-                  {staff.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} · {s.role}
-                      {s.phoneDigits ? ` · ${s.phoneDigits}` : ''}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="submit"
-                  className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
-                >
-                  更新項目負責人
-                </button>
-              </form>
-            ) : null}
-          </section>
-
-          {canManageStatus || can(session, 'manageWhatsApp') ? (
-            <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
-              <h2 className="text-sm font-semibold text-zinc-900">WhatsApp 項目群</h2>
-              <p className="mt-1 text-xs text-zinc-500">
-                排程提醒優先發到此群；留空則用公司「大眾群組」。JID 須以 @g.us 結尾。
-              </p>
-              <form
-                action={updateProjectWhatsAppGroup.bind(null, project.id)}
-                className="mt-3 space-y-2"
-              >
-                <input
-                  name="whatsappGroupJid"
-                  defaultValue={project.whatsappGroupJid || ''}
-                  placeholder="貼上真實群組 JID（須以 @g.us 結尾）"
-                  className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
-                />
-                <button
-                  type="submit"
-                  className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
-                >
-                  儲存群組
-                </button>
-              </form>
-            </section>
-          ) : null}
-
-          {project.order?.quote && (canSeeQuotes || canSeeReceivables) ? (
-            <ProjectBillingProgress
-              quoteId={project.order.quote.id}
-              quoteNumber={project.order.quote.number}
-              quoteLines={quoteLinesForBilling}
-              quoteTotal={quoteTotalForBilling}
-              changeOrders={project.changeOrders
-                .filter((c) => c.status === 'CONFIRMED')
-                .map((c) => ({
-                  id: c.id,
-                  number: c.number,
-                  title: c.title,
-                  type: c.type,
-                  amountDelta: c.amountDelta,
-                  status: c.status,
-                }))}
-              changeDelta={confirmedDelta}
-              grandTotal={roundMoney(quoteTotalForBilling + confirmedDelta)}
-            />
-          ) : null}
-
-          {canSeePnl ? (
-            <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-semibold text-zinc-900">項目財務報告</h2>
-                  <p className="mt-1 text-xs text-zinc-500">
-                    彙整報價、已確認後加、應收／已收、Ledger 支出；可下載 PDF，或匯出本年度審計完整記錄 ZIP。
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Link
-                    href={`/projects/${project.id}/finance-report/print`}
-                    className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
-                  >
-                    產生財務報告
-                  </Link>
-                  <a
-                    href={`/api/finance/audit-export?scope=project&projectId=${project.id}&mode=year&year=${reportYear}`}
-                    className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-900"
-                  >
-                    匯出完整記錄
-                  </a>
-                </div>
-              </div>
-            </section>
-          ) : null}
-
-          {canLedger && !canSeePnl ? (
-            <>
-              <ProjectLedgerSection
-                projectId={project.id}
-                projectCode={project.code}
-                projectTitle={project.title}
-                canManage={canLedger}
-                incomeCategoryTree={incomeCategoryTree}
-                expenseCategoryTree={expenseCategoryTree}
-                entries={project.ledgerEntries
-                  .filter((e) => e.createdById === session.userId)
-                  .map(mapLedgerRow)}
-                aiModuleActive={aiModuleActive}
-                paymentMethodOptions={paymentMethodOptions}
-                entityOptions={entityLedgerOptions}
-              />
-              <FinancePayablesPanel
-                items={projectPayables.filter((p) =>
-                  project.ledgerEntries.some(
-                    (e) => e.id === p.id && e.createdById === session.userId
-                  )
-                )}
-                total={roundMoney(
-                  projectPayables
-                    .filter((p) =>
-                      project.ledgerEntries.some(
-                        (e) => e.id === p.id && e.createdById === session.userId
-                      )
-                    )
-                    .reduce((s, p) => s + p.amount, 0)
-                )}
-                canManage={canLedger}
-                title="本項目應付款（未付）"
-                paymentMethodOptions={paymentMethodOptions}
-              />
-            </>
-          ) : null}
-
-          <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
-            <h2 className="text-sm font-semibold text-zinc-900">本頁分類</h2>
-            <p className="mt-2 text-xs text-zinc-500">
-              概覽睇收費進程與財務報告；「後加項」只做變更單建立／確認。「應收」係付款期數。工作／日誌撳「＋」先展開新增。
-            </p>
-          </section>
-        </div>
+        <ProjectOverviewTab
+          projectId={project.id}
+          status={project.status}
+          canManageStatus={canManageStatus}
+          completion={completion}
+          canSeeQuotes={canSeeQuotes}
+          quoteOwnerName={project.order?.quote?.owner?.name || null}
+          orderOwnerName={project.order?.owner?.name || null}
+          projectOwner={
+            project.owner
+              ? { name: project.owner.name, phoneDigits: project.owner.phoneDigits }
+              : null
+          }
+          ownerId={project.ownerId}
+          canChangeOwner={canChangeOwner}
+          staff={staff}
+          changeOwnerAction={changeOwner}
+          canEditWhatsAppGroup={canManageStatus || can(session, 'manageWhatsApp')}
+          whatsappGroupJid={project.whatsappGroupJid}
+          updateWhatsAppGroupAction={updateProjectWhatsAppGroup.bind(null, project.id)}
+          quote={
+            project.order?.quote
+              ? { id: project.order.quote.id, number: project.order.quote.number }
+              : null
+          }
+          quoteLinesForBilling={quoteLinesForBilling}
+          quoteTotalForBilling={quoteTotalForBilling}
+          confirmedChangeOrders={project.changeOrders
+            .filter((c) => c.status === 'CONFIRMED')
+            .map((c) => ({
+              id: c.id,
+              number: c.number,
+              title: c.title,
+              type: c.type,
+              amountDelta: c.amountDelta,
+              status: c.status,
+            }))}
+          confirmedDelta={confirmedDelta}
+          canSeeReceivables={canSeeReceivables}
+          canSeePnl={canSeePnl}
+          reportYear={reportYear}
+          canLedger={canLedger}
+          projectCode={project.code}
+          projectTitle={project.title}
+          incomeCategoryTree={incomeCategoryTree}
+          expenseCategoryTree={expenseCategoryTree}
+          myLedgerEntries={project.ledgerEntries
+            .filter((e) => e.createdById === session.userId)
+            .map(mapProjectLedgerRow)}
+          myPayables={projectPayables.filter((p) =>
+            project.ledgerEntries.some(
+              (e) => e.id === p.id && e.createdById === session.userId
+            )
+          )}
+          myPayableTotal={roundMoney(
+            projectPayables
+              .filter((p) =>
+                project.ledgerEntries.some(
+                  (e) => e.id === p.id && e.createdById === session.userId
+                )
+              )
+              .reduce((s, p) => s + p.amount, 0)
+          )}
+          aiModuleActive={aiModuleActive}
+          paymentMethodOptions={paymentMethodOptions}
+          entityLedgerOptions={entityLedgerOptions}
+        />
       ) : null}
 
       {activeTab === 'work' ? (
@@ -547,66 +407,43 @@ export default async function ProjectDetailPage({
       ) : null}
 
       {activeTab === 'receivables' && canSeeReceivables ? (
-        <div className="space-y-4">
-          {canSeePnl ? (
-            <>
-              <ProjectLedgerSection
-                projectId={project.id}
-                projectCode={project.code}
-                projectTitle={project.title}
-                canManage={canLedger}
-                incomeCategoryTree={incomeCategoryTree}
-                expenseCategoryTree={expenseCategoryTree}
-                entries={project.ledgerEntries.map(mapLedgerRow)}
-                aiModuleActive={aiModuleActive}
-                paymentMethodOptions={paymentMethodOptions}
-                entityOptions={entityLedgerOptions}
-              />
-              <FinancePayablesPanel
-                items={projectPayables}
-                total={projectPayableTotal}
-                canManage={canLedger}
-                title="本項目應付款（未付）"
-                paymentMethodOptions={paymentMethodOptions}
-              />
-            </>
-          ) : null}
-          <ProjectReceivablesSection
-            projectId={project.id}
-            canManage={canManageFinance}
-            paymentMethodOptions={paymentMethodOptions}
-            showFinanceReport={canSeePnl}
-            items={project.receivables.map((r) => ({
-              id: r.id,
-              label: r.label,
-              status: r.status,
-              amount: r.amount,
-              paidAmount: r.paidAmount,
-              dueDate: r.dueDate ? r.dueDate.toISOString() : null,
-            }))}
-          />
-        </div>
+        <ProjectReceivablesTab
+          projectId={project.id}
+          canSeePnl={canSeePnl}
+          canLedger={canLedger}
+          projectCode={project.code}
+          projectTitle={project.title}
+          incomeCategoryTree={incomeCategoryTree}
+          expenseCategoryTree={expenseCategoryTree}
+          ledgerEntries={project.ledgerEntries.map(mapProjectLedgerRow)}
+          projectPayables={projectPayables}
+          projectPayableTotal={projectPayableTotal}
+          aiModuleActive={aiModuleActive}
+          paymentMethodOptions={paymentMethodOptions}
+          entityLedgerOptions={entityLedgerOptions}
+          canManageFinance={canManageFinance}
+          receivables={project.receivables.map((r) => ({
+            id: r.id,
+            label: r.label,
+            status: r.status,
+            amount: r.amount,
+            paidAmount: r.paidAmount,
+            dueDate: r.dueDate ? r.dueDate.toISOString() : null,
+          }))}
+        />
       ) : null}
 
       {activeTab === 'audit' && (canSeeQuotes || canSeePnl) ? (
-        <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <h2 className="text-sm font-semibold text-zinc-900">系統審計</h2>
-          {audit.length === 0 ? (
-            <p className="mt-2 text-sm text-zinc-500">尚無紀錄</p>
-          ) : (
-            <ul className="mt-3 space-y-2 text-sm">
-              {audit.map((e) => (
-                <li key={e.id} className="rounded-xl bg-zinc-50 px-3 py-2">
-                  <div className="font-medium text-zinc-900">{e.summary}</div>
-                  <div className="text-xs text-zinc-500">
-                    {e.createdAt.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })}
-                    {e.actor ? ` · ${e.actor.name}` : ''}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <ProjectAuditSection
+          events={audit.map((e) => ({
+            id: e.id,
+            summary: e.summary,
+            createdAtLabel: e.createdAt.toLocaleString('zh-HK', {
+              timeZone: 'Asia/Hong_Kong',
+            }),
+            actorName: e.actor?.name || null,
+          }))}
+        />
       ) : null}
     </div>
   )
