@@ -201,6 +201,7 @@ B. 其他 Ledger（每筆都有 category）：
 | 7 | WA `IntentFieldsMap`／`fieldsFor` | 新 skill 勿再用 `Record<string, unknown>` |
 | 8 | 拆 `actions/quotes`／`projects` | 同上 barrel 規則 |
 | 9 | 拆週期／分類財務面板 | — |
+| 10 | 拆排程面板；Ledger 分類選擇／收據 OCR helper | — |
 | hotfix | #129 server-action barrel | 禁止 `export { fn } from`；shared helper 勿加 `'use server'` |
 
 ### 核心目錄
@@ -255,7 +256,7 @@ B. 其他 Ledger（每筆都有 category）：
 ### 工程接手（可平行）
 
 1. 讀 `CONVENTIONS.md`＋本檔 §5.1；**不要**為整理而重寫產品架構
-2. 仍偏大的 UI：`LedgerEntryForm`、`ProjectScheduleSection`、`projects/[id]/page`（可再拆）
+2. 仍偏大的 UI：`projects/[id]/page`、`EntityContractsPanel`、`quote-scope-ocr`（可再拆）
 3. 改 server actions：子模組實作＋barrel **async wrapper**；改完跑 `npm run build`（勿只靠 `tsc`）
 4. WhatsApp：新 intent 同步 `IntentFieldsMap`／`VALID_INTENTS`／短碼／heuristic／LLM 提示；先補 vitest
 
