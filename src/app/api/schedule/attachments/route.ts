@@ -26,44 +26,6 @@ function bad(message: string, status = 400) {
   return NextResponse.json({ ok: false, error: message }, { status })
 }
 
-export async function GET() {
-  // Lightweight probe for deploy debugging
-  let sharpOk = false
-  let sharpError: string | null = null
-  try {
-    const sharpMod = await import('sharp')
-    const buf = await sharpMod
-      .default({
-        create: { width: 8, height: 8, channels: 3, background: { r: 0, g: 0, b: 0 } },
-      })
-      .webp()
-      .toBuffer()
-    sharpOk = buf.length > 0
-  } catch (err) {
-    sharpError = err instanceof Error ? err.message : String(err)
-  }
-
-  let dbOk = false
-  let dbError: string | null = null
-  try {
-    await prisma.$queryRaw`SELECT 1`
-    dbOk = true
-    // Probe attachment columns exist
-    await prisma.$queryRaw`SELECT "scheduleItemId", "sourceName" FROM "Attachment" LIMIT 0`
-  } catch (err) {
-    dbError = err instanceof Error ? err.message : String(err)
-  }
-
-  return NextResponse.json({
-    ok: true,
-    sharpOk,
-    sharpError,
-    dbOk,
-    dbError,
-    note: 'POST JSON { projectId, itemId, files:[{sourceName,fileName,mimeType,dataBase64}] }',
-  })
-}
-
 export async function POST(request: Request) {
   try {
     const session = await getSession().catch(() => null)
