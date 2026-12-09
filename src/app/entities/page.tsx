@@ -32,7 +32,7 @@ export default async function EntitiesPage() {
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">實體</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          代管公司／品牌樹：實體（L1）→ 分支（L2）→ 單元（L3）。入帳時選節點；報表含本節點與子孫。
+          代管公司／品牌樹：實體（L1）→ 分支（L2）→ 單元（L3）。點進詳情以分頁管理下層、成員、文件、事項、合約與帳目。
           {!canManage ? ' 你只會看到獲授權的實體及其下層。' : ''}
         </p>
       </div>
