@@ -67,6 +67,20 @@ enum LedgerType {
   EXPENSE
 }
 
+enum RecurringIntervalUnit {
+  DAY
+  WEEK
+  MONTH
+  YEAR
+}
+
+enum RecurringOccurrenceStatus {
+  DUE
+  POSTED
+  SKIPPED
+  SNOOZED
+}
+
 enum EntityStatus {
   ACTIVE
   ARCHIVED
@@ -144,6 +158,8 @@ model User {
   ledgerEntries     LedgerEntry[]
   ledgerEntriesVoided LedgerEntry[]      @relation("LedgerEntryVoidedBy")
   ledgerEntryUpdates LedgerEntryUpdate[]
+  ledgerRecurringRules LedgerRecurringRule[]
+  ledgerRecurringPosted LedgerRecurringOccurrence[] @relation("RecurringPostedBy")
   paymentsRecorded  Payment[]
   paymentBatches    PaymentBatch[]
   changeOrders      ChangeOrder[]        @relation("ChangeOrderCreator")
@@ -357,6 +373,7 @@ model Project {
   updates       ProjectUpdate[]
   receivables   Receivable[]
   ledgerEntries LedgerEntry[]
+  ledgerRecurringRules LedgerRecurringRule[]
   scheduleItems ScheduleItem[]
   attachments   Attachment[]
 
@@ -561,6 +578,7 @@ model LedgerEntry {
   /** 由此帳目沖應收，或登記收款時鏡射建立的 Payment */
   collectionPayments Payment[]
   statusUpdates LedgerEntryUpdate[]
+  recurringOccurrence LedgerRecurringOccurrence?
 
   @@index([projectId, date])
   @@index([type, date])
@@ -581,6 +599,68 @@ model LedgerEntryUpdate {
   author      User        @relation(fields: [authorId], references: [id])
 
   @@index([ledgerEntryId, createdAt])
+}
+
+/**
+ * 恆常／重複收支規則：只定義「應該發生」；確認後才寫正式 Ledger。
+ */
+model LedgerRecurringRule {
+  id               String                @id @default(uuid())
+  type             LedgerType
+  category         String
+  content          String?
+  note             String?
+  amount           Float
+  projectId        String?
+  /** 支出規則：確認入帳時預設勾應付款 */
+  isPayable        Boolean               @default(false)
+  paymentMethod    String?
+  intervalUnit     RecurringIntervalUnit
+  /** 每 N 個單位（≥1） */
+  intervalCount    Int                   @default(1)
+  startDate        DateTime
+  endDate          DateTime?
+  /** 到期前幾日出現在待辦／提醒（0＝當日） */
+  remindDaysBefore Int                   @default(0)
+  active           Boolean               @default(true)
+  /** 下一期預計到期日（產生實例後推進） */
+  nextDueDate      DateTime
+  createdById      String?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  project     Project?                    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdBy   User?                       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  occurrences LedgerRecurringOccurrence[]
+
+  @@index([active, nextDueDate])
+  @@index([projectId])
+  @@index([type, active])
+}
+
+/** 某一期到期實例：確認入帳／跳過／延後 */
+model LedgerRecurringOccurrence {
+  id             String                     @id @default(uuid())
+  ruleId         String
+  dueDate        DateTime
+  /** 建立時從規則帶入；確認時可改 */
+  amount         Float
+  status         RecurringOccurrenceStatus  @default(DUE)
+  ledgerEntryId  String?                    @unique
+  skippedReason  String?
+  snoozedUntil   DateTime?
+  postedAt       DateTime?
+  postedById     String?
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
+
+  rule        LedgerRecurringRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  ledgerEntry LedgerEntry?        @relation(fields: [ledgerEntryId], references: [id], onDelete: SetNull)
+  postedBy    User?               @relation("RecurringPostedBy", fields: [postedById], references: [id], onDelete: SetNull)
+
+  @@unique([ruleId, dueDate])
+  @@index([status, dueDate])
+  @@index([ruleId, status])
 }
 
 /** 項目工作排程（set／拆／演出等）— 與報價加項分開，負責何時何地做什麼 */
