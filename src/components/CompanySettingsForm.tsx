@@ -3,13 +3,6 @@
 import { useState, useTransition } from 'react'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
 
-import {
-  DEFAULT_LEDGER_EXPENSE_CATEGORIES,
-  DEFAULT_LEDGER_INCOME_CATEGORIES,
-  formatCategoryLines,
-  parseCategoryLines,
-} from '@/lib/ledger-categories'
-
 type Profile = {
   companyName: string
   tagline: string | null
@@ -25,8 +18,6 @@ type Profile = {
   footerText: string | null
   logoDataUrl: string | null
   watermarkDataUrl: string | null
-  ledgerIncomeCategories?: string | null
-  ledgerExpenseCategories?: string | null
   whatsappDefaultGroupJid?: string | null
 }
 
@@ -225,43 +216,12 @@ export default function CompanySettingsForm({ action, initial }: Props) {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            Ledger 收入分類（每行一項）
-          </label>
-          <textarea
-            name="ledgerIncomeCategories"
-            rows={6}
-            defaultValue={
-              parseCategoryLines(initial.ledgerIncomeCategories).length > 0
-                ? formatCategoryLines(parseCategoryLines(initial.ledgerIncomeCategories))
-                : formatCategoryLines([...DEFAULT_LEDGER_INCOME_CATEGORIES])
-            }
-            className={inputClass}
-          />
-          <p className="mt-1 text-[11px] text-zinc-500">
-            入帳選「收入」時只顯示此清單。可增刪行；清空後儲存會回復系統預設。
-          </p>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            Ledger 支出分類（每行一項）
-          </label>
-          <textarea
-            name="ledgerExpenseCategories"
-            rows={6}
-            defaultValue={
-              parseCategoryLines(initial.ledgerExpenseCategories).length > 0
-                ? formatCategoryLines(parseCategoryLines(initial.ledgerExpenseCategories))
-                : formatCategoryLines([...DEFAULT_LEDGER_EXPENSE_CATEGORIES])
-            }
-            className={inputClass}
-          />
-          <p className="mt-1 text-[11px] text-zinc-500">
-            入帳選「支出」時只顯示此清單（材料、租金等）。與收入分類分開。
-          </p>
-        </div>
+      <div className="rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
+        Ledger 多層分類請到{' '}
+        <a href="/finance?tab=categories" className="font-semibold underline">
+          財務 → 分類設置
+        </a>
+        （最多 4 層）。
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
