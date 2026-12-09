@@ -1,5 +1,10 @@
 import Link from 'next/link'
-import { ensurePlatformAdminFromEnv, requirePlatformAdmin } from '@/lib/modules/guard'
+import { redirect } from 'next/navigation'
+import { getSession } from '@/lib/auth'
+import {
+  ensurePlatformAdminFromEnv,
+  tryBootstrapPlatformAdmin,
+} from '@/lib/modules/guard'
 import {
   MODULE_CATALOG,
   ensureEntitlementRowsSeeded,
@@ -12,6 +17,7 @@ import {
   applyEntitlementPreset,
   updateModuleEntitlement,
 } from '@/app/actions/super-entitlements'
+import { claimPlatformAdminAccess } from '@/app/actions/super-access'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,10 +34,140 @@ function statusLabel(row: {
   return { text: '開通中', tone: 'emerald' as const }
 }
 
-export default async function SuperAdminPage() {
+function reasonText(reason: string | undefined) {
+  switch (reason) {
+    case 'not_company_admin':
+      return '此帳號不是公司 ADMIN，無法自行啟用 Super Admin。'
+    case 'platform_admin_exists':
+      return '已有其他 Super Admin。請在 Railway 將 PLATFORM_ADMIN_EMAIL 設成你的電郵後重試。'
+    case 'db_error':
+      return '資料庫尚未就緒（可能 migration 未完成）。請確認部署已跑 prisma migrate。'
+    case 'env_unset':
+      return '尚未設定 PLATFORM_ADMIN_EMAIL。'
+    default:
+      return null
+  }
+}
+
+function SetupPanel({
+  email,
+  name,
+  role,
+  envEmail,
+  reason,
+}: {
+  email: string
+  name: string
+  role: string
+  envEmail: string
+  reason?: string
+}) {
+  const hint = reasonText(reason)
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            Super Admin
+          </p>
+          <h1 className="mt-1 text-xl font-semibold text-zinc-900">啟用板塊管理版面</h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            此頁用來開／關 finance、報價項目、WhatsApp 等板塊。需先啟用 Super Admin。
+          </p>
+        </div>
+        <Link href="/" className="rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-700">
+          返回系統
+        </Link>
+      </div>
+
+      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+        <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          目前登入
+        </div>
+        <div className="mt-2 text-sm font-medium text-zinc-900">
+          {name} · {email}
+        </div>
+        <div className="mt-1 text-xs text-zinc-500">角色：{role}</div>
+
+        {hint ? (
+          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {hint}
+          </p>
+        ) : null}
+
+        <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm leading-6 text-zinc-700">
+          <li>
+            到 Railway → Variables，新增：
+            <code className="mx-1 rounded bg-zinc-100 px-1.5 py-0.5 text-xs">
+              PLATFORM_ADMIN_EMAIL
+            </code>
+            ＝
+            <code className="mx-1 break-all rounded bg-zinc-100 px-1.5 py-0.5 text-xs">
+              {email}
+            </code>
+            （必須與上方登入電郵完全相同）
+          </li>
+          <li>儲存後 Redeploy／重啟服務。</li>
+          <li>回到此頁按「啟用／重新檢查」。</li>
+        </ol>
+
+        {envEmail ? (
+          <p className="mt-3 text-xs text-zinc-500">
+            目前環境變數 PLATFORM_ADMIN_EMAIL＝
+            <code className="rounded bg-zinc-100 px-1">{envEmail}</code>
+            {envEmail === email.toLowerCase() ? '（已與登入電郵一致）' : '（與登入電郵不一致）'}
+          </p>
+        ) : (
+          <p className="mt-3 text-xs text-zinc-500">
+            目前環境尚未偵測到 PLATFORM_ADMIN_EMAIL。若你是此實例第一位公司 ADMIN，也可直接按下方按鈕嘗試啟用。
+          </p>
+        )}
+
+        <form action={claimPlatformAdminAccess} className="mt-5">
+          <button
+            type="submit"
+            className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
+          >
+            啟用／重新檢查 Super Admin
+          </button>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+export default async function SuperAdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ need?: string; reason?: string }>
+}) {
+  const params = await searchParams
   await ensurePlatformAdminFromEnv()
-  const session = await requirePlatformAdmin()
-  await ensureEntitlementRowsSeeded(session.userId)
+
+  const session = await getSession().catch(() => null)
+  if (!session) redirect('/login?next=/super')
+
+  if (!session.isPlatformAdmin) {
+    await tryBootstrapPlatformAdmin(session)
+  }
+
+  const again = (await getSession().catch(() => null)) || session
+  if (!again.isPlatformAdmin) {
+    const envEmail = String(process.env.PLATFORM_ADMIN_EMAIL || '')
+      .trim()
+      .toLowerCase()
+    return (
+      <SetupPanel
+        email={session.email}
+        name={session.name}
+        role={session.role}
+        envEmail={envEmail}
+        reason={params.reason}
+      />
+    )
+  }
+
+  await ensureEntitlementRowsSeeded(again.userId)
 
   const [rows, audits, company] = await Promise.all([
     listEntitlements(),
@@ -83,7 +219,9 @@ export default async function SuperAdminPage() {
         <div className="mt-2 font-medium text-zinc-900">
           {company?.companyName || '（未設定公司名稱）'}
         </div>
-        <div className="mt-1 text-zinc-500">登入：{session.name} · {session.email}</div>
+        <div className="mt-1 text-zinc-500">
+          登入：{again.name} · {again.email}
+        </div>
       </section>
 
       <section className="space-y-2">
