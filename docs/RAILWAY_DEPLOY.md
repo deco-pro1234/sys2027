@@ -32,7 +32,8 @@
 |------|------|------|
 | `DATABASE_URL` | 上一步 reference | （自動） |
 | `AUTH_SECRET` | 登入 JWT 密鑰，≥16 字元 | 隨機長字串 |
-| `SEED_ADMIN_PASSWORD` | 首次 seed 管理員密碼 | 自訂強密碼 |
+| `SEED_ADMIN_PASSWORD` | 首次建立管理員密碼（之後不會每次覆寫） | 自訂強密碼 |
+| `RESET_ADMIN_PASSWORD` | 可選；設 `true` 時本輪 ensure-admin 用 SEED 重設密碼（用完請拿掉） | （通常不設） |
 | `CRON_SECRET` | 之後打催收 cron 用 | 隨機字串 |
 | `WA_GATEWAY_BASE_URL` | WhatsApp Gateway | `https://wa-bot-2424242.up.railway.app` |
 | `WA_PROJECT_ID` | Gateway 專案 id（管理台 id，亦係 `轉#` 代碼） | `deco1` |
@@ -93,15 +94,15 @@
 每次 `start:prod` 會自動：
 
 1. `prisma migrate deploy`
-2. `node scripts/ensure-admin.mjs`（建立／更新 `admin@example.com`）
+2. `node scripts/ensure-admin.mjs`（僅在不存在時建立 `admin@example.com`；不會每次覆寫密碼）
 3. `next start`
 
 登入：
 
 - 電郵：`admin@example.com`
-- 密碼：Variables 的 **`SEED_ADMIN_PASSWORD`**（未設則 `changeme123`）
+- 密碼：Variables 的 **`SEED_ADMIN_PASSWORD`**（僅**首次建立**時使用；未設則暫時 `changeme123`，登入後請立即改）
 
-改密碼：改 `SEED_ADMIN_PASSWORD` 後 Redeploy 即可。
+改密碼：在 App 設定內改，或設 `SEED_ADMIN_PASSWORD` + `RESET_ADMIN_PASSWORD=true` 後 Redeploy **一次**，再把 `RESET_ADMIN_PASSWORD` 拿掉。
 
 可选手動（Shell）：`npm run db:ensure-admin`  
 完整示範資料（可選）：`npm run db:seed`

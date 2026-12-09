@@ -318,6 +318,10 @@ export async function createLedgerEntry(formData: FormData) {
   if (reducesReceivable && !projectId) {
     throw new Error('沖減應收必須關聯項目')
   }
+  // Settling AR via ledger must match recordPayment's manageFinance gate.
+  if (reducesReceivable) {
+    requireCapability(session, 'manageFinance')
+  }
 
   const wantPayable =
     formData.get('isPayable') === '1' ||

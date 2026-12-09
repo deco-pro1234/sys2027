@@ -38,7 +38,7 @@ npm run dev
 摘要：連 GitHub `main` → 加 PostgreSQL → 掛 `DATABASE_URL` → 設 `AUTH_SECRET` 等 → Generate Domain。  
 `start:prod` 會自動 `prisma migrate deploy` + ensure-admin。部署後可再跑一次 `npm run db:seed`。
 
-Default seed admin: `admin@example.com` / `changeme123` (or `SEED_ADMIN_PASSWORD`).
+Default seed admin: `admin@example.com` / `changeme123` (or `SEED_ADMIN_PASSWORD` on first create only). To reset later: set `SEED_ADMIN_PASSWORD` + `RESET_ADMIN_PASSWORD=true` for one deploy.
 
 ## Roles
 
