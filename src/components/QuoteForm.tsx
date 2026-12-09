@@ -21,11 +21,6 @@ export type QuoteFormLine = {
   description: string
   quantity: number
   unitPrice: number
-  /** YYYY-MM-DD（香港日曆日） */
-  workDate?: string
-  location?: string
-  /** 工作內容／施工備註（派工用） */
-  workNotes?: string
   /** Amber highlight: drafted from scope OCR (cleared on edit). */
   fromAi?: boolean
 }
@@ -73,6 +68,9 @@ type Props = {
     notes?: string | null
     terms?: string | null
     paymentMethod?: string | null
+    /** YYYY-MM-DD（香港日曆日） */
+    workDate?: string | null
+    location?: string | null
     customerId?: string | null
     customerName?: string
     customerPhone?: string
@@ -111,25 +109,13 @@ export default function QuoteForm({
   const [customerName, setCustomerName] = useState(initial?.customerName || '')
   const [customerPhone, setCustomerPhone] = useState(initial?.customerPhone || '')
   const [customerCompany, setCustomerCompany] = useState(initial?.customerCompany || '')
+  const [workDate, setWorkDate] = useState(initial?.workDate || '')
+  const [location, setLocation] = useState(initial?.location || '')
   const selectedOwner = staff.find((s) => s.id === ownerId)
   const [lines, setLines] = useState<QuoteFormLine[]>(
     initial?.lines?.length
-      ? initial.lines.map((line) => ({
-          ...line,
-          workDate: line.workDate || '',
-          location: line.location || '',
-          workNotes: line.workNotes || '',
-        }))
-      : [
-          {
-            description: '',
-            quantity: 1,
-            unitPrice: 0,
-            workDate: '',
-            location: '',
-            workNotes: '',
-          },
-        ]
+      ? initial.lines
+      : [{ description: '', quantity: 1, unitPrice: 0 }]
   )
   const [installments, setInstallments] = useState<InstallmentRow[]>(() =>
     applyRemainder(
@@ -239,13 +225,12 @@ export default function QuoteForm({
         detail?: string
         title?: string | null
         notes?: string | null
+        workDate?: string | null
+        location?: string | null
         lines?: Array<{
           description?: string
           quantity?: number
           unitPrice?: number
-          workDate?: string | null
-          location?: string | null
-          workNotes?: string | null
         }>
         warnings?: string[]
         partial?: boolean
@@ -259,11 +244,6 @@ export default function QuoteForm({
           description: String(row.description || '').trim(),
           quantity: Number(row.quantity) > 0 ? Number(row.quantity) : 1,
           unitPrice: Number(row.unitPrice) > 0 ? Number(row.unitPrice) : 0,
-          workDate: /^\d{4}-\d{2}-\d{2}$/.test(String(row.workDate || '').trim())
-            ? String(row.workDate).trim()
-            : '',
-          location: String(row.location || '').trim(),
-          workNotes: String(row.workNotes || '').trim(),
           fromAi: true,
         }))
         .filter((row) => row.description)
@@ -271,7 +251,7 @@ export default function QuoteForm({
       const warnList = json.warnings || []
       setOcrWarnings(warnList)
 
-      // Always apply title／notes even when lines are empty (e.g. only venue／times).
+      // Always apply title／notes／site even when lines are empty (e.g. only venue／times).
       if (json.title?.trim() && !title.trim()) {
         setTitle(json.title.trim())
       }
@@ -282,6 +262,12 @@ export default function QuoteForm({
           if (prev.includes(add)) return prev
           return `${prev.trim()}\n${add}`.slice(0, 800)
         })
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(json.workDate || '').trim()) && !workDate.trim()) {
+        setWorkDate(String(json.workDate).trim())
+      }
+      if (json.location?.trim() && !location.trim()) {
+        setLocation(json.location.trim())
       }
 
       if (!drafted.length) {
@@ -360,9 +346,6 @@ export default function QuoteForm({
           description: line.description,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
-          workDate: line.workDate?.trim() || null,
-          location: line.location?.trim() || null,
-          workNotes: line.workNotes?.trim() || null,
         }))
       )
     )
@@ -480,6 +463,36 @@ export default function QuoteForm({
             placeholder="客戶公司"
           />
         </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              施工日期
+            </label>
+            <input
+              type="date"
+              name="workDate"
+              value={workDate}
+              onChange={(e) => setWorkDate(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              施工地點
+            </label>
+            <input
+              name="location"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              className={inputClass}
+              placeholder="場館／場地"
+            />
+          </div>
+        </div>
+        <p className="text-xs text-zinc-500">
+          施工日期與地點屬整張報價；接受後會寫入項目工作排程，方便按日／場地派工。
+        </p>
       </div>
 
       <div className="space-y-2 rounded-xl border border-dashed border-amber-200 bg-amber-50/40 p-3">
@@ -569,26 +582,13 @@ export default function QuoteForm({
           <button
             type="button"
             onClick={() =>
-              setLines((prev) => [
-                ...prev,
-                {
-                  description: '',
-                  quantity: 1,
-                  unitPrice: 0,
-                  workDate: '',
-                  location: '',
-                  workNotes: '',
-                },
-              ])
+              setLines((prev) => [...prev, { description: '', quantity: 1, unitPrice: 0 }])
             }
             className="rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-700"
           >
             加一行
           </button>
         </div>
-        <p className="mb-3 text-xs text-zinc-500">
-          每行可填施工日期、地點與工作內容；接受報價轉項目時，有日期的明細會自動寫入工作排程。
-        </p>
         <div className="space-y-3">
           {lines.map((line, index) => (
             <div
@@ -619,44 +619,8 @@ export default function QuoteForm({
                 value={line.description}
                 onChange={(e) => updateLine(index, { description: e.target.value })}
                 className={inputClass}
-                placeholder="報價項目說明（給客戶看）"
+                placeholder="工作項目說明"
               />
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-zinc-500">
-                    施工日期
-                  </label>
-                  <input
-                    type="date"
-                    value={line.workDate || ''}
-                    onChange={(e) => updateLine(index, { workDate: e.target.value })}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-zinc-500">
-                    施工地點
-                  </label>
-                  <input
-                    value={line.location || ''}
-                    onChange={(e) => updateLine(index, { location: e.target.value })}
-                    className={inputClass}
-                    placeholder="場館／場地"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-zinc-500">
-                  工作內容／施工備註（可選）
-                </label>
-                <textarea
-                  value={line.workNotes || ''}
-                  onChange={(e) => updateLine(index, { workNotes: e.target.value })}
-                  rows={2}
-                  className={`${inputClass} bg-white`}
-                  placeholder="派工細節：尺寸、物料、聯絡、注意事項…"
-                />
-              </div>
               <div className="grid grid-cols-3 gap-2">
                 <input
                   type="text"

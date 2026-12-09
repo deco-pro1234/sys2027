@@ -71,6 +71,8 @@ export default async function EditQuotePage({
           notes: quote.notes,
           terms: quote.terms,
           paymentMethod: quote.paymentMethod,
+          workDate: toHkDateInputValue(quote.workDate),
+          location: quote.location || '',
           customerId: quote.customerId,
           customerName: quote.customer?.name || '',
           customerPhone: quote.customer?.phone || '',
@@ -80,9 +82,6 @@ export default async function EditQuotePage({
             description: line.description,
             quantity: line.quantity,
             unitPrice: line.unitPrice,
-            workDate: toHkDateInputValue(line.workDate),
-            location: line.location || '',
-            workNotes: line.workNotes || '',
           })),
           installments: quote.installments.map((item) => ({
             label: item.label,

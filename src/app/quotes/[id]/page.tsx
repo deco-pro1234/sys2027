@@ -122,24 +122,31 @@ export default async function QuoteDetailPage({
         </section>
       ) : null}
 
+      {(quote.workDate || quote.location) && (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            施工日期／地點
+          </div>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <div>
+              <div className="text-[11px] text-zinc-500">施工日期</div>
+              <div className="font-medium text-zinc-900">
+                {quote.workDate ? formatDocDate(quote.workDate) : '—'}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-zinc-500">施工地點</div>
+              <div className="font-medium text-zinc-900">{quote.location || '—'}</div>
+            </div>
+          </div>
+        </section>
+      )}
+
       <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
         <div className="divide-y divide-zinc-100 sm:hidden">
           {quote.lines.map((line) => (
             <div key={line.id} className="px-4 py-3 text-sm">
               <div className="font-medium text-zinc-900">{line.description}</div>
-              {(line.workDate || line.location) && (
-                <div className="mt-1 text-xs text-zinc-500">
-                  {[
-                    line.workDate ? `施工 ${formatDocDate(line.workDate)}` : null,
-                    line.location ? `地點 ${line.location}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </div>
-              )}
-              {line.workNotes ? (
-                <div className="mt-1 whitespace-pre-wrap text-xs text-zinc-600">{line.workNotes}</div>
-              ) : null}
               <div className="mt-1 text-zinc-500">
                 {line.quantity} × {formatHkd(line.unitPrice)}
               </div>
@@ -151,9 +158,6 @@ export default async function QuoteDetailPage({
           <thead className="bg-zinc-50 text-xs uppercase tracking-wider text-zinc-500">
             <tr>
               <th className="px-4 py-3">說明</th>
-              <th className="px-4 py-3">施工日期</th>
-              <th className="px-4 py-3">地點</th>
-              <th className="px-4 py-3">工作內容</th>
               <th className="px-4 py-3">數量</th>
               <th className="px-4 py-3">單價</th>
               <th className="px-4 py-3 text-right">小計</th>
@@ -163,13 +167,6 @@ export default async function QuoteDetailPage({
             {quote.lines.map((line) => (
               <tr key={line.id}>
                 <td className="px-4 py-3">{line.description}</td>
-                <td className="px-4 py-3 text-zinc-600">
-                  {line.workDate ? formatDocDate(line.workDate) : '—'}
-                </td>
-                <td className="px-4 py-3 text-zinc-600">{line.location || '—'}</td>
-                <td className="px-4 py-3 whitespace-pre-wrap text-zinc-600">
-                  {line.workNotes || '—'}
-                </td>
                 <td className="px-4 py-3">{line.quantity}</td>
                 <td className="px-4 py-3">{formatHkd(line.unitPrice)}</td>
                 <td className="px-4 py-3 text-right">{formatHkd(line.amount)}</td>
@@ -275,7 +272,7 @@ export default async function QuoteDetailPage({
               </select>
             </div>
             <p className="text-xs text-zinc-500">
-              明細若已填施工日期，接受後會自動寫入項目工作排程（可再於項目頁調整）。
+              若已填報價施工日期，接受後會自動寫入項目工作排程（可再於項目頁調整）。
             </p>
             <button
               type="submit"
