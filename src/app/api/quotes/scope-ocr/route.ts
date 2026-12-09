@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     const { requireModule, ModuleDisabledError } = await import('@/lib/modules')
     try {
       await requireModule('quotes-ops')
+      await requireModule('ai')
     } catch (e) {
       if (e instanceof ModuleDisabledError) return bad(e.message, 403)
       throw e

@@ -33,6 +33,7 @@ import {
   shiftMonth,
   type FinanceProjectReceivableBudget,
 } from '@/lib/finance-receivables'
+import { isModuleActive } from '@/lib/modules'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,6 +48,8 @@ export default async function FinancePage({
   const canManageFinance = can(session, 'manageFinance')
   const canLedger = canCreateLedger(session)
   if (!canViewFinance && !canLedger) redirect('/')
+
+  const aiModuleActive = await isModuleActive('ai')
 
   const sp = await searchParams
   const { year, month } = parseMonthParam(sp.month)
@@ -417,6 +420,7 @@ export default async function FinancePage({
               companyExpense={companyExpense}
               showSummaryCards={false}
               entryType="INCOME"
+              aiModuleActive={aiModuleActive}
             />
           ) : null}
 
@@ -433,6 +437,7 @@ export default async function FinancePage({
               companyExpense={companyExpense}
               showSummaryCards={false}
               entryType="EXPENSE"
+              aiModuleActive={aiModuleActive}
             />
           ) : null}
 

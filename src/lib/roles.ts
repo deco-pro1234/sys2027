@@ -1,7 +1,6 @@
 import type { UserRole } from '@prisma/client'
 import type { SessionUser } from './auth'
 import type { ModuleId } from '@/lib/modules/catalog'
-import { moduleForNavHref } from '@/lib/modules/catalog'
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: '管理員',
@@ -107,9 +106,14 @@ export function canAccessSettings(user: SessionUser | null | undefined) {
   )
 }
 
+/**
+ * Nav links by **role only**. Module entitlement must not hide entries
+ * (show+lock in AppNav / page layouts). `activeModules` kept for call-site
+ * compatibility; ignored for filtering.
+ */
 export function navLinksFor(
   user: SessionUser | null,
-  activeModules?: ReadonlySet<ModuleId> | 'all'
+  _activeModules?: ReadonlySet<ModuleId> | 'all'
 ) {
   const all = [
     { href: '/', label: '總覽', cap: null as Capability | null },
@@ -122,10 +126,6 @@ export function navLinksFor(
   ]
   return all.filter((item) => {
     if (item.href === '/settings') return canAccessSettings(user)
-    const mod = moduleForNavHref(item.href)
-    if (mod && activeModules && activeModules !== 'all' && !activeModules.has(mod)) {
-      return false
-    }
     if (!item.cap) return true
     if (item.href === '/finance' && canCreateLedger(user)) return true
     return can(user, item.cap)

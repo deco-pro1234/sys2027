@@ -1,4 +1,4 @@
-export const MODULE_IDS = ['finance', 'quotes-ops', 'whatsapp'] as const
+export const MODULE_IDS = ['finance', 'quotes-ops', 'whatsapp', 'ai'] as const
 
 export type ModuleId = (typeof MODULE_IDS)[number]
 
@@ -12,7 +12,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
   {
     id: 'finance',
     label: '恆常收支',
-    description: 'Ledger 入帳、OCR、公司報表、應付',
+    description: 'Ledger 入帳、公司報表、應付（不含 AI／OCR 呼叫）',
   },
   {
     id: 'quotes-ops',
@@ -23,6 +23,11 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     id: 'whatsapp',
     label: 'WhatsApp',
     description: '閘道、指令、提醒（需至少一個業務板塊）',
+  },
+  {
+    id: 'ai',
+    label: 'AI',
+    description: '收據／報價 OCR、Vision、WhatsApp 意圖／潤飾（耗模型）',
   },
 ]
 
@@ -63,6 +68,14 @@ export function moduleForPath(pathname: string): ModuleId | null {
     pathname.startsWith('/api/whatsapp/')
   ) {
     return 'whatsapp'
+  }
+  if (
+    pathname === '/settings/ai' ||
+    pathname.startsWith('/settings/ai/') ||
+    pathname.startsWith('/api/finance/ledger-ocr') ||
+    pathname.startsWith('/api/quotes/scope-ocr')
+  ) {
+    return 'ai'
   }
   return null
 }

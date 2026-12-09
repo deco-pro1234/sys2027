@@ -95,7 +95,8 @@ export default function QuoteForm({
   defaultOwnerId,
   defaultTerms,
   defaultPaymentMethod,
-}: Props) {
+  aiModuleActive = true,
+}: Props & { aiModuleActive?: boolean }) {
   const [title, setTitle] = useState(initial?.title || '')
   const [notes, setNotes] = useState(initial?.notes || '')
   const [terms, setTerms] = useState(initial?.terms || defaultTerms || '')
@@ -167,6 +168,10 @@ export default function QuoteForm({
   }
 
   async function runScopeOcr(files: File[], pasteOverride?: string) {
+    if (!aiModuleActive) {
+      setError('「AI」板塊尚未開通，無法自動拆解工程範圍；請人手輸入明細。')
+      return
+    }
     const pasted = (pasteOverride ?? ocrPasteText).trim()
     if (!files.length && !pasted) {
       setError('請貼上 WhatsApp／清單文字，或上載截圖／PDF')
@@ -495,26 +500,44 @@ export default function QuoteForm({
         </p>
       </div>
 
-      <div className="space-y-2 rounded-xl border border-dashed border-amber-200 bg-amber-50/40 p-3">
+      <div
+        className={`space-y-2 rounded-xl border border-dashed p-3 ${
+          aiModuleActive
+            ? 'border-amber-200 bg-amber-50/40'
+            : 'border-zinc-200 bg-zinc-50'
+        }`}
+      >
         <div>
-          <div className="text-xs font-semibold text-amber-900">由文件／WhatsApp 拆解工程（AI 草稿）</div>
-          <p className="mt-0.5 text-[11px] text-amber-800/80">
-            可貼文字、上載截圖／PDF（最多 4 張），或兩者一齊。活動工程口語（pipe drape、panel
-            台、括號價錢）可拆。單價無明示則為 0（價錢待填），儲存前請核對。
+          <div
+            className={`text-xs font-semibold ${
+              aiModuleActive ? 'text-amber-900' : 'text-zinc-700'
+            }`}
+          >
+            由文件／WhatsApp 拆解工程（AI 草稿）
+            {!aiModuleActive ? ' · 未開通' : ''}
+          </div>
+          <p
+            className={`mt-0.5 text-[11px] ${
+              aiModuleActive ? 'text-amber-800/80' : 'text-zinc-500'
+            }`}
+          >
+            {aiModuleActive
+              ? '可貼文字、上載截圖／PDF（最多 4 張），或兩者一齊。活動工程口語（pipe drape、panel 台、括號價錢）可拆。單價無明示則為 0（價錢待填），儲存前請核對。'
+              : '此為付費 AI 功能預覽。開通「AI」板塊後即可自動拆解工程範圍；現可人手輸入明細。'}
           </p>
         </div>
         <textarea
           value={ocrPasteText}
           onChange={(e) => setOcrPasteText(e.target.value)}
-          disabled={ocrBusy || pending}
+          disabled={ocrBusy || pending || !aiModuleActive}
           rows={4}
-          className="w-full rounded-lg border border-amber-200 bg-white px-2.5 py-2 text-sm text-zinc-900 placeholder:text-zinc-400"
+          className="w-full rounded-lg border border-amber-200 bg-white px-2.5 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 disabled:opacity-60"
           placeholder="可貼 WhatsApp／清單文字（多則訊息可一次貼埋）…"
         />
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={ocrBusy || pending || !ocrPasteText.trim()}
+            disabled={ocrBusy || pending || !aiModuleActive || !ocrPasteText.trim()}
             onClick={() => void runScopeOcr([])}
             className="rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
           >
@@ -522,7 +545,7 @@ export default function QuoteForm({
           </button>
           <label
             className={`relative inline-flex cursor-pointer items-center overflow-hidden rounded-lg border border-zinc-900 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-900 ${
-              ocrBusy || pending ? 'pointer-events-none opacity-50' : ''
+              ocrBusy || pending || !aiModuleActive ? 'pointer-events-none opacity-50' : ''
             }`}
           >
             <span>{ocrBusy ? '辨識中…' : '上載截圖／PDF'}</span>
@@ -530,7 +553,7 @@ export default function QuoteForm({
               type="file"
               accept="application/pdf,image/png,image/jpeg,image/jpg,image/webp,.pdf,.png,.jpg,.jpeg,.webp"
               multiple
-              disabled={ocrBusy || pending}
+              disabled={ocrBusy || pending || !aiModuleActive}
               className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               onChange={(e) => {
                 const picked = Array.from(e.target.files || [])

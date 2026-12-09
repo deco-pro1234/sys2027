@@ -4,6 +4,7 @@ import {
   MODULE_IDS,
   type ModuleId,
   isModuleId,
+  moduleLabel,
 } from '@/lib/modules/catalog'
 
 export type EntitlementRow = {
@@ -136,7 +137,7 @@ export async function ensureEntitlementRowsSeeded(actorId?: string | null) {
 export class ModuleDisabledError extends Error {
   moduleId: ModuleId
   constructor(moduleId: ModuleId) {
-    super(`模組未開通或已到期：${moduleId}`)
+    super(`「${moduleLabel(moduleId)}」板塊尚未開通或已到期`)
     this.name = 'ModuleDisabledError'
     this.moduleId = moduleId
   }

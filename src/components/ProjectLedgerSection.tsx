@@ -32,6 +32,7 @@ export default function ProjectLedgerSection({
   incomeCategoryTree,
   expenseCategoryTree,
   entries,
+  aiModuleActive = true,
 }: {
   projectId: string
   projectCode: string
@@ -40,6 +41,7 @@ export default function ProjectLedgerSection({
   incomeCategoryTree: LedgerCategoryNode[]
   expenseCategoryTree: LedgerCategoryNode[]
   entries: ProjectLedgerRow[]
+  aiModuleActive?: boolean
 }) {
   const projects: LedgerProjectOption[] = [
     { id: projectId, code: projectCode, title: projectTitle },
@@ -65,6 +67,7 @@ export default function ProjectLedgerSection({
               expenseCategoryTree={expenseCategoryTree}
               defaultProjectId={projectId}
               lockProject
+              aiModuleActive={aiModuleActive}
             />
           </CollapsibleCreatePanel>
         </div>

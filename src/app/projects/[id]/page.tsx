@@ -92,6 +92,8 @@ export default async function ProjectDetailPage({
 
   const staff = await listStaffOptions()
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const { isModuleActive } = await import('@/lib/modules')
+  const aiModuleActive = await isModuleActive('ai')
   const incomeCategoryTree = resolveLedgerCategoryTree('INCOME', company)
   const expenseCategoryTree = resolveLedgerCategoryTree('EXPENSE', company)
   const audit = await prisma.auditEvent.findMany({
@@ -402,6 +404,7 @@ export default async function ProjectDetailPage({
                 entries={project.ledgerEntries
                   .filter((e) => e.createdById === session.userId)
                   .map(mapLedgerRow)}
+                aiModuleActive={aiModuleActive}
               />
               <FinancePayablesPanel
                 items={projectPayables.filter((p) =>
@@ -510,6 +513,7 @@ export default async function ProjectDetailPage({
                 incomeCategoryTree={incomeCategoryTree}
                 expenseCategoryTree={expenseCategoryTree}
                 entries={project.ledgerEntries.map(mapLedgerRow)}
+                aiModuleActive={aiModuleActive}
               />
               <FinancePayablesPanel
                 items={projectPayables}

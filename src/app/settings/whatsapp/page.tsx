@@ -17,11 +17,20 @@ function envSet(name: string) {
 }
 
 export default async function WhatsAppSettingsPage() {
-  const { assertModulePage } = await import('@/lib/modules/guard')
-  await assertModulePage('whatsapp')
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
   if (!can(session, 'manageWhatsApp')) redirect('/')
+
+  const { isModulePageOpen } = await import('@/lib/modules/guard')
+  if (!(await isModulePageOpen('whatsapp'))) {
+    const { default: ModuleLockedPanel } = await import('@/components/ModuleLockedPanel')
+    return (
+      <ModuleLockedPanel
+        moduleId="whatsapp"
+        blurb="WhatsApp 閘道、群組綁定與指令已在系統內提供。開通後即可接駁與發送。"
+      />
+    )
+  }
 
   const baseUrl = (process.env.WA_GATEWAY_BASE_URL || 'https://wa-bot-2424242.up.railway.app').replace(
     /\/$/,
