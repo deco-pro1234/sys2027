@@ -99,7 +99,7 @@ Voided 帳目：與總財務一致——軟撤銷者不進合計（若已合入 
 | 文件 | `Attachment.entityId` 或 `EntityDocument` | ownership 在實體；勿與項目／Ledger 附件混主鍵語意 |
 | 事項 | `EntityTask`（標題、內容、dueAt、status、assignee?） | 提醒走現有 Reminder／WhatsApp 管線（`entities` 開通時才派） |
 | 合約 | `EntityContract`（標題、對方、起迄、status、檔案） | 第一版**不**自動產生 Ledger／應收 |
-| 通訊錄 | `EntityContact`（`entityId`＋`customerId`） | 沿用全域 `Customer`；多對多；實體 Tab 新增／掛入；名片 OCR 可填欄位 |
+| 通訊錄 | `EntityContact`（`entityId`＋`customerId`） | 沿用全域 `Customer`；多對多；實體 Tab 新增／掛入；名片 OCR 可填欄位；WhatsApp 拉取 `P10`／`list_entity_contacts` |
 
 ---
 

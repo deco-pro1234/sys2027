@@ -13,7 +13,7 @@ function normalizeQuery(raw: string) {
   return raw
     .trim()
     .replace(/^(實體|代管|公司)\s*[:：]?\s*/i, '')
-    .replace(/(的|之)?\s*(財務|財報|報表|收支).*$/i, '')
+    .replace(/(的|之)?\s*(財務|財報|報表|收支|通訊錄|聯絡人|聯繫人|contacts?).*$/i, '')
     .replace(/\s+/g, '')
     .slice(0, 80)
 }
@@ -107,7 +107,15 @@ export async function resolveEntityForActor(
   return { kind: 'many', entities: allowed.slice(0, 5) }
 }
 
-/** Pull a likely org／entity name from natural report requests. */
+function isPlausibleEntityName(name: string) {
+  return (
+    name.length >= 2 &&
+    !/^(本|上|下|今|這個|今個|我|你|的|想|要|睇|查|幫|請|綜合|全|全部)$/.test(name) &&
+    !/^(公司|企業|集團|有限公司|股份有限公司|通訊錄|聯絡人|聯繫人)$/.test(name)
+  )
+}
+
+/** Pull a likely org／entity name from natural report／通訊錄 requests. */
 export function extractEntityQuery(text: string): string {
   const labeled = (() => {
     const lines = text.split(/\r?\n/)
@@ -123,12 +131,12 @@ export function extractEntityQuery(text: string): string {
   })()
   if (labeled) {
     return labeled
-      .replace(/^(財務|財報|報表|查|睇)\s*/i, '')
-      .replace(/\s*(的|之)?\s*(財務|財報|報表).*$/i, '')
+      .replace(/^(財務|財報|報表|通訊錄|聯絡人|查|睇)\s*/i, '')
+      .replace(/\s*(的|之)?\s*(財務|財報|報表|通訊錄|聯絡人|聯繫人).*$/i, '')
       .trim()
   }
 
-  // 「我想要ABC公司十二月份的財務報表」「ABC公司本月財報」
+  // 「我想要ABC公司十二月份的財務報表」「ABC公司本月財報」「查ABC公司聯絡人」
   const lead =
     '(?:我想要|我想|想要|我要|要|睇|查|幫我|唔該|請)?\\s*(?:睇下|睇吓|查看)?'
   const org =
@@ -136,31 +144,36 @@ export function extractEntityQuery(text: string): string {
   const period =
     '(?:(?:20\\d{2})\\s*年\\s*)?(?:本月|上月|下月|這個月|今個月|(?:[一二三四五六七八九十]+|\\d{1,2})\\s*月份?)'
   const doc = '(?:財務報表|財務報告|財報|報表|收支)'
+  const contactsDoc = '(?:通訊錄|聯絡人|聯繫人|contacts?)'
   const beforePeriod = text.match(
     new RegExp(`${lead}\\s*${org}\\s*(?:的|之)?\\s*${period}\\s*(?:的|之)?\\s*${doc}`)
   )
   if (beforePeriod?.[1]) {
     const name = beforePeriod[1].trim()
-    if (
-      name.length >= 2 &&
-      !/^(本|上|下|今|這個|今個|我|你|的|想|要|睇|查|幫|請|綜合|全|全部)$/.test(name) &&
-      !/^(公司|企業|集團|有限公司|股份有限公司)$/.test(name)
-    ) {
-      return name
-    }
+    if (isPlausibleEntityName(name)) return name
   }
   const beforeDoc = text.match(
     new RegExp(`${lead}\\s*${org}\\s*(?:的|之)?\\s*${doc}`)
   )
   if (beforeDoc?.[1]) {
     const name = beforeDoc[1].trim()
-    if (
-      name.length >= 2 &&
-      !/^(本|上|下|今|這個|今個|我|你|的|想|要|睇|查|幫|請|綜合|全|全部)$/.test(name) &&
-      !/^(公司|企業|集團|有限公司|股份有限公司)$/.test(name)
-    ) {
-      return name
-    }
+    if (isPlausibleEntityName(name)) return name
+  }
+  const beforeContacts = text.match(
+    new RegExp(`${lead}\\s*${org}\\s*(?:的|之)?\\s*${contactsDoc}`)
+  )
+  if (beforeContacts?.[1]) {
+    const name = beforeContacts[1].trim()
+    if (isPlausibleEntityName(name)) return name
+  }
+  const contactsThenOrg = text.match(
+    new RegExp(
+      `(?:實體)?\\s*${contactsDoc}\\s*[:：]?\\s*${org}|${contactsDoc}\\s*[:：]?\\s*${org}`
+    )
+  )
+  if (contactsThenOrg?.[1]) {
+    const name = contactsThenOrg[1].trim()
+    if (isPlausibleEntityName(name)) return name
   }
 
   const afterEntityWord = text.match(
@@ -168,7 +181,7 @@ export function extractEntityQuery(text: string): string {
   )
   if (afterEntityWord?.[1]) {
     return afterEntityWord[1]
-      .replace(/\s*(的|之)?\s*(財務|財報|報表).*$/i, '')
+      .replace(/\s*(的|之)?\s*(財務|財報|報表|通訊錄|聯絡人|聯繫人).*$/i, '')
       .trim()
   }
 

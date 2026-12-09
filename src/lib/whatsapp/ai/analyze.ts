@@ -20,6 +20,7 @@ const VALID_INTENTS: WhatsAppIntent[] = [
   'project_finance_report',
   'company_finance_report',
   'entity_finance_report',
+  'list_entity_contacts',
   'pull_menu',
   'upload_menu',
   'open_ledger_entry',
@@ -208,9 +209,22 @@ function heuristicAnalyze(text: string): AnalyzeResult {
   const wantsLedgerLink =
     /收支入帳|ledger\s*(entry|入帳)|輸入帳目|收入入帳|支出入帳|開.*入帳頁/i.test(t)
 
+  const wantsEntityContacts =
+    /實體\s*通訊錄|查\s*通訊錄|睇\s*通訊錄|entity\s*contacts?/i.test(t) ||
+    (/通訊錄/.test(t) && !/新建|新增|加\s*聯絡/i.test(t)) ||
+    (/(查|睇|列出|list)\s*.*(聯絡人|聯繫人)/i.test(t) &&
+      !/新建|新增|create\s*contact/i.test(t)) ||
+    (/聯絡人|聯繫人/.test(t) &&
+      /實體|代管/.test(t) &&
+      !/新建|新增|create\s*contact/i.test(t)) ||
+    (Boolean(extractEntityQuery(t)) &&
+      /(聯絡人|聯繫人|通訊錄)/.test(t) &&
+      !/新建|新增|create\s*contact|電話|email|電郵|備註/i.test(t))
+
   const wantsContact =
-    /新建\s*聯絡人|新增\s*聯絡人|加\s*聯絡人|create\s*contact|新聯絡人/i.test(t) ||
-    (/聯絡人/.test(t) && /(公司|電話|email|電郵|備註)/i.test(t))
+    !wantsEntityContacts &&
+    (/新建\s*聯絡人|新增\s*聯絡人|加\s*聯絡人|create\s*contact|新聯絡人/i.test(t) ||
+      (/聯絡人/.test(t) && /(公司|電話|email|電郵|備註)/i.test(t)))
 
   // 「收支入帳」走網頁連結，唔好當「登記收款」。
   const wantsPayment =
@@ -243,6 +257,7 @@ function heuristicAnalyze(text: string): AnalyzeResult {
     else if (wantsReceivablesQuery) focus = 'query_receivables'
     else if (wantsPaymentNotice) focus = 'payment_notice'
     else if (wantsEntityFinanceReport) focus = 'entity_finance_report'
+    else if (wantsEntityContacts) focus = 'list_entity_contacts'
     else if (wantsProjectFinanceReport) focus = 'project_finance_report'
     else if (wantsCompanyFinanceReport) focus = 'company_finance_report'
     else if (wantsSchedule) focus = 'open_schedule'
@@ -360,6 +375,17 @@ function heuristicAnalyze(text: string): AnalyzeResult {
       fields: { ...extractCompanyPeriodFields(t), entityQuery },
       missing: entityQuery ? [] : ['entityQuery'],
       notes: 'heuristic_entity_finance_report',
+    }
+  }
+
+  if (wantsEntityContacts) {
+    const entityQuery = extractEntityQuery(t)
+    return {
+      intent: 'list_entity_contacts',
+      confidence: entityQuery ? 0.93 : 0.88,
+      fields: { entityQuery },
+      missing: entityQuery ? [] : ['entityQuery'],
+      notes: 'heuristic_list_entity_contacts',
     }
   }
 
@@ -520,8 +546,8 @@ async function llmAnalyze(
   const system = `你是工程作業系統的 WhatsApp 指令過濾器。只輸出 JSON，不要 markdown。
 任務：把用戶自然句（含粵語口語）映射到系統 intent／fields（等同短代號），以便後端執行。
 若有「最近對話」：可借鑒前文釐清意圖（例如前文在講財報／拉取，用戶再說「項目嗰個」→ project_finance_report）；不可把閒聊當指令；不可發明系統外能力。
-意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | company_finance_report | entity_finance_report | open_schedule | pull_menu | upload_menu | open_ledger_entry | reset_password | remind_receivables | list_projects | list_quotes | help | unknown
-短代號對照：P=pull_menu；P1=company_finance_report；P2=project_finance_report；P3=list_quotes；P4=payment_notice；P5=open_schedule；P6=query_receivables；P7=query_overdue；P8=list_projects；P9=entity_finance_report；U=upload_menu；U1=open_ledger_entry；U2=create_contact；U3=record_payment；U4=add_project_update；PW=reset_password；R1=remind_receivables；H=help。
+意圖 intent 只能是: create_contact | record_payment | add_project_update | query_receivables | query_overdue | payment_notice | project_finance_report | company_finance_report | entity_finance_report | list_entity_contacts | open_schedule | pull_menu | upload_menu | open_ledger_entry | reset_password | remind_receivables | list_projects | list_quotes | help | unknown
+短代號對照：P=pull_menu；P1=company_finance_report；P2=project_finance_report；P3=list_quotes；P4=payment_notice；P5=open_schedule；P6=query_receivables；P7=query_overdue；P8=list_projects；P9=entity_finance_report；P10=list_entity_contacts；U=upload_menu；U1=open_ledger_entry；U2=create_contact；U3=record_payment；U4=add_project_update；PW=reset_password；R1=remind_receivables；H=help。
 create_contact fields: name, companyName, title, phone, email, address, taxId, note
 record_payment fields: projectCode, amount, receivableLabel(期數可選), paidAt(YYYY-MM-DD可選), method, note
 add_project_update fields: projectCode, body
@@ -530,6 +556,7 @@ query_receivables fields: month (YYYY-MM) 或 monthOffset (0本月/1下月/-1上
 payment_notice / project_finance_report fields: projectCode（可空；空則 missing 含 projectCode）
 company_finance_report fields: mode(month|year)、month 或 monthOffset、year
 entity_finance_report fields: entityQuery（實體名稱／短碼，可空）、mode(month|year)、month 或 monthOffset、year；空名稱則 missing 含 entityQuery
+list_entity_contacts fields: entityQuery（實體名稱／短碼，可空）；空名稱則 missing 含 entityQuery
 open_schedule fields: month 或 monthOffset
 list_quotes fields: quoteNumber（可空；有則開該報價 PDF）
 pull_menu / upload_menu / open_ledger_entry / remind_receivables / query_overdue: fields 可空
@@ -537,6 +564,8 @@ pull_menu / upload_menu / open_ledger_entry / remind_receivables / query_overdue
 「拉取」單獨 → pull_menu；單獨「報表」→ pull_menu；「上傳」→ upload_menu；「收支入帳」→ open_ledger_entry；「重設密碼」→ reset_password。
 粵語／口語對照（重要）：
 ·「我想要ABC公司十二月份的財務報表」「ABC公司本月財報」「實體財報 甲公司」→ entity_finance_report（entityQuery=ABC公司／甲公司；十二月→month 用當年-12）
+·「查ABC公司聯絡人」「實體通訊錄 ABC」「睇吓甲公司通訊錄」「P10 ABC」→ list_entity_contacts（entityQuery=ABC公司／甲公司／ABC）
+·「新建聯絡人／新增聯絡人＋姓名電話」→ create_contact；查／睇通訊錄唔好當成 create_contact
 ·「可唔可以睇針對項目既財報」「我想睇項目既報表喎」「項目財報」「睇下項目財務」→ project_finance_report（冇編號也要此 intent，missing=["projectCode"]）
 ·「綜合財報／全公司報表／本月財務報表」（無具體公司／實體名）→ company_finance_report
 · 有具體「XX公司」名稱＋財報 → 優先 entity_finance_report，不要當成 company_finance_report
@@ -615,11 +644,30 @@ function heuristicFollowUp(text: string, recentContext?: string): AnalyzeResult 
   if (!t || t.length > 48) return null
 
   if (
+    /intent=list_entity_contacts/.test(recentContext) ||
+    /【實體通訊錄】|P10 \+ 名稱|實體通訊錄查詢/.test(recentContext)
+  ) {
+    if (!/財報|財務報表|財務報告/.test(t) || t.length <= 24) {
+      const entityQuery =
+        extractEntityQuery(t) || t.replace(/^P10\s+/i, '').trim()
+      if (entityQuery && entityQuery.length <= 40) {
+        return {
+          intent: 'list_entity_contacts',
+          confidence: 0.9,
+          fields: { entityQuery },
+          missing: [],
+          notes: 'heuristic_followup_list_entity_contacts',
+        }
+      }
+    }
+  }
+
+  if (
     /intent=entity_finance_report/.test(recentContext) ||
     /實體財務報表|請回覆實體名稱|實體財報/.test(recentContext)
   ) {
     // Bare name／code reply (not a full new sentence with 財報)
-    if (!/財報|財務報表|財務報告|報表/.test(t) || t.length <= 24) {
+    if (!/財報|財務報表|財務報告|報表|通訊錄|聯絡人/.test(t) || t.length <= 24) {
       const entityQuery = extractEntityQuery(t) || t.replace(/^P9\s+/i, '').trim()
       if (entityQuery && entityQuery.length <= 40) {
         return {
