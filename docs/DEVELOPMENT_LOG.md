@@ -9,6 +9,11 @@
 
 ## 2026-12-10
 
+### 可維護性 Wave 8
+
+- 拆 `actions/quotes.ts` → `quotes/crud`＋`lifecycle`＋`quotes-shared`；`actions/projects.ts` → `projects/core`＋`schedule`＋`projects-shared`
+- Barrel 用 async wrapper（同 #129），`npm run build` 已過
+
 ### 可維護性 Wave 7
 
 - WhatsApp `IntentFieldsMap`／`IntentFieldsBag`／`AnalyzeResultFor`；skills 用 `fieldsFor`／`projectCodeFromFields` 等讀欄
