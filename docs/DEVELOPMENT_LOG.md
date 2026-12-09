@@ -29,6 +29,12 @@
 - 新增／掛入／移除（移除只取消關聯）；需實體 EDIT＋`manageContacts`
 - 名片 Vision OCR：`/api/contacts/card-ocr`；新增聯絡人表單（全域＋實體內）可上傳圖片填欄
 
+### WhatsApp 實體通訊錄查詢（P10）
+
+- 新 intent／技能：`list_entity_contacts`（短碼 P10）；模組 `entities`；`viewEntities`
+- 複用 `resolve-entity`；回覆聯絡人摘要＋`/entities/{id}?tab=contacts`
+- 啟發式／LLM：「查ABC公司聯絡人」「實體通訊錄 ABC」；與 U2 新建聯絡人分流
+
 ---
 
 ## 怎樣繼續開發（給下一位／下一次 Agent）

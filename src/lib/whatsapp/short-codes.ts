@@ -89,6 +89,19 @@ function fieldsForIntent(intent: WhatsAppIntent, rest: string): {
         missing: entityQuery ? [] : ['entityQuery'],
       }
     }
+    case 'list_entity_contacts': {
+      let entityQuery = extractEntityQuery(t)
+      if (!entityQuery && t) {
+        entityQuery = t
+          .replace(/實體\s*通訊錄|通訊錄|聯絡人|聯繫人|contacts?/gi, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+      }
+      return {
+        fields: { entityQuery },
+        missing: entityQuery ? [] : ['entityQuery'],
+      }
+    }
     case 'project_finance_report': {
       const projectCode = extractProjectKey(t)
       return {

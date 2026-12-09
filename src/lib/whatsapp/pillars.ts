@@ -16,7 +16,7 @@ export const WHATSAPP_PILLAR_LABELS: Record<
   },
   pull: {
     title: '② 拉取',
-    blurb: '先回「P」或「拉取」睇清單；再回短代號（P1–P9），優先發 PDF／列印頁連結。也可自然句（如「ABC公司十二月財報」）。',
+    blurb: '先回「P」或「拉取」睇清單；再回短代號（P1–P10），優先發 PDF／列印頁／通訊錄連結。也可自然句（如「ABC公司十二月財報」「查ABC公司聯絡人」）。',
   },
   upload: {
     title: '③ 上傳',
