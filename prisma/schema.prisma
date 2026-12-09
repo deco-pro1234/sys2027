@@ -239,17 +239,24 @@ model QuoteInstallment {
 }
 
 model QuoteLine {
-  id          String  @id @default(uuid())
+  id          String    @id @default(uuid())
   quoteId     String
-  sortOrder   Int     @default(0)
+  sortOrder   Int       @default(0)
   description String
-  quantity    Float   @default(1)
+  quantity    Float     @default(1)
   unitPrice   Float
   amount      Float
+  /** 預計施工／進場日期（香港日曆日；接受報價時可寫入排程） */
+  workDate    DateTime?
+  /** 施工／活動地點 */
+  location    String?
+  /** 工作內容／施工備註（派工用；可與報價說明不同） */
+  workNotes   String?
 
   quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 
   @@index([quoteId])
+  @@index([workDate])
 }
 
 model QuoteVersion {

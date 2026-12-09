@@ -26,3 +26,11 @@ export function hkTodayYmd(now = new Date()) {
   const d = parts.find((p) => p.type === 'day')?.value
   return `${y}-${m}-${d}`
 }
+
+/** Date → YYYY-MM-DD for `<input type="date">` (Asia/Hong_Kong). */
+export function toHkDateInputValue(date: Date | string | null | undefined) {
+  if (!date) return ''
+  const d = typeof date === 'string' ? new Date(date) : date
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' })
+}

@@ -18,6 +18,11 @@ export type QuoteScopeLineDraft = {
   description: string
   quantity: number
   unitPrice: number
+  /** YYYY-MM-DD when document gives a clear work / setup date */
+  workDate: string | null
+  location: string | null
+  /** Crew / ops work content (optional; not the customer-facing title) */
+  workNotes: string | null
 }
 
 export type QuoteScopeOcrResult = {
@@ -57,21 +62,26 @@ const DOMAIN_SYSTEM = `你是香港活動製作／舞台／展覽／裝修工程
   - quantity: number 預設 1；文件有明確數量才用（如 x2 pcs、20 套）
   - unitPrice: number 預設 0
   - priceExplicit: boolean 文件白紙黑字有單價／金額才 true
+  - workDate: string|null 該行施工／進場日期，格式 YYYY-MM-DD；文件有明確日期才填（如 7/12、30/11、2026-12-07）；年份不明可推今年／下年並 warnings
+  - location: string|null 該行施工地點；文件有場地／Venue 可套到各行；行內另有地點則用行內
+  - workNotes: string|null 派工用工作內容／施工備註（尺寸細節、物料、物流「帶定多 D 腳」、聯絡）；與 description 不同；無則 null
 
 硬規則：
 1. 只拆「做咩工程」，不要虛構價錢；無明確單價 → unitPrice=0 且 priceExplicit=false。
 2. 括號價錢如 ($3600)、($1200人工)、(已報 $48000)、(未包含在原報價$7200)、(25000+21000) → priceExplicit=true；合計式可拆兩行或一行並 warnings 註明已加總。
 3. 「已報／未包含／後加／人工」等字寫進 description 或 notes，價錢仍可填（明示金額）。
-4. 日期開頭（如 30/11、7/11、22/11）寫入該行 description 前綴；多日期多行唔好併成一行。
-5. 物流／現場備註（帶定多 D 唔同 size 既腳、即場改高度）→ notes，唔當獨立收費行（除非另有價錢）。
+4. 日期開頭（如 30/11、7/11、22/11）寫入該行 description 前綴，並盡量填 workDate；多日期多行唔好併成一行。
+5. 物流／現場備註（帶定多 D 唔同 size 既腳、即場改高度）→ 優先 workNotes；整單共用備註仍可放 notes；唔當獨立收費行（除非另有價錢）。
 6. 一項工程一行；過碎可合併；最多 ${MAX_LINES} 行。
 7. 不要輸出條款全文、付款方法。
 8. 粵語口語（既、多 D、唔同、改位、拆場、返 set、反 set）要理解成工程內容，唔好當噪音丟掉。
 9. 看不清／歧義就 warnings，不要猜價錢。
+10. Set up／Move out 時段：Set up 日起作 workDate（若無分項日期）；場地寫入 location。
+11. description 保持簡短報價標題；細節尺寸／做法放 workNotes。
 
 例子（風格參考）：
 - 「1. Band raiser x 2 pcs, 紅色地毯 + 黑圍邊 size 12'x8'x8\\"H」→ 一行，qty=2，unitPrice=0
-- 「7/11 後加 pipe drape x10 ($3600)」→ description 含日期與後加，qty=10，unitPrice=360（或 qty=1 unitPrice=3600；擇一並在 description 寫清）
+- 「7/11 後加 pipe drape x10 ($3600)」→ description 含日期與後加，workDate 填該日，qty=10，unitPrice=360（或 qty=1 unitPrice=3600；擇一並在 description 寫清）
 - 「20/11 返 set panel 台 + 後加圓台 +marquee (25000+21000)」→ 可兩行或一行+warning`
 
 function normalizeQty(raw: unknown): number {
@@ -101,6 +111,31 @@ function normalizeUnitPrice(raw: unknown, explicit: unknown): number {
   return Math.round(n * 100) / 100
 }
 
+function normalizeWorkDate(raw: unknown): string | null {
+  const s = String(raw || '').trim()
+  if (!s) return null
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+  const m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?/)
+  if (!m) return null
+  const day = Number(m[1])
+  const month = Number(m[2])
+  if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) return null
+  let year = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : new Date().getFullYear()
+  if (!m[3]) {
+    // D/M without year: if >60 days in the past (HK), roll to next year.
+    const candidate = new Date(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T00:00:00+08:00`)
+    const now = Date.now()
+    if (candidate.getTime() < now - 60 * 24 * 60 * 60 * 1000) year += 1
+  }
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+function normalizeLocation(raw: unknown): string | null {
+  const s = String(raw || '').trim()
+  if (!s) return null
+  return s.slice(0, 200)
+}
+
 async function toDataUrl(buffer: Buffer) {
   // Slightly higher quality / edge for WhatsApp screenshot text.
   const converted = await bufferToWebp(buffer, { maxEdge: 2000, quality: 85 })
@@ -120,10 +155,17 @@ function parseLinesPayload(parsed: Record<string, unknown>): {
     const r = row as Record<string, unknown>
     const description = String(r.description || '').trim()
     if (!description) continue
+    const workDate =
+      normalizeWorkDate(r.workDate) ||
+      normalizeWorkDate(description.match(/^(\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?)/)?.[1])
+    const workNotesRaw = String(r.workNotes || '').trim()
     lines.push({
       description: description.slice(0, 500),
       quantity: normalizeQty(r.quantity),
       unitPrice: normalizeUnitPrice(r.unitPrice, r.priceExplicit),
+      workDate,
+      location: normalizeLocation(r.location),
+      workNotes: workNotesRaw ? workNotesRaw.slice(0, 500) : null,
     })
   }
 
@@ -133,6 +175,19 @@ function parseLinesPayload(parsed: Record<string, unknown>): {
 
   if (!lines.length) {
     warnings.push('未能拆出工程明細，請補文字或換更清晰截圖，亦可人手輸入')
+  }
+
+  // Document-level venue can fill empty per-line locations.
+  const noteText = parsed.notes ? String(parsed.notes) : ''
+  const titleText = parsed.title ? String(parsed.title) : ''
+  const venueGuess =
+    noteText.match(/場地\s*[:：]\s*([^\n]+)/)?.[1]?.trim() ||
+    titleText.trim() ||
+    null
+  if (venueGuess) {
+    for (const line of lines) {
+      if (!line.location) line.location = venueGuess.replace(/\s*[（(].*$/, '').trim().slice(0, 200)
+    }
   }
 
   return {
@@ -359,11 +414,28 @@ function heuristicStructureFromText(text: string): Record<string, unknown> {
     if (m?.[1]) noteParts.push(`${label}：${m[1].trim()}`)
   }
 
+  const setupRaw =
+    raw.match(/Set\s*up\s*時間\s*[:：]?\s*([^\n]+)/i)?.[1]?.trim() ||
+    raw.match(/日期\s*[:：]\s*([^\n]+)/i)?.[1]?.trim() ||
+    ''
+  const defaultWorkDate = normalizeWorkDate(setupRaw)
+  const defaultLocation = venue
+    ? venue.replace(/\s*[（(].*$/, '').trim().slice(0, 200) || venue.slice(0, 200)
+    : null
+
+  const logisticsNotes = noteParts
+    .filter((p) => /帶定|唔同 size|即場|腳|注意/i.test(p))
+    .join('；')
+    .slice(0, 500)
+
   const lines: Array<{
     description: string
     quantity: number
     unitPrice: number
     priceExplicit: boolean
+    workDate: string | null
+    location: string | null
+    workNotes: string | null
   }> = []
   for (const line of raw.split(/\r?\n/)) {
     const m = line.match(/^\s*(?:\d+[\.、)]\s*|[-*•]\s+)(.+)/)
@@ -371,11 +443,17 @@ function heuristicStructureFromText(text: string): Record<string, unknown> {
     const desc = m[1].trim()
     if (desc.length < 2) continue
     if (/^(場地|時間|Set\s*up|Move\s*out|負責)/i.test(desc)) continue
+    const lineDate =
+      normalizeWorkDate(desc.match(/^(\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?)/)?.[1]) ||
+      defaultWorkDate
     lines.push({
       description: desc.slice(0, 500),
       quantity: 1,
       unitPrice: 0,
       priceExplicit: false,
+      workDate: lineDate,
+      location: defaultLocation,
+      workNotes: logisticsNotes || null,
     })
   }
 
@@ -392,6 +470,9 @@ function heuristicStructureFromText(text: string): Record<string, unknown> {
         quantity: 1,
         unitPrice: 0,
         priceExplicit: false,
+        workDate: defaultWorkDate,
+        location: defaultLocation,
+        workNotes: logisticsNotes || null,
       })
     } else if (raw) {
       lines.push({
@@ -399,6 +480,9 @@ function heuristicStructureFromText(text: string): Record<string, unknown> {
         quantity: 1,
         unitPrice: 0,
         priceExplicit: false,
+        workDate: defaultWorkDate,
+        location: defaultLocation,
+        workNotes: logisticsNotes || null,
       })
     }
   }
