@@ -6,6 +6,7 @@ import {
 import {
   extractPersonalDueAt,
   extractPersonalLedgerFields,
+  extractRemindBeforeMinutes,
   stripDuePhrasesFromTitle,
 } from '@/lib/whatsapp/personal-fields'
 import { extractEntityQuery } from '@/lib/whatsapp/resolve-entity'
@@ -318,6 +319,7 @@ export function heuristicAnalyze(text: string): AnalyzeResult {
       .replace(/^(個人記事|新增記事|私人記事|記事|記低|記住|提醒我)\s*/i, '')
       .trim()
     const dueAt = extractPersonalDueAt(t)
+    const remindBeforeMinutes = extractRemindBeforeMinutes(t)
     const title = (stripDuePhrasesFromTitle(raw) || raw).trim()
     return {
       intent: 'personal_note',
@@ -326,9 +328,13 @@ export function heuristicAnalyze(text: string): AnalyzeResult {
         ...(title ? { title } : {}),
         ...(dueAt
           ? {
-              dueAt: dueAt.toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' }),
+              dueAt: dueAt
+                .toLocaleString('sv-SE', { timeZone: 'Asia/Hong_Kong' })
+                .replace(' ', 'T')
+                .slice(0, 16),
             }
           : {}),
+        ...(remindBeforeMinutes != null ? { remindBeforeMinutes } : {}),
       },
       missing: title ? [] : ['title'],
       notes: 'heuristic_personal_note',

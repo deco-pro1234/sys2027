@@ -148,6 +148,11 @@ model User {
    * 公司須已開通 personal；管理員於用戶設定逐人勾選（受 personalSeatLimit 限制）。
    */
   canUsePersonal Boolean @default(false)
+  /**
+   * 個人記事 WhatsApp「未來 N 天」每日匯報天數（香港日曆）。
+   * 0＝關閉；預設 7。僅 canUsePersonal 用戶生效。
+   */
+  personalDigestDays Int @default(7)
   /** 平台營運 Super Admin（離線開通板塊）；與公司 ADMIN 分開 */
   isPlatformAdmin Boolean @default(false)
   createdAt    DateTime @default(now())
@@ -272,7 +277,17 @@ model PersonalNote {
   userId      String
   title       String
   body        String?
+  /** 到期日時（香港牆鐘；可含時間） */
   dueAt       DateTime?
+  /**
+   * 提前提醒分鐘數（相對 dueAt）。例：60＝提前 1 小時；1440＝提前 1 日。
+   * null＝不發提前提醒（仍可發到期提醒／每日匯報）。
+   */
+  remindBeforeMinutes Int?
+  /** 提前提醒已發送時間 */
+  remindSentAt DateTime?
+  /** 到期當刻提醒已發送時間 */
+  dueRemindSentAt DateTime?
   completedAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -281,6 +296,8 @@ model PersonalNote {
 
   @@index([userId, dueAt])
   @@index([userId, createdAt])
+  @@index([remindSentAt])
+  @@index([dueRemindSentAt])
 }
 
 /** 使用者私帳（不入公司 Ledger／報表） */

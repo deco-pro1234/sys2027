@@ -106,6 +106,7 @@ export type IntentFieldsMap = {
     body?: string
     query?: string
     dueAt?: string
+    remindBeforeMinutes?: number | string
   }
   list_personal_notes: Record<string, never>
   personal_ledger: {

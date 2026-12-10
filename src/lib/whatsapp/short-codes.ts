@@ -12,6 +12,7 @@ import { extractEntityQuery } from '@/lib/whatsapp/resolve-entity'
 import {
   extractPersonalDueAt,
   extractPersonalLedgerFields,
+  extractRemindBeforeMinutes,
   stripDuePhrasesFromTitle,
 } from '@/lib/whatsapp/personal-fields'
 
@@ -123,15 +124,20 @@ function fieldsForIntent(intent: WhatsAppIntent, rest: string): {
     case 'personal_note': {
       const raw = t.replace(/^(記事|個人記事)\s*/i, '').trim()
       const dueAt = extractPersonalDueAt(raw)
+      const remindBeforeMinutes = extractRemindBeforeMinutes(raw)
       const title = (stripDuePhrasesFromTitle(raw) || raw).trim()
       return {
         fields: {
           ...(title ? { title } : {}),
           ...(dueAt
             ? {
-                dueAt: dueAt.toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' }),
+                dueAt: dueAt
+                  .toLocaleString('sv-SE', { timeZone: 'Asia/Hong_Kong' })
+                  .replace(' ', 'T')
+                  .slice(0, 16),
               }
             : {}),
+          ...(remindBeforeMinutes != null ? { remindBeforeMinutes } : {}),
         },
         missing: title ? [] : ['title'],
       }
