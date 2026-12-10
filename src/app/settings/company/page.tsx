@@ -23,7 +23,7 @@ export default async function CompanySettingsPage() {
       <div>
         <h2 className="text-base font-semibold text-zinc-900">本公司資料</h2>
         <p className="mt-1 text-sm text-zinc-500">
-          用於報價／後加單／付款通知文件名頭、頁尾、預設條款、付款資料、水印。收支多層分類請到財務「分類設置」。
+          用於各 PDF 文件名頭（公司名、標語、Logo）、頁尾、預設條款、付款資料、水印與公司簽名／蓋印範本。收支多層分類請到財務「分類設置」。
         </p>
       </div>
       <CompanySettingsForm action={saveCompanyProfile} initial={profile} />

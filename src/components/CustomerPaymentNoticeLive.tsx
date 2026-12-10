@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import CustomerPaymentNoticeDocumentView from '@/components/CustomerPaymentNoticeDocument'
+import IncludeCompanySignatureToggle from '@/components/doc/IncludeCompanySignatureToggle'
 import QuoteDomPdfButton from '@/components/QuoteDomPdfButton'
 import PrintButton from '@/components/PrintButton'
 import { formatHkd } from '@/lib/money'
@@ -32,9 +33,16 @@ type Initial = {
   fileName: string
 }
 
-export default function CustomerPaymentNoticeLive({ initial }: { initial: Initial }) {
+export default function CustomerPaymentNoticeLive({
+  initial,
+  canStampSignature = false,
+}: {
+  initial: Initial
+  canStampSignature?: boolean
+}) {
   const [workingDays, setWorkingDays] = useState(initial.workingDays)
   const [termsTemplate, setTermsTemplate] = useState(initial.termsTemplate)
+  const [includeCompanySignature, setIncludeCompanySignature] = useState(false)
 
   const data: CustomerPaymentNoticeDocument = useMemo(() => {
     const issuedAt = new Date(initial.issuedAtIso)
@@ -98,8 +106,19 @@ export default function CustomerPaymentNoticeLive({ initial }: { initial: Initia
         </label>
       </section>
 
+      {canStampSignature ? (
+        <IncludeCompanySignatureToggle
+          checked={includeCompanySignature}
+          onChange={setIncludeCompanySignature}
+          hasTemplate={Boolean(initial.company?.signatureDataUrl)}
+        />
+      ) : null}
+
       <div className="overflow-x-auto pb-2 [-webkit-overflow-scrolling:touch]">
-        <CustomerPaymentNoticeDocumentView data={data} />
+        <CustomerPaymentNoticeDocumentView
+          data={data}
+          includeCompanySignature={includeCompanySignature}
+        />
       </div>
     </div>
   )

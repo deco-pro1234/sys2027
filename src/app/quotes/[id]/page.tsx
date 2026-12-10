@@ -122,7 +122,11 @@ export default async function QuoteDetailPage({
               </Link>
             ) : null}
           </div>
-          <QuotePdfButton quoteId={quote.id} quoteNumber={quote.number} />
+          <QuotePdfButton
+            quoteId={quote.id}
+            quoteNumber={quote.number}
+            hasOrder={Boolean(quote.order)}
+          />
         </div>
       </div>
 

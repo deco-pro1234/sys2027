@@ -65,7 +65,21 @@ export default async function ProjectDetailPage({
           owner: { select: { name: true } },
         },
       },
-      receivables: { orderBy: { createdAt: 'asc' } },
+      receivables: {
+        orderBy: { createdAt: 'asc' },
+        include: {
+          payments: {
+            where: { voidedAt: null },
+            orderBy: { paidAt: 'desc' },
+            select: {
+              id: true,
+              amount: true,
+              paidAt: true,
+              method: true,
+            },
+          },
+        },
+      },
       ledgerEntries: {
         orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 50,
@@ -430,6 +444,19 @@ export default async function ProjectDetailPage({
             paidAmount: r.paidAmount,
             dueDate: r.dueDate ? r.dueDate.toISOString() : null,
           }))}
+          payments={project.receivables
+            .flatMap((r) =>
+              r.payments.map((p) => ({
+                id: p.id,
+                amount: p.amount,
+                paidAtLabel: p.paidAt.toLocaleDateString('zh-HK', {
+                  timeZone: 'Asia/Hong_Kong',
+                }),
+                receivableLabel: r.label,
+                method: p.method,
+              }))
+            )
+            .sort((a, b) => b.paidAtLabel.localeCompare(a.paidAtLabel))}
         />
       ) : null}
 

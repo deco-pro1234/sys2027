@@ -16,6 +16,14 @@ export type ReceivableRow = {
   dueDate: string | null
 }
 
+export type ReceivablePaymentRow = {
+  id: string
+  amount: number
+  paidAtLabel: string
+  receivableLabel: string
+  method: string | null
+}
+
 function toDateInput(iso: string | null) {
   if (!iso) return ''
   return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' })
@@ -28,12 +36,14 @@ function todayHkInput() {
 export default function ProjectReceivablesSection({
   projectId,
   items,
+  payments = [],
   canManage,
   showFinanceReport = false,
   paymentMethodOptions = [],
 }: {
   projectId: string
   items: ReceivableRow[]
+  payments?: ReceivablePaymentRow[]
   canManage: boolean
   /** 項目盈虧報告僅財務員／管理員 */
   showFinanceReport?: boolean
@@ -234,6 +244,34 @@ export default function ProjectReceivablesSection({
           })}
         </ul>
       )}
+      {payments.length > 0 ? (
+        <div className="mt-4 border-t border-zinc-100 pt-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            收款紀錄／正式收據
+          </h3>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            {payments.map((p) => (
+              <li
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-2 text-zinc-700"
+              >
+                <span>
+                  {p.paidAtLabel} · {p.receivableLabel} · {formatHkd(p.amount)}
+                  {p.method ? ` · ${p.method}` : ''}
+                </span>
+                <Link
+                  href={`/projects/${projectId}/receipts/${p.id}/print`}
+                  className="text-xs font-semibold underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  正式收據
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
     </section>
   )

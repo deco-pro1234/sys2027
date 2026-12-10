@@ -56,6 +56,7 @@ export function buildProjectFinanceReport(opts: {
   customer: { name: string; companyName?: string | null } | null
   company: {
     companyName: string
+    tagline?: string | null
     address?: string | null
     phone?: string | null
     email?: string | null

@@ -68,11 +68,25 @@ const PRINT_CSS = `
   font-weight: 700;
   color: #09090b;
 }
+#change-order-print-root .co-tagline {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #a1a1aa;
+}
 #change-order-print-root .co-company-meta {
   margin-top: 4px;
   font-size: 10px;
   color: #52525b;
   line-height: 1.5;
+}
+#change-order-print-root .co-sign-stamp {
+  display: block;
+  margin-top: 8px;
+  max-height: 64px;
+  max-width: 140px;
+  width: auto;
+  object-fit: contain;
 }
 #change-order-print-root .co-doc-mark {
   text-align: right;
@@ -305,12 +319,22 @@ const PRINT_CSS = `
 }
 `
 
-export default function ChangeOrderPrintDocument({ data }: { data: ChangeOrderDocumentData }) {
+export default function ChangeOrderPrintDocument({
+  data,
+  includeCompanySignature = false,
+}: {
+  data: ChangeOrderDocumentData
+  includeCompanySignature?: boolean
+}) {
   const company = data.company
   const companyName = company?.companyName?.trim() || company?.footerText?.trim() || '本公司'
   const status = data.changeOrder.status
   const statusClass =
     status === 'PENDING' ? 'is-pending' : status === 'CONFIRMED' ? 'is-confirmed' : 'is-void'
+  const stamp =
+    includeCompanySignature && company?.signatureDataUrl
+      ? company.signatureDataUrl
+      : null
 
   return (
     <>
@@ -327,8 +351,13 @@ export default function ChangeOrderPrintDocument({ data }: { data: ChangeOrderDo
                 ) : null}
                 <div>
                   <div className="co-company">{companyName}</div>
+                  <div className="co-tagline">
+                    {company?.tagline || '正式文件 Formal document'}
+                  </div>
                   <div className="co-company-meta">
-                    {[company?.address, company?.phone, company?.email].filter(Boolean).join(' · ')}
+                    {[company?.address, company?.phone, company?.email, company?.website]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </div>
                 </div>
               </div>
@@ -466,8 +495,14 @@ export default function ChangeOrderPrintDocument({ data }: { data: ChangeOrderDo
                 <div className="co-sign-line">簽署／公司蓋章 Signature / Chop · 日期 Date</div>
               </div>
               <div className="co-sign-box">
-                <div className="lbl">本公司 Company</div>
-                <div className="co-sign-line">簽署 Signature · 日期 Date</div>
+                <div className="lbl">本公司蓋印／簽名 Company chop / signature</div>
+                {stamp ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="co-sign-stamp" src={stamp} alt={`${companyName} 簽名`} />
+                ) : null}
+                <div className="co-sign-line">
+                  {stamp ? companyName : '簽署 Signature · 日期 Date'}
+                </div>
               </div>
             </div>
 

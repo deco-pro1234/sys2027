@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { canViewProjectReceivables } from '@/lib/roles'
+import { can, canViewProjectReceivables } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { buildPaymentNoticeDocument } from '@/lib/payment-notice'
 import {
@@ -67,6 +67,7 @@ export default async function PaymentNoticePrintPage({
       </div>
 
       <PaymentNoticeLive
+        canStampSignature={can(session, 'viewFinance')}
         initial={{
           project: data.project,
           customer: data.customer,
