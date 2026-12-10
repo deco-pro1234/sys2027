@@ -55,7 +55,8 @@ export default async function GlobalSearchPage({
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">全局搜尋</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          搜項目、報價、聯絡人、實體、排程、後加項與 Ledger；點結果直達所在頁。
+          搜項目、報價（含工作項目明細）、聯絡人、實體、排程、後加項明細與
+          Ledger；點結果直達所在頁。
         </p>
       </div>
 
@@ -64,7 +65,7 @@ export default async function GlobalSearchPage({
           name="q"
           defaultValue={query}
           autoFocus
-          placeholder="編號、名稱、電話、地點…"
+          placeholder="編號、名稱、明細（如地膠）、電話、地點…"
           className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base outline-none focus:border-zinc-900 sm:text-sm"
         />
         <button

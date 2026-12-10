@@ -92,8 +92,8 @@ function collectEntityIds(
 }
 
 /**
- * Permission-aware global search across projects, quotes, contacts, entities,
- * schedule items, change orders, and ledger (when allowed).
+ * Permission-aware global search across projects, quotes (incl. line descriptions),
+ * contacts, entities, schedule items, change orders, and ledger (when allowed).
  * Uses case-insensitive substring match + local ranking (fuzzy-lite).
  */
 export async function runGlobalSearch(
@@ -216,6 +216,13 @@ export async function runGlobalSearch(
               { number: { contains: query, mode: 'insensitive' } },
               { title: { contains: query, mode: 'insensitive' } },
               { description: { contains: query, mode: 'insensitive' } },
+              {
+                lines: {
+                  some: {
+                    description: { contains: query, mode: 'insensitive' },
+                  },
+                },
+              },
             ],
           },
           take: perKind,
@@ -228,17 +235,36 @@ export async function runGlobalSearch(
             description: true,
             projectId: true,
             project: { select: { code: true } },
+            lines: {
+              where: {
+                description: { contains: query, mode: 'insensitive' },
+              },
+              take: 2,
+              select: { description: true },
+            },
           },
         })
         for (const r of rows) {
-          const score = scoreMatch(query, r.number, r.title, r.description)
+          const lineSnippets = r.lines.map((l) => l.description)
+          const score = scoreMatch(
+            query,
+            r.number,
+            r.title,
+            r.description,
+            ...lineSnippets
+          )
           if (score <= 0) continue
+          const lineHint = lineSnippets[0]
+            ? `明細：${lineSnippets[0].slice(0, 40)}${
+                lineSnippets[0].length > 40 ? '…' : ''
+              }`
+            : ''
           hits.push(
             hit(
               'change_order',
               r.id,
               `${r.number} ${r.title}`,
-              [r.project.code, r.status].filter(Boolean).join(' · '),
+              [r.project.code, r.status, lineHint].filter(Boolean).join(' · '),
               `/projects/${r.projectId}?tab=changes`,
               score
             )
@@ -258,10 +284,19 @@ export async function runGlobalSearch(
               { title: { contains: query, mode: 'insensitive' } },
               { location: { contains: query, mode: 'insensitive' } },
               { notes: { contains: query, mode: 'insensitive' } },
+              { terms: { contains: query, mode: 'insensitive' } },
               { customer: { name: { contains: query, mode: 'insensitive' } } },
               {
                 customer: {
                   companyName: { contains: query, mode: 'insensitive' },
+                },
+              },
+              // 工作項目／明細描述（例如「地膠」）
+              {
+                lines: {
+                  some: {
+                    description: { contains: query, mode: 'insensitive' },
+                  },
                 },
               },
             ],
@@ -275,19 +310,43 @@ export async function runGlobalSearch(
             status: true,
             location: true,
             notes: true,
+            terms: true,
             customer: { select: { name: true, companyName: true } },
+            lines: {
+              where: {
+                description: { contains: query, mode: 'insensitive' },
+              },
+              take: 3,
+              orderBy: { sortOrder: 'asc' },
+              select: { description: true },
+            },
           },
         })
         for (const r of rows) {
           const cust = r.customer?.companyName || r.customer?.name || ''
-          const score = scoreMatch(query, r.number, r.title, r.location, r.notes, cust)
+          const lineSnippets = r.lines.map((l) => l.description)
+          const score = scoreMatch(
+            query,
+            r.number,
+            r.title,
+            r.location,
+            r.notes,
+            r.terms,
+            cust,
+            ...lineSnippets
+          )
           if (score <= 0) continue
+          const lineHint = lineSnippets[0]
+            ? `明細：${lineSnippets[0].slice(0, 48)}${
+                lineSnippets[0].length > 48 ? '…' : ''
+              }`
+            : ''
           hits.push(
             hit(
               'quote',
               r.id,
               `${r.number} ${r.title}`,
-              [r.status, cust, r.location].filter(Boolean).join(' · '),
+              [r.status, cust, r.location, lineHint].filter(Boolean).join(' · '),
               `/quotes/${r.id}`,
               score
             )
