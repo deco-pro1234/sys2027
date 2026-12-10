@@ -39,10 +39,12 @@ export default async function WhatsAppSettingsPage() {
   const appBase = (process.env.APP_BASE_URL || 'https://sys2027.up.railway.app').replace(/\/$/, '')
   const inboundUrl = `${appBase}/api/whatsapp/inbound`
   const projectId = process.env.WA_PROJECT_ID?.trim() || 'deco1'
+  const projectName = process.env.WA_PROJECT_NAME?.trim() || ''
 
   const configured = {
     baseUrl,
     projectId: process.env.WA_PROJECT_ID?.trim() || '（未設定）',
+    projectName: projectName || '（未設定；出站只標 id）',
     hasToken: envSet('WA_PROJECT_TOKEN'),
     hasWebhookSecret: envSet('WA_INBOUND_WEBHOOK_SECRET'),
     hasAppBase: envSet('APP_BASE_URL'),
@@ -198,9 +200,20 @@ export default async function WhatsAppSettingsPage() {
             <ul className="mt-1 list-disc space-y-1 pl-4">
               <li>
                 id：<code className="rounded bg-white/80 px-1">{projectId}</code>（同時係用戶「轉#
-                {projectId}」代碼）
+                {projectId}」代碼；所有 WhatsApp 回覆／出站會標【{projectId}】）
               </li>
-              <li>name：例如 deco sys</li>
+              <li>
+                name：
+                {projectName ? (
+                  <code className="rounded bg-white/80 px-1">{projectName}</code>
+                ) : (
+                  <>
+                    例如 deco sys（可選填{' '}
+                    <code className="rounded bg-white/80 px-1">WA_PROJECT_NAME</code>
+                    ，出站會標【name｜id】）
+                  </>
+                )}
+              </li>
               <li>
                 inboundWebhookUrl：
                 <code className="break-all rounded bg-white/80 px-1">{inboundUrl}</code>
@@ -217,6 +230,10 @@ export default async function WhatsAppSettingsPage() {
               </li>
               <li>
                 <code className="rounded bg-white/80 px-1">WA_PROJECT_ID</code>={projectId}
+              </li>
+              <li>
+                <code className="rounded bg-white/80 px-1">WA_PROJECT_NAME</code>=
+                {projectName || '（可選，管理台 name）'}
               </li>
               <li>
                 <code className="rounded bg-white/80 px-1">WA_PROJECT_TOKEN</code>
@@ -247,6 +264,10 @@ export default async function WhatsAppSettingsPage() {
           <div>
             <dt className="text-xs text-zinc-500">WA_PROJECT_ID</dt>
             <dd className="font-mono text-xs text-zinc-800">{configured.projectId}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-zinc-500">WA_PROJECT_NAME</dt>
+            <dd className="font-mono text-xs text-zinc-800">{configured.projectName}</dd>
           </div>
           <div>
             <dt className="text-xs text-zinc-500">WA_PROJECT_TOKEN</dt>
