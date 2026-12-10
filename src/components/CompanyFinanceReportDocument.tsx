@@ -1,5 +1,11 @@
 import { formatHkd } from '@/lib/money'
 import type { CompanyFinanceReport } from '@/lib/company-finance-report'
+import {
+  DEFAULT_FINANCE_REPORT_DETAIL_COLS,
+  FINANCE_REPORT_DETAIL_COL_LABELS,
+  hasFinanceReportDetailCol,
+  type FinanceReportDetailCol,
+} from '@/lib/finance-report-detail-cols'
 
 function issuedLabel(iso: string) {
   const d = new Date(iso)
@@ -7,11 +13,26 @@ function issuedLabel(iso: string) {
   return d.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })
 }
 
+const COMPANY_COLS: FinanceReportDetailCol[] = [
+  'date',
+  'type',
+  'category',
+  'content',
+  'note',
+  'project',
+  'paymentMethod',
+  'amount',
+]
+
 export default function CompanyFinanceReportDocument({
   data,
+  detailCols = DEFAULT_FINANCE_REPORT_DETAIL_COLS,
 }: {
   data: CompanyFinanceReport
+  detailCols?: FinanceReportDetailCol[]
 }) {
+  const cols = COMPANY_COLS.filter((c) => hasFinanceReportDetailCol(detailCols, c))
+
   return (
     <>
       <style>{`
@@ -144,28 +165,39 @@ export default function CompanyFinanceReportDocument({
           <table>
             <thead>
               <tr>
-                <th>日期</th>
-                <th>類型</th>
-                <th>分類</th>
-                <th>項目</th>
-                <th>備註</th>
-                <th className="right">金額</th>
+                {cols.map((c) => (
+                  <th key={c} className={c === 'amount' ? 'right' : undefined}>
+                    {FINANCE_REPORT_DETAIL_COL_LABELS[c]}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {data.rows.map((r) => (
                 <tr key={r.id}>
-                  <td>{r.dateLabel}</td>
-                  <td>
-                    {r.typeLabel}
-                    {r.reducesReceivable ? '／應收' : ''}
-                  </td>
-                  <td>{r.category}</td>
-                  <td>{r.projectLabel}</td>
-                  <td>
-                    {[r.content, r.paymentMethod, r.note].filter(Boolean).join(' · ') || '—'}
-                  </td>
-                  <td className="right">{formatHkd(r.amount)}</td>
+                  {cols.map((c) => {
+                    if (c === 'date') return <td key={c}>{r.dateLabel}</td>
+                    if (c === 'type')
+                      return (
+                        <td key={c}>
+                          {r.typeLabel}
+                          {r.reducesReceivable ? '／應收' : ''}
+                        </td>
+                      )
+                    if (c === 'category') return <td key={c}>{r.category}</td>
+                    if (c === 'content')
+                      return <td key={c}>{r.content || '—'}</td>
+                    if (c === 'note') return <td key={c}>{r.note || '—'}</td>
+                    if (c === 'project')
+                      return <td key={c}>{r.projectLabel}</td>
+                    if (c === 'paymentMethod')
+                      return <td key={c}>{r.paymentMethod || '—'}</td>
+                    return (
+                      <td key={c} className="right">
+                        {formatHkd(r.amount)}
+                      </td>
+                    )
+                  })}
                 </tr>
               ))}
             </tbody>
@@ -175,3 +207,5 @@ export default function CompanyFinanceReportDocument({
     </>
   )
 }
+
+export { COMPANY_COLS as COMPANY_FINANCE_REPORT_DETAIL_COLS }

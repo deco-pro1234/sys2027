@@ -47,8 +47,11 @@ export default function AuditExportButton({
       }
       const blob = await res.blob()
       const cd = res.headers.get('Content-Disposition') || ''
-      const match = /filename="([^"]+)"/.exec(cd)
-      const fileName = match?.[1] || `audit_${scope}.zip`
+      const utf = /filename\*=UTF-8''([^;]+)/i.exec(cd)
+      const plain = /filename="([^"]+)"/.exec(cd)
+      const fileName = utf?.[1]
+        ? decodeURIComponent(utf[1])
+        : plain?.[1] || `audit_${scope}.zip`
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url

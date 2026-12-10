@@ -1,5 +1,21 @@
 import type { ProjectFinanceReport } from '@/lib/project-finance-report'
 import { formatHkd } from '@/lib/money'
+import {
+  DEFAULT_FINANCE_REPORT_DETAIL_COLS,
+  FINANCE_REPORT_DETAIL_COL_LABELS,
+  hasFinanceReportDetailCol,
+  type FinanceReportDetailCol,
+} from '@/lib/finance-report-detail-cols'
+
+export const PROJECT_LEDGER_DETAIL_COLS: FinanceReportDetailCol[] = [
+  'date',
+  'type',
+  'category',
+  'content',
+  'note',
+  'paymentMethod',
+  'amount',
+]
 
 const css = `
 #project-finance-report-root {
@@ -82,10 +98,15 @@ const css = `
 
 export default function ProjectFinanceReportDocument({
   data,
+  detailCols = DEFAULT_FINANCE_REPORT_DETAIL_COLS,
 }: {
   data: ProjectFinanceReport
+  detailCols?: FinanceReportDetailCol[]
 }) {
   const money = (n: number | null | undefined) => formatHkd(Number(n) || 0)
+  const ledgerCols = PROJECT_LEDGER_DETAIL_COLS.filter((c) =>
+    hasFinanceReportDetailCol(detailCols, c)
+  )
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: css }} />
@@ -276,33 +297,45 @@ export default function ProjectFinanceReportDocument({
           <table>
             <thead>
               <tr>
-                <th>日期</th>
-                <th>類型</th>
-                <th>類別</th>
-                <th>備註</th>
-                <th className="right">金額</th>
+                {ledgerCols.map((c) => (
+                  <th key={c} className={c === 'amount' ? 'right' : undefined}>
+                    {FINANCE_REPORT_DETAIL_COL_LABELS[c]}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {data.ledger.map((e) => (
                 <tr key={e.id}>
-                  <td>{e.dateLabel}</td>
-                  <td>
-                    {e.type === 'INCOME'
-                      ? e.reducesReceivable
-                        ? '收入（沖減應收）'
-                        : '收入'
-                      : e.payableOpen
-                        ? '支出（應付未付）'
-                        : e.isPayable
-                          ? '支出（應付已付）'
-                          : '支出'}
-                  </td>
-                  <td>{e.category || '—'}</td>
-                  <td>
-                    {[e.content, e.paymentMethod, e.note].filter(Boolean).join(' · ') || '—'}
-                  </td>
-                  <td className="right">{money(e.amount)}</td>
+                  {ledgerCols.map((c) => {
+                    if (c === 'date') return <td key={c}>{e.dateLabel}</td>
+                    if (c === 'type')
+                      return (
+                        <td key={c}>
+                          {e.type === 'INCOME'
+                            ? e.reducesReceivable
+                              ? '收入（沖減應收）'
+                              : '收入'
+                            : e.payableOpen
+                              ? '支出（應付未付）'
+                              : e.isPayable
+                                ? '支出（應付已付）'
+                                : '支出'}
+                        </td>
+                      )
+                    if (c === 'category')
+                      return <td key={c}>{e.category || '—'}</td>
+                    if (c === 'content')
+                      return <td key={c}>{e.content || '—'}</td>
+                    if (c === 'note') return <td key={c}>{e.note || '—'}</td>
+                    if (c === 'paymentMethod')
+                      return <td key={c}>{e.paymentMethod || '—'}</td>
+                    return (
+                      <td key={c} className="right">
+                        {money(e.amount)}
+                      </td>
+                    )
+                  })}
                 </tr>
               ))}
             </tbody>

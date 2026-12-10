@@ -94,12 +94,15 @@ function csvRow(cells: Array<string | number | boolean | null | undefined>) {
   return cells.map(csvCell).join(',')
 }
 
+/** Zip / HTTP filename segment — ASCII only (CJK breaks Content-Disposition ByteString). */
 function safeFilePart(raw: string) {
-  return raw
-    .replace(/[^\w\u4e00-\u9fff\-]+/g, '_')
-    .replace(/_+/g, '_')
-    .replace(/^_|_$/g, '')
-    .slice(0, 48) || 'report'
+  return (
+    raw
+      .replace(/[^\w.\-]+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_|_$/g, '')
+      .slice(0, 48) || 'report'
+  )
 }
 
 function ymdCompact(d: Date) {
