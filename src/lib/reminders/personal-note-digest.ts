@@ -97,7 +97,7 @@ export async function runPersonalNoteRemindPass() {
           note.body ? note.body.slice(0, 120) : null,
           `到期：${dueLabel}`,
           `（提前 ${note.remindBeforeMinutes >= 1440 ? `${Math.round(note.remindBeforeMinutes / 1440)} 日` : note.remindBeforeMinutes >= 60 ? `${Math.round(note.remindBeforeMinutes / 60)} 小時` : `${note.remindBeforeMinutes} 分鐘`}）`,
-          `連結：${appPath('/personal')}`,
+          `連結：${appPath('/personal?tab=notes')}`,
         ]
           .filter(Boolean)
           .join('\n')
@@ -125,7 +125,7 @@ export async function runPersonalNoteRemindPass() {
         note.title,
         note.body ? note.body.slice(0, 120) : null,
         `到期：${dueLabel}`,
-        `連結：${appPath('/personal')}`,
+        `連結：${appPath('/personal?tab=notes')}`,
       ]
         .filter(Boolean)
         .join('\n')
@@ -214,7 +214,7 @@ export async function runPersonalAgendaDigestPass(opts?: { forceDigestKey?: stri
       '',
       ...notes.map((n) => `· ${formatHkDateTime(n.dueAt)}　${n.title.slice(0, 60)}`),
       '',
-      `連結：${appPath('/personal')}`,
+      `連結：${appPath('/personal?tab=notes')}`,
     ]
 
     for (const address of addresses) {

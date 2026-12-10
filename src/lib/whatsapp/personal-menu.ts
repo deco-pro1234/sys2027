@@ -60,7 +60,8 @@ export async function buildPersonalMenuReply(actor: SessionUser) {
 
   lines.push(
     '',
-    `網頁：${appPath('/personal')}`,
+    `記事：${appPath('/personal?tab=notes')}`,
+    `私帳：${appPath('/personal?tab=ledger')}`,
     drillDownHint(actor, activeModules, 'M') + '。'
   )
 

@@ -43,7 +43,7 @@ export const personalNoteSkill: WhatsAppSkill = {
           '請回標題，例如：',
           '· M1 明天 15:00 交租 提前1小時',
           '',
-          `網頁：${appPath('/personal')}`,
+          `網頁：${appPath('/personal?tab=notes')}`,
         ].join('\n'),
       }
     }
@@ -83,7 +83,7 @@ export const personalNoteSkill: WhatsAppSkill = {
             ? `提前提醒：${remindBeforeMinutes >= 1440 ? `${Math.round(remindBeforeMinutes / 1440)} 日` : remindBeforeMinutes >= 60 ? `${Math.round(remindBeforeMinutes / 60)} 小時` : `${remindBeforeMinutes} 分鐘`}前`
             : null,
           '',
-          `網頁：${appPath('/personal')}`,
+          `網頁：${appPath('/personal?tab=notes')}`,
         ]
           .filter(Boolean)
           .join('\n')

@@ -68,10 +68,10 @@ export default async function PersonalLedgerPrintPage({
       <PrintTitle title={`私帳 · ${session.name}`} />
       <div className="no-print">
         <Link
-          href="/personal"
+          href="/personal?tab=ledger"
           className="inline-flex rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-800"
         >
-          ← 返回個人域
+          ← 返回私帳
         </Link>
       </div>
       <PersonalLedgerPrintLive
