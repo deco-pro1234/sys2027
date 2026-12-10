@@ -2,15 +2,20 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { getSession } from '@/lib/auth'
 import { getActiveModuleIds, moduleLabel } from '@/lib/modules'
-import type { ModuleId } from '@/lib/modules/catalog'
+import { moduleForNavHref, moduleForPath, type ModuleId } from '@/lib/modules/catalog'
 import { isModuleId } from '@/lib/modules/catalog'
-import { can, canAccessSettings } from '@/lib/roles'
+import { getModuleStorefront } from '@/lib/modules/storefront'
+import { can, canAccessSettings, canCreateLedger, navLinksFor } from '@/lib/roles'
 
-function shortcutModule(href: string): ModuleId | null {
-  if (href.startsWith('/finance')) return 'finance'
-  if (href.startsWith('/quotes') || href.startsWith('/contacts')) return 'quotes'
-  if (href.startsWith('/projects') || href.startsWith('/schedule')) return 'projects'
-  return null
+type OverviewCard = {
+  href: string
+  label: string
+  locked: boolean
+  moduleId: ModuleId | null
+}
+
+function cardModule(href: string): ModuleId | null {
+  return moduleForNavHref(href) || moduleForPath(href)
 }
 
 export default async function HomePage({
@@ -29,34 +34,74 @@ export default async function HomePage({
   const disabledModuleId =
     params.module === 'disabled' && params.id && isModuleId(params.id) ? params.id : null
 
-  const activeModules = await getActiveModuleIds()
+  const [activeModules, storefront] = await Promise.all([
+    getActiveModuleIds(),
+    getModuleStorefront(),
+  ])
+  const hideUnpurchased = storefront.hideUnpurchasedModules
 
-  // Role filter only; unpaid modules stay visible (locked).
-  const shortcuts = [
-    { href: '/quotes/new', label: '新增報價', show: can(session, 'manageQuotes') },
-    { href: '/quotes', label: '報價列表', show: can(session, 'manageQuotes') },
-    { href: '/contacts', label: '聯絡人', show: can(session, 'manageContacts') },
-    { href: '/projects', label: '項目', show: can(session, 'viewProjects') },
-    { href: '/schedule', label: '工作排程總覽', show: can(session, 'viewProjects') },
-    { href: '/finance', label: '財務', show: can(session, 'viewFinance') },
-    { href: '/settings', label: '設定', show: canAccessSettings(session) },
-  ]
-    .filter((item) => item.show)
-    .map((item) => {
-      const mod = shortcutModule(item.href)
+  const cards: OverviewCard[] = []
+
+  if (session) {
+    // Align with nav: role/seat filter, then module lock or hide.
+    for (const link of navLinksFor(session)) {
+      if (link.href === '/') continue
+      const mod = cardModule(link.href)
       const locked = Boolean(mod && !activeModules.has(mod))
-      return { ...item, locked, moduleId: mod }
-    })
+      if (hideUnpurchased && locked) continue
+      cards.push({
+        href: link.href,
+        label: link.label,
+        locked,
+        moduleId: mod,
+      })
+    }
 
+    // Extra action card: 新增報價 (same module as quotes)
+    if (can(session, 'manageQuotes')) {
+      const locked = !activeModules.has('quotes')
+      if (!(hideUnpurchased && locked)) {
+        cards.unshift({
+          href: '/quotes/new',
+          label: '新增報價',
+          locked,
+          moduleId: 'quotes',
+        })
+      }
+    }
+
+    // Finance entry for ledger-only seats (nav already includes this via canCreateLedger)
+    if (
+      !can(session, 'viewFinance') &&
+      canCreateLedger(session) &&
+      !cards.some((c) => c.href === '/finance')
+    ) {
+      const locked = !activeModules.has('finance')
+      if (!(hideUnpurchased && locked)) {
+        cards.push({
+          href: '/finance',
+          label: '財務',
+          locked,
+          moduleId: 'finance',
+        })
+      }
+    }
+  }
+
+  const firstOpen = cards.find((c) => !c.locked)
   const primaryCta = !session
     ? { href: '/login', label: '登入開始' }
-    : can(session, 'manageQuotes')
-      ? { href: '/quotes/new', label: '新增報價' }
-      : can(session, 'viewProjects')
-        ? { href: '/projects', label: '前往項目' }
-        : can(session, 'viewFinance')
-          ? { href: '/finance', label: '前往財務' }
-          : { href: '/settings', label: '前往設定' }
+    : firstOpen
+      ? {
+          href: firstOpen.href,
+          label:
+            firstOpen.href === '/quotes/new'
+              ? '新增報價'
+              : `前往${firstOpen.label}`,
+        }
+      : canAccessSettings(session)
+        ? { href: '/settings', label: '前往設定' }
+        : { href: '/login', label: '登入開始' }
 
   return (
     <div className="space-y-6">
@@ -82,7 +127,7 @@ export default async function HomePage({
           </div>
         </div>
         <p className="mt-3 text-sm leading-6 text-zinc-600">
-          手機優先：報價、項目、排程、財務與設定（公司／用戶／WhatsApp）。
+          手機優先：報價、聯絡人、項目、實體、財務、個人記事與設定。
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Link
@@ -94,9 +139,9 @@ export default async function HomePage({
         </div>
       </section>
 
-      {session ? (
+      {session && cards.length ? (
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {shortcuts.map((item) => (
+          {cards.map((item) => (
             <Link
               key={item.href}
               href={item.href}
