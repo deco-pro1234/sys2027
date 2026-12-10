@@ -28,6 +28,7 @@ describe('intent-fields', () => {
       entity_finance_report: {},
       list_entity_contacts: {},
       global_search: {},
+      personal_note: {},
       pull_menu: {},
       upload_menu: {},
       open_ledger_entry: {},

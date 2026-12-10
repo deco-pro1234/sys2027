@@ -72,8 +72,14 @@ export async function deleteContactRecord(actor: SessionUser, id: string) {
   const contact = await prisma.customer.findUnique({ where: { id } })
   if (!contact) throw new Error('聯絡人不存在')
 
-  const usage = await prisma.quote.count({ where: { customerId: id } })
-  if (usage > 0) throw new Error('此聯絡人已用於報價，無法刪除')
+  const [quoteUsage, entityUsage, projectUsage] = await Promise.all([
+    prisma.quote.count({ where: { customerId: id } }),
+    prisma.entityContact.count({ where: { customerId: id } }),
+    prisma.project.count({ where: { customerId: id } }),
+  ])
+  if (quoteUsage > 0) throw new Error('此聯絡人已用於報價，無法刪除')
+  if (entityUsage > 0) throw new Error('此聯絡人已掛入實體通訊錄，請先解除後再刪')
+  if (projectUsage > 0) throw new Error('此聯絡人已用於項目，無法刪除')
 
   await prisma.customer.delete({ where: { id } })
   await writeAudit({

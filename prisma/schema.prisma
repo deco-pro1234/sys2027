@@ -143,6 +143,11 @@ model User {
    * 管理員可於用戶設定逐人關閉。應收「登記收款」仍只限財務／管理員。
    */
   canCreateLedgerEntries Boolean @default(true)
+  /**
+   * 可否使用「個人記事／私帳」板塊（與角色無關；預設關）。
+   * 公司須已開通 personal；管理員於用戶設定逐人勾選（受 personalSeatLimit 限制）。
+   */
+  canUsePersonal Boolean @default(false)
   /** 平台營運 Super Admin（離線開通板塊）；與公司 ADMIN 分開 */
   isPlatformAdmin Boolean @default(false)
   createdAt    DateTime @default(now())
@@ -171,6 +176,8 @@ model User {
   entityTasksAssigned       EntityTask[]         @relation("EntityTaskAssignee")
   entityTasksCreated        EntityTask[]         @relation("EntityTaskCreator")
   entityContractsCreated    EntityContract[]     @relation("EntityContractCreator")
+  personalNotes             PersonalNote[]
+  personalLedgerEntries     PersonalLedgerEntry[]
 }
 
 /** 聯絡人／客戶（含公司資料，供文件套用） */
@@ -246,7 +253,49 @@ model CompanyProfile {
   logoDataUrl     String? // data:image/...;base64
   watermarkDataUrl String?
   footerText      String?
+  /**
+   * Super：隱藏未開通板塊導航／頁面（開＝不出現；關＝show+lock 櫥窗）。
+   */
+  hideUnpurchasedModules Boolean @default(false)
+  /** Super：未開通板塊鎖定頁顯示的訂購／銷售聯絡訊息（可多行） */
+  moduleSalesMessage String?
+  /** 個人域座位上限（null＝不限）；用戶勾選 canUsePersonal 時檢查 */
+  personalSeatLimit Int?
   updatedAt       DateTime @updatedAt
+}
+
+/** 使用者個人記事（完全獨立於公司業務表） */
+model PersonalNote {
+  id          String    @id @default(uuid())
+  userId      String
+  title       String
+  body        String?
+  dueAt       DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dueAt])
+  @@index([userId, createdAt])
+}
+
+/** 使用者私帳（不入公司 Ledger／報表） */
+model PersonalLedgerEntry {
+  id        String     @id @default(uuid())
+  userId    String
+  type      LedgerType
+  amount    Float
+  category  String?
+  note      String?
+  date      DateTime
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
 }
 
 model Quote {

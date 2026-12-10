@@ -103,10 +103,24 @@ export async function createUser(formData: FormData) {
     formData.get('canCreateLedgerEntries') === 'on' ||
     formData.get('canCreateLedgerEntries') === '1' ||
     formData.get('canCreateLedgerEntries') === 'true'
+  const canUsePersonal =
+    formData.get('canUsePersonal') === 'on' ||
+    formData.get('canUsePersonal') === '1' ||
+    formData.get('canUsePersonal') === 'true'
+
+  if (canUsePersonal) await assertPersonalSeatAvailable()
 
   const passwordHash = await hashPassword(password)
   const user = await prisma.user.create({
-    data: { email, name, role, passwordHash, phoneDigits, canCreateLedgerEntries },
+    data: {
+      email,
+      name,
+      role,
+      passwordHash,
+      phoneDigits,
+      canCreateLedgerEntries,
+      canUsePersonal,
+    },
   })
 
   await syncUserWhatsAppTarget({
@@ -132,6 +146,7 @@ export async function createUser(formData: FormData) {
       lines: [
         `${user.email} · ${roleLabel(role)}`,
         canCreateLedgerEntries ? '可入帳' : '不可入帳',
+        canUsePersonal ? '可個人域' : '不可個人域',
         waWhitelist && phoneDigits ? '已加入 WhatsApp 白名單' : '',
       ].filter(Boolean),
       linkPath: '/settings/users',
@@ -140,6 +155,23 @@ export async function createUser(formData: FormData) {
   )
 
   await afterWaChange()
+}
+
+async function assertPersonalSeatAvailable(excludeUserId?: string) {
+  const { getModuleStorefront } = await import('@/lib/modules/storefront')
+  const storefront = await getModuleStorefront()
+  if (!storefront.personalSeatLimit) return
+  const used = await prisma.user.count({
+    where: {
+      canUsePersonal: true,
+      ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
+    },
+  })
+  if (used >= storefront.personalSeatLimit) {
+    throw new Error(
+      `個人域座位已滿（上限 ${storefront.personalSeatLimit}）。請於 Super 調整名額或關閉其他用戶。`
+    )
+  }
 }
 
 export async function updateUserProfile(userId: string, formData: FormData) {
@@ -163,16 +195,30 @@ export async function updateUserProfile(userId: string, formData: FormData) {
     formData.get('canCreateLedgerEntries') === 'on' ||
     formData.get('canCreateLedgerEntries') === '1' ||
     formData.get('canCreateLedgerEntries') === 'true'
+  const canUsePersonal =
+    formData.get('canUsePersonal') === 'on' ||
+    formData.get('canUsePersonal') === '1' ||
+    formData.get('canUsePersonal') === 'true'
 
   const before = await prisma.user.findUnique({
     where: { id: userId },
-    select: { email: true, name: true, role: true, canCreateLedgerEntries: true },
+    select: {
+      email: true,
+      name: true,
+      role: true,
+      canCreateLedgerEntries: true,
+      canUsePersonal: true,
+    },
   })
   if (!before) throw new Error('用戶不存在')
 
+  if (canUsePersonal && !before.canUsePersonal) {
+    await assertPersonalSeatAvailable(userId)
+  }
+
   const user = await prisma.user.update({
     where: { id: userId },
-    data: { name, phoneDigits, role, canCreateLedgerEntries },
+    data: { name, phoneDigits, role, canCreateLedgerEntries, canUsePersonal },
   })
 
   await syncUserWhatsAppTarget({
@@ -187,7 +233,9 @@ export async function updateUserProfile(userId: string, formData: FormData) {
     action: 'UPDATE',
     summary: `更新用戶 ${user.email}（${role}${phoneDigits ? `／${phoneDigits}` : ''}）${
       waWhitelist && phoneDigits ? '／白名單' : phoneDigits ? '／不加入白名單' : ''
-    }${canCreateLedgerEntries ? '／可入帳' : '／不可入帳'}`,
+    }${canCreateLedgerEntries ? '／可入帳' : '／不可入帳'}${
+      canUsePersonal ? '／可個人域' : '／不可個人域'
+    }`,
     actorId: session.userId,
   })
 
@@ -197,6 +245,9 @@ export async function updateUserProfile(userId: string, formData: FormData) {
       : `角色 ${roleLabel(role)}`,
     before.canCreateLedgerEntries !== canCreateLedgerEntries
       ? `入帳權限 → ${canCreateLedgerEntries ? '開' : '關'}`
+      : '',
+    before.canUsePersonal !== canUsePersonal
+      ? `個人域 → ${canUsePersonal ? '開' : '關'}`
       : '',
     before.name !== name ? `姓名 → ${name}` : '',
     waWhitelist && phoneDigits ? 'WhatsApp 白名單：開' : phoneDigits ? 'WhatsApp 白名單：關' : '',

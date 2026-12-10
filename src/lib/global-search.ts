@@ -297,7 +297,7 @@ export async function runGlobalSearch(
     )
   }
 
-  if (can(actor, 'manageContacts')) {
+  if ((await isModuleActive('contacts')) && can(actor, 'manageContacts')) {
     tasks.push(
       (async () => {
         const rows = await prisma.customer.findMany({

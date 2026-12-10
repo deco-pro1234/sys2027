@@ -116,6 +116,10 @@ export default async function UsersSettingsPage() {
           <input type="checkbox" name="canCreateLedgerEntries" defaultChecked className="mt-1" />
           <span>可輸入帳目（Ledger 收支入帳）</span>
         </label>
+        <label className="flex items-start gap-2 text-sm text-zinc-700">
+          <input type="checkbox" name="canUsePersonal" className="mt-1" />
+          <span>可使用個人記事／私帳（需公司已開通個人域）</span>
+        </label>
         <button
           type="submit"
           className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
@@ -137,6 +141,9 @@ export default async function UsersSettingsPage() {
                 phoneDigits: user.phoneDigits,
                 role: user.role,
                 canCreateLedgerEntries: user.canCreateLedgerEntries,
+                canUsePersonal: Boolean(
+                  (user as { canUsePersonal?: boolean }).canUsePersonal
+                ),
               }}
               waEnabled={Boolean(wa?.enabled)}
               isSelf={user.id === session.userId}

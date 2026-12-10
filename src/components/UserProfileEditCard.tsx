@@ -22,6 +22,7 @@ export default function UserProfileEditCard({
     phoneDigits: string | null
     role: UserRole
     canCreateLedgerEntries: boolean
+    canUsePersonal: boolean
   }
   waEnabled: boolean
   isSelf: boolean
@@ -169,6 +170,16 @@ export default function UserProfileEditCard({
             className="mt-1"
           />
           <span>可輸入帳目（Ledger 收支入帳）</span>
+        </label>
+        <label className="flex items-start gap-2 text-sm text-zinc-700">
+          <input
+            type="checkbox"
+            name="canUsePersonal"
+            defaultChecked={user.canUsePersonal}
+            disabled={!editing}
+            className="mt-1"
+          />
+          <span>可使用個人記事／私帳（需公司已開通個人域）</span>
         </label>
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         {ok ? <p className="text-sm text-emerald-700">{ok}</p> : null}

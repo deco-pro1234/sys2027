@@ -1,18 +1,16 @@
-import ModuleLockedPanel from '@/components/ModuleLockedPanel'
-import { isModulePageOpen } from '@/lib/modules/guard'
+import ModulePageGate from '@/components/ModulePageGate'
 
 export default async function ContactsLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  if (!(await isModulePageOpen('quotes'))) {
-    return (
-      <ModuleLockedPanel
-        moduleId="quotes"
-        blurb="聯絡人隨報價板塊提供。開通「報價」後即可管理客戶聯絡資料。"
-      />
-    )
-  }
-  return children
+  return (
+    <ModulePageGate
+      moduleId="contacts"
+      blurb="聯絡人為獨立板塊。開通後即可管理全域客戶聯絡資料（報價、實體、應收共用）。"
+    >
+      {children}
+    </ModulePageGate>
+  )
 }

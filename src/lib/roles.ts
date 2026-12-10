@@ -115,9 +115,8 @@ export function canAccessSettings(user: SessionUser | null | undefined) {
 }
 
 /**
- * Nav links by **role only**. Module entitlement must not hide entries
- * (show+lock in AppNav / page layouts). `activeModules` kept for call-site
- * compatibility; ignored for filtering.
+ * Nav links by **role / personal seat**. Module entitlement is show+lock
+ * (or fully hidden when Super enables hideUnpurchasedModules) in AppNav.
  */
 export function navLinksFor(
   user: SessionUser | null,
@@ -131,12 +130,18 @@ export function navLinksFor(
     { href: '/schedule', label: '排程', cap: 'viewProjects' as Capability | null },
     { href: '/finance', label: '財務', cap: 'viewFinance' as Capability | null },
     { href: '/entities', label: '實體', cap: 'viewEntities' as Capability | null },
+    { href: '/personal', label: '個人', cap: null as Capability | null },
     { href: '/settings', label: '設定', cap: null as Capability | null },
   ]
   return all.filter((item) => {
     if (item.href === '/settings') return canAccessSettings(user)
+    if (item.href === '/personal') return Boolean(user?.canUsePersonal)
     if (!item.cap) return true
     if (item.href === '/finance' && canCreateLedger(user)) return true
     return can(user, item.cap)
   })
+}
+
+export function canUsePersonalWorkspace(user: SessionUser | null | undefined) {
+  return Boolean(user?.canUsePersonal)
 }

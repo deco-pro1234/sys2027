@@ -22,23 +22,29 @@ function linkLocked(
 export default function AppNav({
   user,
   activeModules = 'all',
+  hideUnpurchasedModules = false,
 }: {
   user: SessionUser | null
   activeModules?: ModuleId[] | 'all'
+  /** Super: when true, omit nav entries for modules that are not entitled */
+  hideUnpurchasedModules?: boolean
 }) {
   const pathname = usePathname()
   const router = useRouter()
   const [loggingOut, startLogout] = useTransition()
   const isPrintView = pathname.includes('/print')
   const isSuper = pathname === '/super' || pathname.startsWith('/super/')
-  // Role-only filter; module lock shown as badge (show+lock).
-  const links = navLinksFor(user)
+  // Role / personal-seat filter; module lock or hide via Super storefront.
+  const links = navLinksFor(user).filter((link) => {
+    if (!hideUnpurchasedModules) return true
+    return !linkLocked(link.href, activeModules)
+  })
 
   if (isSuper) return null
 
   if (isPrintView) return null
   // Mobile bottom bar: keep core ops links the user can see (max 5).
-  const preferredPrimary = ['/', '/quotes', '/projects', '/finance', '/entities']
+  const preferredPrimary = ['/', '/quotes', '/projects', '/finance', '/personal']
   const primary = preferredPrimary
     .map((href) => links.find((l) => l.href === href))
     .filter((l): l is (typeof links)[number] => Boolean(l))
