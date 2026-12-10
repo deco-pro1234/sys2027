@@ -8,7 +8,8 @@ export type OpsRoute =
 
 /**
  * Project ops alerts → project WhatsApp group, else company default group.
- * Always include project code/title in message text when using default group.
+ * Callers / notifyProjectOpsGroup always add 關聯項目 (code + title) in the body
+ * so multi-project admins can tell which project fired the alert.
  */
 export async function resolveProjectOpsRoute(projectId: string): Promise<OpsRoute> {
   const project = await prisma.project.findUnique({
