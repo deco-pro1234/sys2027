@@ -65,7 +65,7 @@ export async function buildPullMenuReply(actor: SessionUser) {
     }
   }
 
-  lines.push('', '回「H」或「幫助」查看提示。')
+  lines.push('', '回「H」看大綱；「U」上傳；「M」個人。')
 
   return truncateWhatsAppText(lines.join('\n'))
 }

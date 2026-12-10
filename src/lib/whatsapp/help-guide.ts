@@ -1,7 +1,7 @@
 import type { SessionUser } from '@/lib/auth'
 import { getActiveModuleIds, isModuleActive } from '@/lib/modules'
-import { ROLE_LABELS, can } from '@/lib/roles'
-import { getSkill, listSkillsByPillar } from '@/lib/whatsapp/skills/registry'
+import { ROLE_LABELS, can, canUsePersonalWorkspace } from '@/lib/roles'
+import { getSkill } from '@/lib/whatsapp/skills/registry'
 import type { WhatsAppIntent } from '@/lib/whatsapp/skills/types'
 import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
 
@@ -12,8 +12,8 @@ function maskPhone(digits: string) {
 }
 
 /**
- * Role-scoped WhatsApp usage guide — keep short.
- * Detail lives in「拉取」／「上傳」menus, not in this card.
+ * Top-level help = short outline only.
+ * Drill down: P / U / M（and skill helpText when focus is set）.
  */
 export async function buildHelpReply(
   actor: SessionUser,
@@ -41,7 +41,7 @@ export async function buildRoleHelpGuide(
           '',
           `你的帳號無權使用「${skill.label}」。`,
           '',
-          '回「P」／「拉取」或「U」／「上傳」查看操作清單。',
+          '回「H」看大綱，或「P」／「U」／「M」縮窄範圍。',
         ].join('\n')
       )
     }
@@ -52,7 +52,7 @@ export async function buildRoleHelpGuide(
           '',
           `「${skill.label}」所屬板塊尚未開通或已到期。`,
           '',
-          '回「P」／「U」查看目前可用指令。',
+          '回「H」看目前可用大類。',
         ].join('\n')
       )
     }
@@ -62,7 +62,8 @@ export async function buildRoleHelpGuide(
         [
           `你好 ${actor.name}。`,
           '',
-          '請直接回「P」或「拉取」，系統會列出公事短代號（P1、P2…）。',
+          '拉取（公事查詢）→ 請直接回「P」。',
+          '系統會列出 P1、P2… 再選一項。',
         ].join('\n')
       )
     }
@@ -71,7 +72,8 @@ export async function buildRoleHelpGuide(
         [
           `你好 ${actor.name}。`,
           '',
-          '請直接回「U」或「上傳」，系統會列出公事短代號（U1、U2…）。',
+          '上傳（公事寫入）→ 請直接回「U」。',
+          '系統會列出 U1、U2… 再選一項。',
         ].join('\n')
       )
     }
@@ -80,7 +82,8 @@ export async function buildRoleHelpGuide(
         [
           `你好 ${actor.name}。`,
           '',
-          '請直接回「M」或「個人」，系統會列出個人記事／私帳短代號（M1–M4）。',
+          '個人域（記事／私帳）→ 請直接回「M」。',
+          '系統會列出 M1–M4 再選一項。',
         ].join('\n')
       )
     }
@@ -91,7 +94,7 @@ export async function buildRoleHelpGuide(
         code ? `【${code} ${skill.label}】` : `【${skill.label}】`,
         skill.helpText,
         '',
-        '或回「P」／「U」查看操作清單。',
+        '回「H」看大綱；「P」／「U」／「M」睇該類清單。',
       ].join('\n')
     )
   }
@@ -101,42 +104,27 @@ export async function buildRoleHelpGuide(
     : null
 
   const activeModules = await getActiveModuleIds()
-  const remindSkills = listSkillsByPillar(actor, 'remind', activeModules)
-  const remindLines = remindSkills
-    .map((s) => {
-      const code = s.shortCodes?.[0]
-      return code ? `· ${code}　${s.label}` : `· ${s.label}`
-    })
-    .slice(0, 3)
-
   const personalOn = activeModules.has('personal')
+  const showPersonal = personalOn && canUsePersonalWorkspace(actor)
 
-  return truncateWhatsAppText(
-    [
-      `你好 ${actor.name}`,
-      `角色：${ROLE_LABELS[actor.role]}`,
-      phoneLine,
-      '',
-      '本助手處理系統指令（自然句／粵語亦可，AI 會對應短代號；短對話會參考前文）：',
-      '',
-      '【公事】',
-      '· P（或「拉取」）→ 報表／PDF／通訊錄／搜尋（P1–P11）',
-      '· 例：睇項目財報 → P2（再補項目編號）',
-      '· U（或「上傳」）→ 公司入帳／聯絡人／日誌（U1–U4）',
-      personalOn
-        ? [
-            '',
-            '【個人】（需公司開通＋你的帳號已勾選座位；不入公司財務）',
-            '· M（或「個人」）→ 記事／私帳清單（M1–M4）',
-            '· 例：M1 明天交租；M3 支出 88 午餐；M2／M4 查列表',
-          ].join('\n')
+  const lines = [
+    `你好 ${actor.name}`,
+    `角色：${ROLE_LABELS[actor.role]}`,
+    phoneLine,
+    '',
+    '【幫助大綱】回代號縮窄範圍（自然句／粵語亦可）：',
+    '· P　拉取 — 報表／PDF／通訊錄／搜尋',
+    '· U　上傳 — 公司入帳／聯絡人／日誌',
+    showPersonal
+      ? '· M　個人 — 記事／私帳（不入公司帳）'
+      : personalOn
+        ? '· M　個人 — 需管理員勾選你的座位後可用'
         : null,
-      '· PW（或「重設密碼」）→ 重設你的登入密碼',
-      ...(remindLines.length ? ['', '提醒：', ...remindLines] : []),
-      '',
-      '不提供無關閒聊。公事用 P／U，個人用 M。回「H」可再看此提示。',
-    ]
-      .filter((x): x is string => Boolean(x))
-      .join('\n')
-  )
+    '· PW　重設密碼',
+    '',
+    '例：想睇上傳全部功能 → 回「U」',
+    '不列齊全部短代號；逐層選擇即可。回「H」重看大綱。',
+  ]
+
+  return truncateWhatsAppText(lines.filter((x): x is string => Boolean(x)).join('\n'))
 }

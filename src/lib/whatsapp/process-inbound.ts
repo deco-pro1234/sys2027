@@ -246,7 +246,7 @@ export async function processInboundEvent(payload: InboundPayload) {
     const replyText =
       analysis.intent === 'unknown'
         ? [
-            '未能對應系統指令。公事請用「P」／「U」，個人記事／私帳請用「M」（需已開通座位）；不提供無關閒聊。',
+            '未能對應系統指令。回「H」看大綱，再回「P」／「U」／「M」縮窄；不提供無關閒聊。',
             '',
             guide,
           ].join('\n')

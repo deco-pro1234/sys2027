@@ -57,7 +57,7 @@ export async function buildPersonalMenuReply(actor: SessionUser) {
     for (const e of examples) lines.push(`  例：${e}`)
   }
 
-  lines.push('', `網頁：${appPath('/personal')}`, '回「H」查看總提示。')
+  lines.push('', `網頁：${appPath('/personal')}`, '回「H」看大綱；「P」／「U」公事。')
 
   return truncateWhatsAppText(lines.filter(Boolean).join('\n'))
 }
