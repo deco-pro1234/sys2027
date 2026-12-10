@@ -66,10 +66,29 @@ export default function EntityFinanceReportDocument({
 }
       `}</style>
       <article id="entity-finance-report-root">
-        <h1>實體財務報表</h1>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 12,
+            alignItems: 'flex-start',
+            marginBottom: 8,
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 800 }}>{data.companyName}</div>
+            <div style={{ marginTop: 2, fontSize: 11, color: '#a1a1aa' }}>
+              正式文件 Formal document
+            </div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: 18, fontWeight: 800 }}>實體財務報表</div>
+            <div style={{ marginTop: 2, fontSize: 11, color: '#a1a1aa' }}>
+              ENTITY FINANCE REPORT
+            </div>
+          </div>
+        </div>
         <div className="meta">
-          {data.companyName}
-          <br />
           實體：{data.entity.name}
           {data.entity.code ? `（${data.entity.code}）` : ''}
           <br />

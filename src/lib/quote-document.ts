@@ -43,6 +43,7 @@ export type QuoteDocumentData = {
     bankInfo: string | null
     logoDataUrl: string | null
     watermarkDataUrl: string | null
+    signatureDataUrl: string | null
     footerText: string | null
   } | null
   owner: {

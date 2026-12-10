@@ -114,6 +114,9 @@ export default function ProjectFinanceReportDocument({
         <div className="top">
           <div>
             <div className="company">{data.company?.companyName || '本公司'}</div>
+            <div className="meta" style={{ color: '#a1a1aa', fontSize: 11 }}>
+              {data.company?.tagline || '正式文件 Formal document'}
+            </div>
             <div className="meta">
               {[data.company?.address, data.company?.phone, data.company?.email]
                 .filter(Boolean)

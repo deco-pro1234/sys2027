@@ -252,6 +252,8 @@ model CompanyProfile {
   aiVisionModel   String?
   logoDataUrl     String? // data:image/...;base64
   watermarkDataUrl String?
+  /** 公司蓋印／簽名範本（data:image/...；財務以上可勾選套入 PDF） */
+  signatureDataUrl String?
   footerText      String?
   /**
    * Super：隱藏未開通板塊導航／頁面（開＝不出現；關＝show+lock 櫥窗）。

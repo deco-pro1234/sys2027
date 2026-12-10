@@ -26,8 +26,10 @@ export async function saveCompanyProfile(formData: FormData) {
 
   const logoDataUrl = String(formData.get('logoDataUrl') || '').trim()
   const watermarkDataUrl = String(formData.get('watermarkDataUrl') || '').trim()
+  const signatureDataUrl = String(formData.get('signatureDataUrl') || '').trim()
   const clearLogo = formData.get('clearLogo') === '1'
   const clearWatermark = formData.get('clearWatermark') === '1'
+  const clearSignature = formData.get('clearSignature') === '1'
 
   const workingDaysRaw = String(formData.get('paymentNoticeWorkingDays') || '').trim()
   const workingDays = workingDaysRaw
@@ -62,6 +64,9 @@ export async function saveCompanyProfile(formData: FormData) {
 
   if (clearWatermark) data.watermarkDataUrl = null
   else if (watermarkDataUrl.startsWith('data:image/')) data.watermarkDataUrl = watermarkDataUrl
+
+  if (clearSignature) data.signatureDataUrl = null
+  else if (signatureDataUrl.startsWith('data:image/')) data.signatureDataUrl = signatureDataUrl
 
   await prisma.companyProfile.update({ where: { id: 'default' }, data })
 

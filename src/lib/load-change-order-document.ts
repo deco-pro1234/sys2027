@@ -68,7 +68,9 @@ export async function loadChangeOrderDocument(
           address: company.address,
           phone: company.phone,
           email: company.email,
+          website: company.website,
           logoDataUrl: company.logoDataUrl,
+          signatureDataUrl: company.signatureDataUrl,
           footerText: company.footerText,
         }
       : null,

@@ -54,6 +54,7 @@ export default async function ContactPaymentNoticePrintPage({
         </Link>
       </div>
       <CustomerPaymentNoticeLive
+        canStampSignature
         initial={{
           scope: data.scope,
           title: data.title,

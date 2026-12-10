@@ -19,6 +19,7 @@ type Profile = {
   footerText: string | null
   logoDataUrl: string | null
   watermarkDataUrl: string | null
+  signatureDataUrl: string | null
   whatsappDefaultGroupJid?: string | null
 }
 
@@ -46,10 +47,13 @@ export default function CompanySettingsForm({ action, initial }: Props) {
   const [formKey, setFormKey] = useState(0)
   const [logoPreview, setLogoPreview] = useState(initial.logoDataUrl || '')
   const [watermarkPreview, setWatermarkPreview] = useState(initial.watermarkDataUrl || '')
+  const [signaturePreview, setSignaturePreview] = useState(initial.signatureDataUrl || '')
   const [logoDataUrl, setLogoDataUrl] = useState('')
   const [watermarkDataUrl, setWatermarkDataUrl] = useState('')
+  const [signatureDataUrl, setSignatureDataUrl] = useState('')
   const [clearLogo, setClearLogo] = useState(false)
   const [clearWatermark, setClearWatermark] = useState(false)
+  const [clearSignature, setClearSignature] = useState(false)
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
   const [pending, startTransition] = useTransition()
@@ -57,10 +61,13 @@ export default function CompanySettingsForm({ action, initial }: Props) {
   function resetMediaFromInitial() {
     setLogoPreview(initial.logoDataUrl || '')
     setWatermarkPreview(initial.watermarkDataUrl || '')
+    setSignaturePreview(initial.signatureDataUrl || '')
     setLogoDataUrl('')
     setWatermarkDataUrl('')
+    setSignatureDataUrl('')
     setClearLogo(false)
     setClearWatermark(false)
+    setClearSignature(false)
   }
 
   function cancelEdit() {
@@ -71,7 +78,7 @@ export default function CompanySettingsForm({ action, initial }: Props) {
     setFormKey((k) => k + 1)
   }
 
-  async function onFile(file: File | null, kind: 'logo' | 'watermark') {
+  async function onFile(file: File | null, kind: 'logo' | 'watermark' | 'signature') {
     if (!editing || !file) return
     if (!file.type.startsWith('image/')) {
       setError('請上傳圖片檔')
@@ -81,15 +88,19 @@ export default function CompanySettingsForm({ action, initial }: Props) {
       setError('圖片請小於 4MB')
       return
     }
-    const dataUrl = await fileToDataUrl(file)
+    const dataUrl = await fileToDataUrl(file, kind === 'signature' ? 600 : 800)
     if (kind === 'logo') {
       setLogoDataUrl(dataUrl)
       setLogoPreview(dataUrl)
       setClearLogo(false)
-    } else {
+    } else if (kind === 'watermark') {
       setWatermarkDataUrl(dataUrl)
       setWatermarkPreview(dataUrl)
       setClearWatermark(false)
+    } else {
+      setSignatureDataUrl(dataUrl)
+      setSignaturePreview(dataUrl)
+      setClearSignature(false)
     }
   }
 
@@ -101,8 +112,10 @@ export default function CompanySettingsForm({ action, initial }: Props) {
     const formData = new FormData(e.currentTarget)
     if (logoDataUrl) formData.set('logoDataUrl', logoDataUrl)
     if (watermarkDataUrl) formData.set('watermarkDataUrl', watermarkDataUrl)
+    if (signatureDataUrl) formData.set('signatureDataUrl', signatureDataUrl)
     if (clearLogo) formData.set('clearLogo', '1')
     if (clearWatermark) formData.set('clearWatermark', '1')
+    if (clearSignature) formData.set('clearSignature', '1')
     startTransition(async () => {
       try {
         await action(formData)
@@ -110,8 +123,10 @@ export default function CompanySettingsForm({ action, initial }: Props) {
         setEditing(false)
         setLogoDataUrl('')
         setWatermarkDataUrl('')
+        setSignatureDataUrl('')
         setClearLogo(false)
         setClearWatermark(false)
+        setClearSignature(false)
       } catch (err) {
         if (isRedirectError(err)) throw err
         setError(err instanceof Error ? err.message : '儲存失敗')
@@ -295,7 +310,7 @@ export default function CompanySettingsForm({ action, initial }: Props) {
         （最多 4 層）。
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <div>
           <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
             LOGO（文件名頭）
@@ -361,6 +376,45 @@ export default function CompanySettingsForm({ action, initial }: Props) {
               }}
             >
               清除水印
+            </button>
+          ) : null}
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            公司簽名／蓋印範本
+          </label>
+          {editing ? (
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => void onFile(e.target.files?.[0] || null, 'signature')}
+              className="block w-full text-sm"
+            />
+          ) : null}
+          {signaturePreview && !clearSignature ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={signaturePreview}
+              alt="signature"
+              className="mt-2 h-16 w-auto object-contain"
+            />
+          ) : (
+            <p className="mt-2 text-xs text-zinc-400">未設定</p>
+          )}
+          <p className="mt-1 text-[11px] text-zinc-500">
+            財務員／管理員在報價、訂單、後加單、付款通知、正式收據可勾選套入我方簽名位置。
+          </p>
+          {editing ? (
+            <button
+              type="button"
+              className="mt-2 text-xs font-semibold text-red-600"
+              onClick={() => {
+                setClearSignature(true)
+                setSignaturePreview('')
+                setSignatureDataUrl('')
+              }}
+            >
+              清除簽名範本
             </button>
           ) : null}
         </div>

@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { loadChangeOrderDocument } from '@/lib/load-change-order-document'
-import ChangeOrderPrintDocument from '@/components/ChangeOrderPrintDocument'
+import ChangeOrderPrintLive from '@/components/ChangeOrderPrintLive'
 import PrintButton from '@/components/PrintButton'
 import QuoteDomPdfButton from '@/components/QuoteDomPdfButton'
 import AutoDownloadPdf from '@/components/AutoDownloadPdf'
@@ -60,12 +60,12 @@ export default async function ChangeOrderPrintPage({
         </div>
       </div>
       <p className="no-print text-[11px] text-zinc-500">
-        此為工程變更確認書格式（與報價單不同）。預覽以 A4 闊度顯示，手機可左右滑動；下載 PDF
-        會強制 A4 排版，直屏亦可正確產生。
+        此為工程變更確認書格式（與報價單不同）。預覽以 A4 闊度顯示；財務員／管理員可勾選加入公司簽名範本。
       </p>
-      <div className="no-print-scroll overflow-x-auto pb-2 [-webkit-overflow-scrolling:touch]">
-        <ChangeOrderPrintDocument data={data} />
-      </div>
+      <ChangeOrderPrintLive
+        data={data}
+        canStampSignature={can(session, 'viewFinance')}
+      />
     </div>
   )
 }

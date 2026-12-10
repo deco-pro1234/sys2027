@@ -86,11 +86,14 @@ export function buildPaymentNoticeDocument(opts: {
   customer: { name: string; companyName?: string | null } | null
   company: {
     companyName: string
+    tagline?: string | null
     address?: string | null
     phone?: string | null
     email?: string | null
+    website?: string | null
     bankInfo?: string | null
     logoDataUrl?: string | null
+    signatureDataUrl?: string | null
     footerText?: string | null
     defaultPaymentNoticeTerms?: string | null
     paymentNoticeWorkingDays?: number | null

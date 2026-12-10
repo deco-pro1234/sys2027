@@ -1,3 +1,4 @@
+import DocumentSignatureArea from '@/components/doc/DocumentSignatureArea'
 import {
   customerFields,
   formatDocDate,
@@ -81,7 +82,11 @@ const PRINT_CSS = `
 #quote-print-root .qp-tagline {
   margin-top: 2px;
   font-size: 11px;
-  color: #71717a;
+  font-weight: 400;
+  color: #a1a1aa;
+}
+#quote-print-root .qp-doc-title span {
+  color: #a1a1aa;
 }
 #quote-print-root .qp-company-meta {
   margin-top: 6px;
@@ -258,6 +263,24 @@ const PRINT_CSS = `
   break-inside: avoid;
   page-break-inside: avoid;
 }
+#quote-print-root .qp-sign {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 28px;
+  break-inside: avoid; page-break-inside: avoid;
+}
+#quote-print-root .qp-sign-single { grid-template-columns: 1fr; max-width: 320px; margin-left: auto; }
+#quote-print-root .qp-sign-box {
+  border: 1px solid #e4e4e7; border-radius: 8px; padding: 10px 12px 12px; min-height: 110px;
+}
+#quote-print-root .qp-sign-lbl {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.03em; color: #71717a;
+}
+#quote-print-root .qp-sign-space { min-height: 56px; margin-top: 8px; }
+#quote-print-root .qp-sign-stamp {
+  display: block; margin-top: 8px; max-height: 72px; max-width: 160px; width: auto; object-fit: contain;
+}
+#quote-print-root .qp-sign-line {
+  margin-top: 10px; padding-top: 8px; border-top: 1px solid #d4d4d8; font-size: 10px; color: #52525b;
+}
 @media print {
   #quote-print-root {
     width: 100%;
@@ -286,12 +309,24 @@ function FieldList({ fields }: { fields: Array<{ label: string; value: string }>
   )
 }
 
-export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }) {
+export default function QuotePrintDocument({
+  data,
+  docKind = 'quotation',
+  includeCompanySignature = false,
+}: {
+  data: QuoteDocumentData
+  /** quotation = 報價單；order = 正式訂單（客戶簽回＋本公司） */
+  docKind?: 'quotation' | 'order'
+  includeCompanySignature?: boolean
+}) {
   const total = quoteTotal(data.lines)
   const company = data.company
   const companyName =
     company?.companyName?.trim() || company?.footerText?.trim() || ''
   const termItems = data.quote.terms ? splitTermsParagraphs(data.quote.terms) : []
+  const isOrder = docKind === 'order'
+  const titleZh = isOrder ? '正式訂單' : '報價單'
+  const titleEn = isOrder ? 'FORMAL ORDER' : 'QUOTATION'
 
   return (
     <>
@@ -309,8 +344,10 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
               <img className="qp-logo" src={company.logoDataUrl} alt={companyName || 'logo'} />
             ) : null}
             <div>
-              <div className="qp-company-name">{companyName || '報價單 Quotation'}</div>
-              {company?.tagline ? <div className="qp-tagline">{company.tagline}</div> : null}
+              <div className="qp-company-name">{companyName || titleZh}</div>
+              <div className="qp-tagline">
+                {company?.tagline || '正式文件 Formal document'}
+              </div>
               <div className="qp-company-meta">
                 {company?.address ? <div>{company.address}</div> : null}
                 <div>{[company?.phone, company?.email].filter(Boolean).join(' · ')}</div>
@@ -319,8 +356,8 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
             </div>
           </div>
           <div className="qp-doc-title">
-            <strong>報價單</strong>
-            <span>QUOTATION</span>
+            <strong>{titleZh}</strong>
+            <span>{titleEn}</span>
           </div>
         </div>
 
@@ -442,6 +479,19 @@ export default function QuotePrintDocument({ data }: { data: QuoteDocumentData }
             </div>
           </div>
         ) : null}
+
+        <DocumentSignatureArea
+          layout="dual"
+          company={company}
+          includeCompanySignature={includeCompanySignature}
+          classPrefix="qp"
+          customerBoxLabel={
+            isOrder
+              ? '客戶簽回 Customer acknowledgement'
+              : '客戶簽回（可選）Customer acknowledgement'
+          }
+          companyBoxLabel="本公司蓋印／簽名 Company chop / signature"
+        />
 
         {company?.footerText || companyName ? (
           <div className="qp-footer">{company?.footerText || companyName}</div>

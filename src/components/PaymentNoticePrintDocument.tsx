@@ -1,3 +1,4 @@
+import DocumentSignatureArea from '@/components/doc/DocumentSignatureArea'
 import type { PaymentNoticeDocument } from '@/lib/payment-notice'
 
 const CSS = `
@@ -29,7 +30,28 @@ const CSS = `
   height: 42px; width: auto; max-width: 110px; object-fit: contain;
 }
 #payment-notice-print-root .pn-company { font-size: 15px; font-weight: 800; }
+#payment-notice-print-root .pn-tagline {
+  margin-top: 2px; font-size: 11px; font-weight: 400; color: #a1a1aa;
+}
 #payment-notice-print-root .pn-meta { margin-top: 3px; font-size: 10px; color: #52525b; line-height: 1.45; }
+#payment-notice-print-root .pn-sign {
+  display: grid; grid-template-columns: 1fr; max-width: 320px; margin-left: auto;
+  gap: 18px; margin-top: 28px; break-inside: avoid; page-break-inside: avoid;
+}
+#payment-notice-print-root .pn-sign-box {
+  border: 1px solid #e4e4e7; border-radius: 8px; padding: 10px 12px 12px; min-height: 110px;
+}
+#payment-notice-print-root .pn-sign-lbl {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.03em; color: #71717a;
+}
+#payment-notice-print-root .pn-sign-space { min-height: 56px; margin-top: 8px; }
+#payment-notice-print-root .pn-sign-stamp {
+  display: block; margin-top: 8px; max-height: 72px; max-width: 160px; width: auto; object-fit: contain;
+}
+#payment-notice-print-root .pn-sign-line {
+  margin-top: 10px; padding-top: 8px; border-top: 1px solid #d4d4d8; font-size: 10px; color: #52525b;
+}
+#payment-notice-print-root .pn-sign-single { max-width: 320px; margin-left: auto; }
 #payment-notice-print-root .pn-mark { text-align: right; width: 160px; flex-shrink: 0; }
 #payment-notice-print-root .pn-mark .t {
   font-size: 14px; font-weight: 800; letter-spacing: 0.02em;
@@ -92,8 +114,10 @@ const CSS = `
 
 export default function PaymentNoticePrintDocument({
   data,
+  includeCompanySignature = false,
 }: {
   data: PaymentNoticeDocument
+  includeCompanySignature?: boolean
 }) {
   const companyName = data.company?.companyName || 'deco sys'
   const customerName =
@@ -111,8 +135,16 @@ export default function PaymentNoticePrintDocument({
             ) : null}
             <div>
               <div className="pn-company">{companyName}</div>
+              <div className="pn-tagline">
+                {data.company?.tagline || '正式文件 Formal document'}
+              </div>
               <div className="pn-meta">
-                {[data.company?.address, data.company?.phone, data.company?.email]
+                {[
+                  data.company?.address,
+                  data.company?.phone,
+                  data.company?.email,
+                  data.company?.website,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </div>
@@ -227,10 +259,17 @@ export default function PaymentNoticePrintDocument({
         <h2>條款細則 Terms</h2>
         <div className="terms">{data.terms}</div>
 
+        <DocumentSignatureArea
+          layout="company"
+          company={data.company}
+          includeCompanySignature={includeCompanySignature}
+          classPrefix="pn"
+        />
+
         {data.company?.footerText ? (
           <div className="footer">{data.company.footerText}</div>
         ) : (
-          <div className="footer">deco sys · Payment Notice</div>
+          <div className="footer">{companyName} · Payment Notice</div>
         )}
       </article>
     </>

@@ -2,7 +2,9 @@ import FinancePayablesPanel from '@/components/FinancePayablesPanel'
 import ProjectLedgerSection, {
   type ProjectLedgerRow,
 } from '@/components/ProjectLedgerSection'
-import ProjectReceivablesSection from '@/components/ProjectReceivablesSection'
+import ProjectReceivablesSection, {
+  type ReceivablePaymentRow,
+} from '@/components/ProjectReceivablesSection'
 import type { LedgerEntityOption } from '@/components/LedgerEntryForm'
 import type { OpenPayableRow } from '@/lib/accounts-payable'
 import type { LedgerCategoryNode } from '@/lib/ledger-categories'
@@ -32,6 +34,7 @@ export default function ProjectReceivablesTab({
   entityLedgerOptions,
   canManageFinance,
   receivables,
+  payments = [],
 }: {
   projectId: string
   canSeePnl: boolean
@@ -48,6 +51,7 @@ export default function ProjectReceivablesTab({
   entityLedgerOptions: LedgerEntityOption[]
   canManageFinance: boolean
   receivables: ProjectReceivableItemView[]
+  payments?: ReceivablePaymentRow[]
 }) {
   return (
     <div className="space-y-4">
@@ -77,6 +81,7 @@ export default function ProjectReceivablesTab({
       <ProjectReceivablesSection
         projectId={projectId}
         canManage={canManageFinance}
+        payments={payments}
         paymentMethodOptions={paymentMethodOptions}
         showFinanceReport={canSeePnl}
         items={receivables}

@@ -39,7 +39,9 @@ export type ChangeOrderDocumentData = {
     address: string | null
     phone: string | null
     email: string | null
+    website?: string | null
     logoDataUrl: string | null
+    signatureDataUrl?: string | null
     footerText: string | null
   } | null
   createdBy: {
