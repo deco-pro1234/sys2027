@@ -36,7 +36,7 @@
 | `RESET_ADMIN_PASSWORD` | 可選；設 `true` 時本輪 ensure-admin 用 SEED 重設密碼（用完請拿掉） | （通常不設） |
 | `CRON_SECRET` | 之後打催收 cron 用 | 隨機字串 |
 | `WA_GATEWAY_BASE_URL` | WhatsApp Gateway | `https://wa-bot-2424242.up.railway.app` |
-| `WA_PROJECT_ID` | Gateway 專案 id（管理台 id，亦係 `轉#` 代碼） | `deco1` |
+| `WA_PROJECT_ID` | Gateway 專案 id（管理台 id，亦係 `轉#` 代碼；出站訊息會標【id】） | `deco1` |
 | `WA_PROJECT_TOKEN` | Gateway project token（Phase 5 必填才能出站／同步） | |
 | `WA_INBOUND_WEBHOOK_SECRET` | 與 Gateway 註冊 webhook 相同的 HMAC secret | |
 | `APP_BASE_URL` | 對外網址（WhatsApp 付款通知／財務連結） | `https://sys2027.up.railway.app` |
@@ -45,6 +45,7 @@
 
 | 變數 | 說明 |
 |------|------|
+| `WA_PROJECT_NAME` | Gateway 管理台 name；有設時出站標【name｜id】，方便多來源 WhatsApp 辨識 | `deco sys` |
 | `PORT` | Railway 通常會自動注入，不用手填 |
 | `NODE_ENV` | `production`（一般自動） |
 

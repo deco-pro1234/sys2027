@@ -1,4 +1,5 @@
 import { ROLE_LABELS } from '@/lib/roles'
+import { prisma } from '@/lib/prisma'
 import { resolveProjectOpsRoute } from '@/lib/whatsapp/ops-routing'
 import { appPath } from '@/lib/app-url'
 import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
@@ -6,6 +7,7 @@ import {
   dispatchWhatsAppReminder,
   listWhatsAppTargetsByRoles,
 } from './dispatch-whatsapp'
+import { withProjectProvenance } from './relation-labels'
 
 type NotifyBody = {
   /** Stable-ish key fragment for ReminderDispatchLog idempotency */
@@ -36,20 +38,28 @@ async function safeRun(label: string, fn: () => Promise<void>) {
   }
 }
 
-/** 項目營運群（項目群 → 大眾群）：排程／日誌。 */
+async function loadProjectLabel(projectId: string | null | undefined) {
+  if (!projectId) return null
+  return prisma.project.findUnique({
+    where: { id: projectId },
+    select: { code: true, title: true },
+  })
+}
+
+/** 項目營運群（項目群 → 大眾群）：排程／日誌。Always include 關聯項目 for multi-project admins. */
 export async function notifyProjectOpsGroup(opts: NotifyBody & { projectId: string }) {
   await safeRun(`ops:${opts.eventKey}`, async () => {
     const route = await resolveProjectOpsRoute(opts.projectId)
     if (route.kind === 'none') return
-    const headline =
-      route.kind === 'default_group'
-        ? `${opts.headline}\n（${route.projectCode} ${route.projectTitle}）`
-        : opts.headline
+    const lines = withProjectProvenance(opts.lines, {
+      code: route.projectCode,
+      title: route.projectTitle,
+    })
     await dispatchWhatsAppReminder({
       idempotencyKey: `event:ops:${opts.eventKey}:${route.address}`,
       eventType: 'CUSTOM',
       targetAddress: route.address,
-      text: buildText({ ...opts, headline }),
+      text: buildText({ ...opts, lines }),
       projectId: opts.projectId,
     })
   })
@@ -60,7 +70,9 @@ export async function notifyFinanceStaff(opts: NotifyBody) {
   await safeRun(`finance:${opts.eventKey}`, async () => {
     const targets = await listWhatsAppTargetsByRoles(['ADMIN', 'FINANCE'])
     if (!targets.length) return
-    const text = buildText(opts)
+    const project = await loadProjectLabel(opts.projectId)
+    const lines = withProjectProvenance(opts.lines, project)
+    const text = buildText({ ...opts, lines })
     await Promise.all(
       targets.map((t) =>
         dispatchWhatsAppReminder({

@@ -92,6 +92,10 @@ export async function updateProjectScheduleItem(
     where: { id: itemId, projectId },
   })
   if (!existing) throw new Error('工作項目不存在')
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { code: true, title: true },
+  })
 
   const data = readScheduleForm(formData)
   await prisma.scheduleItem.update({
@@ -115,11 +119,12 @@ export async function updateProjectScheduleItem(
     actorId: session.userId,
   })
 
+  const label = project ? `${project.code} ${project.title}` : projectId
   enqueueNotify(() =>
     notifyProjectOpsGroup({
       projectId,
       eventKey: `schedule:update:${itemId}:${Date.now()}`,
-      headline: `【排程變更】`,
+      headline: `【排程變更】${label}`,
       lines: [`更新：${scheduleKindLabel(data.kind)} · ${data.title}`],
       linkPath: `/projects/${projectId}`,
       actorName: session.name,
@@ -139,6 +144,10 @@ export async function toggleProjectScheduleComplete(projectId: string, itemId: s
     where: { id: itemId, projectId },
   })
   if (!existing) throw new Error('工作項目不存在')
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { code: true, title: true },
+  })
 
   const completedAt = existing.completedAt ? null : new Date()
   await prisma.scheduleItem.update({
@@ -155,11 +164,12 @@ export async function toggleProjectScheduleComplete(projectId: string, itemId: s
     actorId: session.userId,
   })
 
+  const label = project ? `${project.code} ${project.title}` : projectId
   enqueueNotify(() =>
     notifyProjectOpsGroup({
       projectId,
       eventKey: `schedule:${completedAt ? 'complete' : 'reopen'}:${itemId}:${Date.now()}`,
-      headline: `【排程變更】`,
+      headline: `【排程變更】${label}`,
       lines: [`${completedAt ? '完成' : '重開'}：${existing.title}`],
       linkPath: `/projects/${projectId}`,
       actorName: session.name,

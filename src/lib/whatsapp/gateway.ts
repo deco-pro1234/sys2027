@@ -4,6 +4,8 @@
  * Outbound is text-only. Do not call /v1/agent/*.
  */
 
+import { withGatewaySourceStamp } from '@/lib/whatsapp/gateway-source'
+
 const DEFAULT_BASE = 'https://wa-bot-2424242.up.railway.app'
 
 function baseUrl() {
@@ -65,7 +67,8 @@ export type SendMessageInput = {
 }
 
 export async function sendTextMessage(input: SendMessageInput) {
-  const text = input.text.slice(0, 4000)
+  // Stamp Gateway 管理台 id/name so multi-source WA operators can tell which system replied.
+  const text = withGatewaySourceStamp(input.text, 4000)
   return gatewayFetch('/v1/messages', {
     method: 'POST',
     body: JSON.stringify({

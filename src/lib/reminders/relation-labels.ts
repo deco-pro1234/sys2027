@@ -39,3 +39,18 @@ export function formatRelationLines(opts: {
   if (ent) lines.push(`關聯實體：${ent}`)
   return lines
 }
+
+/**
+ * Ensure project provenance appears as its own line (for multi-project admins).
+ * Skips when `關聯項目：` is already present; does not rely on headline alone.
+ */
+export function withProjectProvenance(
+  lines: string[] | undefined,
+  project: ProjectRef
+): string[] {
+  const existing = lines?.filter(Boolean) ?? []
+  if (existing.some((line) => line.includes('關聯項目：'))) return existing
+  const proj = formatProjectLabel(project)
+  if (!proj) return existing
+  return [`關聯項目：${proj}`, ...existing]
+}
