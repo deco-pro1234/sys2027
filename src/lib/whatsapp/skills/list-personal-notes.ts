@@ -41,7 +41,7 @@ export const listPersonalNotesSkill: WhatsAppSkill = {
             '【個人記事】暫無未完成事項。',
             '新增：M1 標題（可加明天／日期）',
             '',
-            `網頁：${appPath('/personal')}`,
+            `網頁：${appPath('/personal?tab=notes')}`,
           ].join('\n')
         ),
       }
@@ -52,7 +52,7 @@ export const listPersonalNotesSkill: WhatsAppSkill = {
       const due = n.dueAt ? ` · 到期 ${formatHkDate(n.dueAt)}` : ''
       lines.push(`· ${n.title.slice(0, 80)}${due}`)
     }
-    lines.push('', `網頁：${appPath('/personal')}`)
+    lines.push('', `網頁：${appPath('/personal?tab=notes')}`)
 
     return {
       ok: true,

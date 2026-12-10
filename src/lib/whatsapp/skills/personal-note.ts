@@ -1,10 +1,11 @@
 import { appPath } from '@/lib/app-url'
 import { prisma } from '@/lib/prisma'
-import { formatHkDate } from '@/lib/working-days'
+import { formatHkDateTime } from '@/lib/working-days'
 import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
 import { requirePersonalWhatsAppAccess } from '@/lib/whatsapp/personal-access'
 import {
   extractPersonalDueAt,
+  extractRemindBeforeMinutes,
   stripDuePhrasesFromTitle,
 } from '@/lib/whatsapp/personal-fields'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
@@ -19,11 +20,10 @@ export const personalNoteSkill: WhatsAppSkill = {
   requiresConfirm: false,
   helpText: [
     '【個人記事】短代號 M1。例：',
-    '· M1 明天交租',
-    '· 記事 買禮物',
-    '· M1 交保險 2026-12-20',
+    '· M1 明天 15:00 交租 提前1小時',
+    '· 記事 買禮物 2026-12-20 09:30 提前1日',
     '',
-    '有到期日會於當日 WhatsApp 提醒（需開通 WhatsApp）。查列表用 M2。',
+    '可設日期時間＋提前 N 分鐘／小時／日；另可於網頁設「未來 N 天」每日匯報。查列表用 M2。',
   ].join('\n'),
 
   async prepare(actor, analysis: AnalyzeResult) {
@@ -41,10 +41,9 @@ export const personalNoteSkill: WhatsAppSkill = {
         replyText: [
           '【個人記事】',
           '請回標題，例如：',
-          '· M1 明天交租',
-          '· 記事 買禮物',
+          '· M1 明天 15:00 交租 提前1小時',
           '',
-          `網頁：${appPath('/personal')}`,
+          `網頁：${appPath('/personal?tab=notes')}`,
         ].join('\n'),
       }
     }
@@ -53,6 +52,14 @@ export const personalNoteSkill: WhatsAppSkill = {
       ? extractPersonalDueAt(String(fields.dueAt))
       : null
     const dueAt = dueFromField || extractPersonalDueAt(rawTitle)
+    const remindFromField =
+      fields.remindBeforeMinutes != null && String(fields.remindBeforeMinutes).trim() !== ''
+        ? Number(fields.remindBeforeMinutes)
+        : null
+    const remindBeforeMinutes =
+      remindFromField != null && Number.isFinite(remindFromField) && remindFromField >= 0
+        ? Math.round(remindFromField)
+        : extractRemindBeforeMinutes(rawTitle)
     const title = (stripDuePhrasesFromTitle(rawTitle) || rawTitle).slice(0, 200)
 
     await prisma.personalNote.create({
@@ -61,6 +68,7 @@ export const personalNoteSkill: WhatsAppSkill = {
         title,
         body: null,
         dueAt,
+        remindBeforeMinutes: dueAt ? remindBeforeMinutes : null,
       },
     })
 
@@ -70,9 +78,12 @@ export const personalNoteSkill: WhatsAppSkill = {
       replyText: truncateWhatsAppText(
         [
           `【個人記事】已新增：${title.slice(0, 120)}`,
-          dueAt ? `到期：${formatHkDate(dueAt)}（到期日會提醒你）` : null,
+          dueAt ? `到期：${formatHkDateTime(dueAt)}` : null,
+          dueAt && remindBeforeMinutes != null
+            ? `提前提醒：${remindBeforeMinutes >= 1440 ? `${Math.round(remindBeforeMinutes / 1440)} 日` : remindBeforeMinutes >= 60 ? `${Math.round(remindBeforeMinutes / 60)} 小時` : `${remindBeforeMinutes} 分鐘`}前`
+            : null,
           '',
-          `網頁：${appPath('/personal')}`,
+          `網頁：${appPath('/personal?tab=notes')}`,
         ]
           .filter(Boolean)
           .join('\n')

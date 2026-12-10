@@ -17,7 +17,7 @@ export default async function PersonalLayout({
   return (
     <ModulePageGate
       moduleId="personal"
-      blurb="個人記事與私帳為獨立板塊（不入公司財務）。公司開通後，管理員於「用戶」勾選可用座位即可使用。WhatsApp 提醒需另開 WhatsApp 板塊。"
+      blurb="個人域含「記事」與「私帳」兩個分頁（不入公司財務）。公司開通後，管理員於「用戶」勾選可用座位即可使用。WhatsApp 提醒需另開 WhatsApp 板塊。"
     >
       {children}
     </ModulePageGate>

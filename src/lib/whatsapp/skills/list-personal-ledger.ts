@@ -45,7 +45,7 @@ export const listPersonalLedgerSkill: WhatsAppSkill = {
             '【私帳】暫無紀錄。',
             '新增：M3 支出 88 午餐',
             '',
-            `網頁：${appPath('/personal')}`,
+            `網頁：${appPath('/personal?tab=ledger')}`,
           ].join('\n')
         ),
       }
@@ -65,7 +65,7 @@ export const listPersonalLedgerSkill: WhatsAppSkill = {
     lines.push(
       '',
       `本頁小計：收 ${formatHkd(income)}／支 ${formatHkd(expense)}`,
-      `（不入公司財務）網頁：${appPath('/personal')}`
+      `（不入公司財務）網頁：${appPath('/personal?tab=ledger')}`
     )
 
     return {

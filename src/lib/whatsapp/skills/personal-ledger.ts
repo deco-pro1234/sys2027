@@ -99,7 +99,7 @@ export const personalLedgerSkill: WhatsAppSkill = {
           '· M3 支出 88 午餐',
           '· 私帳 收入 5000',
           '',
-          `網頁：${appPath('/personal')}`,
+          `網頁：${appPath('/personal?tab=ledger')}`,
         ].join('\n'),
       }
     }
@@ -125,7 +125,7 @@ export const personalLedgerSkill: WhatsAppSkill = {
           input.note ? `備註：${input.note}` : null,
           `日期：${formatHkDate(input.date)}`,
           '',
-          `（不入公司財務）網頁：${appPath('/personal')}`,
+          `（不入公司財務）網頁：${appPath('/personal?tab=ledger')}`,
         ]
           .filter(Boolean)
           .join('\n')

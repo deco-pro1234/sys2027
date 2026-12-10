@@ -1011,7 +1011,7 @@ export async function runGlobalSearch(
               ]
                 .filter(Boolean)
                 .join(' · '),
-              '/personal',
+              '/personal?tab=notes',
               score
             )
           )
@@ -1056,7 +1056,7 @@ export async function runGlobalSearch(
               ]
                 .filter(Boolean)
                 .join(' · '),
-              '/personal',
+              '/personal?tab=ledger',
               score
             )
           )

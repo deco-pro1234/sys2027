@@ -6,7 +6,10 @@ import { runScheduleDigestPass } from '@/lib/reminders/schedule-digest'
 import { runOpenItemsDigestPass } from '@/lib/reminders/open-items-digest'
 import { runEntityTaskDigestPass } from '@/lib/reminders/entity-task-digest'
 import { runEntityContractDigestPass } from '@/lib/reminders/entity-contract-digest'
-import { runPersonalNoteDigestPass } from '@/lib/reminders/personal-note-digest'
+import {
+  runPersonalAgendaDigestPass,
+  runPersonalNoteRemindPass,
+} from '@/lib/reminders/personal-note-digest'
 
 /**
  * Cron: AR/AP daily DM + finance-changes DM + schedule D-7 group digests + open-items DMs
@@ -47,7 +50,8 @@ export async function POST(request: Request) {
     quotesOn || projectsOn || financeOn ? await runOpenItemsDigestPass() : null
   const entityTasks = entitiesOn ? await runEntityTaskDigestPass() : null
   const entityContracts = entitiesOn ? await runEntityContractDigestPass() : null
-  const personalNotes = personalOn ? await runPersonalNoteDigestPass() : null
+  const personalRemind = personalOn ? await runPersonalNoteRemindPass() : null
+  const personalAgenda = personalOn ? await runPersonalAgendaDigestPass() : null
 
   return NextResponse.json({
     ok: true,
@@ -122,14 +126,24 @@ export async function POST(request: Request) {
           reason: 'reason' in entityContracts ? entityContracts.reason : undefined,
         }
       : { skipped: true, reason: 'entities_module_disabled' },
-    personalNotes: personalNotes
+    personalRemind: personalRemind
       ? {
-          dayKey: personalNotes.dayKey,
-          noteCount: personalNotes.noteCount,
-          count: personalNotes.results.length,
-          results: personalNotes.results,
-          skipped: 'skipped' in personalNotes ? personalNotes.skipped : false,
-          reason: 'reason' in personalNotes ? personalNotes.reason : undefined,
+          advanceCount: 'advanceCount' in personalRemind ? personalRemind.advanceCount : 0,
+          dueCount: 'dueCount' in personalRemind ? personalRemind.dueCount : 0,
+          count: personalRemind.results.length,
+          results: personalRemind.results,
+          skipped: 'skipped' in personalRemind ? personalRemind.skipped : false,
+          reason: 'reason' in personalRemind ? personalRemind.reason : undefined,
+        }
+      : { skipped: true, reason: 'personal_module_disabled' },
+    personalAgenda: personalAgenda
+      ? {
+          dayKey: 'dayKey' in personalAgenda ? personalAgenda.dayKey : '',
+          userCount: 'userCount' in personalAgenda ? personalAgenda.userCount : 0,
+          count: personalAgenda.results.length,
+          results: personalAgenda.results,
+          skipped: 'skipped' in personalAgenda ? personalAgenda.skipped : false,
+          reason: 'reason' in personalAgenda ? personalAgenda.reason : undefined,
         }
       : { skipped: true, reason: 'personal_module_disabled' },
   })

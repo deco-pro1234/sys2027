@@ -5,6 +5,7 @@ import { requireSession } from '@/lib/auth'
 import { requireModule } from '@/lib/modules'
 import { prisma } from '@/lib/prisma'
 import { parseHkDateInput } from '@/lib/hk-date-input'
+import { parseHkDatetimeLocal } from '@/lib/schedule'
 import { canUsePersonalWorkspace } from '@/lib/roles'
 
 async function requirePersonalUser() {
@@ -16,13 +17,30 @@ async function requirePersonalUser() {
   return session
 }
 
+function parseDueAt(formData: FormData): Date | null {
+  const dueRaw = String(formData.get('dueAt') || '').trim()
+  if (!dueRaw) return null
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(dueRaw)) {
+    return parseHkDatetimeLocal(dueRaw.slice(0, 16))
+  }
+  return parseHkDateInput(dueRaw)
+}
+
+function parseRemindBefore(formData: FormData): number | null {
+  const raw = String(formData.get('remindBeforeMinutes') || '').trim()
+  if (!raw) return null
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n < 0) return null
+  return Math.min(60 * 24 * 30, Math.round(n))
+}
+
 export async function createPersonalNote(formData: FormData) {
   const session = await requirePersonalUser()
   const title = String(formData.get('title') || '').trim()
   if (!title) throw new Error('請填寫標題')
   const body = String(formData.get('body') || '').trim() || null
-  const dueRaw = String(formData.get('dueAt') || '').trim()
-  const dueAt = dueRaw ? parseHkDateInput(dueRaw) : null
+  const dueAt = parseDueAt(formData)
+  const remindBeforeMinutes = dueAt ? parseRemindBefore(formData) : null
 
   await prisma.personalNote.create({
     data: {
@@ -30,6 +48,7 @@ export async function createPersonalNote(formData: FormData) {
       title,
       body,
       dueAt,
+      remindBeforeMinutes,
     },
   })
   revalidatePath('/personal')
@@ -51,6 +70,20 @@ export async function completePersonalNote(id: string) {
 export async function deletePersonalNote(id: string) {
   const session = await requirePersonalUser()
   await prisma.personalNote.deleteMany({ where: { id, userId: session.userId } })
+  revalidatePath('/personal')
+}
+
+export async function updatePersonalDigestDays(formData: FormData) {
+  const session = await requirePersonalUser()
+  const raw = String(formData.get('personalDigestDays') || '7').trim()
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n < 0 || n > 90) {
+    throw new Error('匯報天數須為 0–90（0＝關閉每日匯報）')
+  }
+  await prisma.user.update({
+    where: { id: session.userId },
+    data: { personalDigestDays: Math.round(n) },
+  })
   revalidatePath('/personal')
 }
 

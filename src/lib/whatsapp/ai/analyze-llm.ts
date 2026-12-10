@@ -36,7 +36,7 @@ company_finance_report fields: mode(month|year)、month 或 monthOffset、year
 entity_finance_report fields: entityQuery（實體名稱／短碼，可空）、mode(month|year)、month 或 monthOffset、year；空名稱則 missing 含 entityQuery
 list_entity_contacts fields: entityQuery（實體名稱／短碼，可空）；空名稱則 missing 含 entityQuery
 global_search fields: query（關鍵字，可空）；空則 missing 含 query，並應引導開／搜尋頁
-personal_note fields: title（記事標題）、dueAt（可選 YYYY-MM-DD 或明天／今天語意）；空標題則 missing 含 title
+personal_note fields: title（記事標題）、dueAt（可選 YYYY-MM-DD 或 YYYY-MM-DDTHH:mm／明天 15:00）、remindBeforeMinutes（可選，提前分鐘數，如 60／1440）；空標題則 missing 含 title
 personal_ledger fields: type(INCOME|EXPENSE)、amount、category、note、date(YYYY-MM-DD可選)；缺金額則 missing 含 amount
 list_personal_notes / list_personal_ledger / personal_menu / pull_menu / upload_menu / open_ledger_entry / remind_receivables / query_overdue: fields 可空
 open_schedule fields: month 或 monthOffset

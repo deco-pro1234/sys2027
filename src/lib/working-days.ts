@@ -30,6 +30,22 @@ export function formatHkDate(d: Date | string | null | undefined) {
   })
 }
 
+/** Hong Kong date + time (24h). */
+export function formatHkDateTime(d: Date | string | null | undefined) {
+  if (!d) return '—'
+  const date = d instanceof Date ? d : new Date(d)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleString('zh-HK', {
+    timeZone: 'Asia/Hong_Kong',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+}
+
 /** Add N working days (Mon–Fri) from a start date in Asia/Hong_Kong. */
 export function addWorkingDays(from: Date, workingDays: number) {
   const n = Math.max(0, Math.round(workingDays))
