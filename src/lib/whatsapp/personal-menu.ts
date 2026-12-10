@@ -1,11 +1,14 @@
 import type { SessionUser } from '@/lib/auth'
 import { getActiveModuleIds } from '@/lib/modules'
 import { ROLE_LABELS, canUsePersonalWorkspace } from '@/lib/roles'
-import { listSkillsByPillar } from '@/lib/whatsapp/skills/registry'
 import type { WhatsAppIntent } from '@/lib/whatsapp/skills/types'
 import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
-import { WHATSAPP_PILLAR_LABELS } from '@/lib/whatsapp/pillars'
 import { requirePersonalWhatsAppAccess } from '@/lib/whatsapp/personal-access'
+import {
+  blurbForSkills,
+  drillDownHint,
+  listUsableSkills,
+} from '@/lib/whatsapp/help-outline'
 import { appPath } from '@/lib/app-url'
 
 const MENU_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
@@ -17,6 +20,7 @@ const MENU_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
 
 /** Reply when user sends「M」／「個人」— personal domain only (not company P/U). */
 export async function buildPersonalMenuReply(actor: SessionUser) {
+  const activeModules = await getActiveModuleIds()
   const access = await requirePersonalWhatsAppAccess(actor)
   if (!access.ok) {
     return truncateWhatsAppText(
@@ -27,16 +31,13 @@ export async function buildPersonalMenuReply(actor: SessionUser) {
         '',
         access.replyText,
         '',
-        '公事請回「P」（拉取）或「U」（上傳）。',
+        drillDownHint(actor, activeModules, 'M') + '。',
       ].join('\n')
     )
   }
 
-  const meta = WHATSAPP_PILLAR_LABELS.personal
-  const activeModules = await getActiveModuleIds()
-  const skills = listSkillsByPillar(actor, 'personal', activeModules).filter(
-    (s) => s.intent !== 'personal_menu'
-  )
+  const skills = listUsableSkills(actor, 'personal', activeModules)
+  const blurb = blurbForSkills('personal', skills)
 
   const lines = [
     '【個人域 · 記事／私帳】',
@@ -44,9 +45,9 @@ export async function buildPersonalMenuReply(actor: SessionUser) {
     `角色：${ROLE_LABELS[actor.role]}`,
     canUsePersonalWorkspace(actor) ? '座位：已開通' : null,
     '',
-    meta.blurb,
+    blurb || '個人記事／私帳（不入公司財務）。',
     '',
-    '與公事分開：P／U＝公司；M＝個人。請回短代號：',
+    '與公事分開。請回短代號：',
   ]
 
   for (const skill of skills) {
@@ -57,7 +58,11 @@ export async function buildPersonalMenuReply(actor: SessionUser) {
     for (const e of examples) lines.push(`  例：${e}`)
   }
 
-  lines.push('', `網頁：${appPath('/personal')}`, '回「H」看大綱；「P」／「U」公事。')
+  lines.push(
+    '',
+    `網頁：${appPath('/personal')}`,
+    drillDownHint(actor, activeModules, 'M') + '。'
+  )
 
   return truncateWhatsAppText(lines.filter(Boolean).join('\n'))
 }

@@ -1,10 +1,14 @@
 import type { SessionUser } from '@/lib/auth'
 import { getActiveModuleIds } from '@/lib/modules'
-import { ROLE_LABELS, can, canCreateLedger } from '@/lib/roles'
-import { listSkillsByPillar } from '@/lib/whatsapp/skills/registry'
-import type { WhatsAppIntent, WhatsAppSkill } from '@/lib/whatsapp/skills/types'
+import { ROLE_LABELS } from '@/lib/roles'
+import type { WhatsAppIntent } from '@/lib/whatsapp/skills/types'
 import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
-import { PLANNED_WHATSAPP_SKILLS, WHATSAPP_PILLAR_LABELS } from '@/lib/whatsapp/pillars'
+import { PLANNED_WHATSAPP_SKILLS } from '@/lib/whatsapp/pillars'
+import {
+  blurbForSkills,
+  drillDownHint,
+  listUsableSkills,
+} from '@/lib/whatsapp/help-outline'
 
 const MENU_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
   open_ledger_entry: ['U1'],
@@ -13,30 +17,19 @@ const MENU_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
   add_project_update: ['U4 P-xxx 內容…'],
 }
 
-function actorCanUseUploadSkill(actor: SessionUser, skill: WhatsAppSkill) {
-  if (skill.intent === 'upload_menu') return false
-  // Account self-service lives in help (PW), not the upload ops list.
-  if (skill.intent === 'reset_password') return false
-  if (skill.intent === 'open_ledger_entry') return canCreateLedger(actor)
-  if (skill.capability) return can(actor, skill.capability)
-  return true
-}
-
-/** Reply when user sends bare「上傳」／U — list commands they can type next. */
+/** Reply when user sends bare「上傳」／U — only skills this role may use. */
 export async function buildUploadMenuReply(actor: SessionUser) {
-  const meta = WHATSAPP_PILLAR_LABELS.upload
   const activeModules = await getActiveModuleIds()
-  const skills = listSkillsByPillar(actor, 'upload', activeModules).filter((s) =>
-    actorCanUseUploadSkill(actor, s)
-  )
+  const skills = listUsableSkills(actor, 'upload', activeModules)
   const planned = PLANNED_WHATSAPP_SKILLS.filter((p) => p.pillar === 'upload')
+  const blurb = blurbForSkills('upload', skills)
 
   const lines = [
     '【上傳清單】',
     `用戶：${actor.name}`,
     `角色：${ROLE_LABELS[actor.role]}（${actor.role}）`,
     '',
-    meta.blurb,
+    blurb || '依你的權限列出可寫入指令。',
     '',
     '請回短代號：',
   ]
@@ -65,7 +58,7 @@ export async function buildUploadMenuReply(actor: SessionUser) {
     }
   }
 
-  lines.push('', '回「H」看大綱；「P」拉取；「M」個人。')
+  lines.push('', drillDownHint(actor, activeModules, 'U') + '。')
 
   return truncateWhatsAppText(lines.join('\n'))
 }
