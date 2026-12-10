@@ -38,9 +38,9 @@ export async function applyEntitlementPreset(preset: 'finance-only' | 'finance-o
 
   const enabledSet =
     preset === 'all'
-      ? new Set<ModuleId>(['finance', 'quotes', 'projects', 'whatsapp'])
+      ? new Set<ModuleId>(['finance', 'quotes', 'contacts', 'projects', 'whatsapp'])
       : preset === 'finance-ops'
-        ? new Set<ModuleId>(['finance', 'quotes', 'projects'])
+        ? new Set<ModuleId>(['finance', 'quotes', 'contacts', 'projects'])
         : new Set<ModuleId>(['finance'])
 
   for (const def of MODULE_CATALOG) {
@@ -128,6 +128,57 @@ export async function updateModuleEntitlement(formData: FormData) {
   })
 
   invalidateModuleEntitlementCache()
+  revalidatePath('/super')
+  revalidatePath('/')
+}
+
+/** Super storefront: hide unpurchased modules + sales contact blurb + personal seats. */
+export async function updateModuleStorefront(formData: FormData) {
+  await requirePlatformAdmin()
+
+  const hideUnpurchasedModules =
+    String(formData.get('hideUnpurchasedModules') || '') === 'on' ||
+    String(formData.get('hideUnpurchasedModules') || '') === 'true'
+  const moduleSalesMessage = String(formData.get('moduleSalesMessage') || '').trim() || null
+  const seatRaw = String(formData.get('personalSeatLimit') || '').trim()
+  let personalSeatLimit: number | null = null
+  if (seatRaw) {
+    const n = Number(seatRaw)
+    if (!Number.isFinite(n) || n < 1) {
+      throw new Error('個人域座位須為正整數，或留空表示不限')
+    }
+    personalSeatLimit = Math.floor(n)
+  }
+
+  await prisma.companyProfile.upsert({
+    where: { id: 'default' },
+    create: {
+      id: 'default',
+      hideUnpurchasedModules,
+      moduleSalesMessage,
+      personalSeatLimit,
+    },
+    update: {
+      hideUnpurchasedModules,
+      moduleSalesMessage,
+      personalSeatLimit,
+    },
+  })
+
+  await prisma.moduleEntitlementAudit.create({
+    data: {
+      moduleId: 'platform',
+      action: 'STOREFRONT',
+      afterJson: {
+        hideUnpurchasedModules,
+        moduleSalesMessage,
+        personalSeatLimit,
+      },
+      note: '更新櫥窗／銷售訊息／個人域座位',
+      actorId: null,
+    },
+  })
+
   revalidatePath('/super')
   revalidatePath('/')
 }

@@ -15,6 +15,7 @@ export type WhatsAppIntent =
   | 'entity_finance_report'
   | 'list_entity_contacts'
   | 'global_search'
+  | 'personal_note'
   | 'pull_menu'
   | 'upload_menu'
   | 'open_ledger_entry'
@@ -95,6 +96,11 @@ export type IntentFieldsMap = {
     q?: string
     keyword?: string
   }
+  personal_note: {
+    title?: string
+    body?: string
+    query?: string
+  }
   pull_menu: Record<string, never>
   upload_menu: Record<string, never>
   open_ledger_entry: Record<string, never>
@@ -131,6 +137,7 @@ export type IntentFieldsBag = Partial<
     IntentFieldsMap['entity_finance_report'] &
     IntentFieldsMap['list_entity_contacts'] &
     IntentFieldsMap['global_search'] &
+    IntentFieldsMap['personal_note'] &
     IntentFieldsMap['reset_password'] &
     IntentFieldsMap['help']
 >

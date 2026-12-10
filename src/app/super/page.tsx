@@ -11,6 +11,7 @@ import { toHkDateInputValue } from '@/lib/hk-date-input'
 import {
   applyEntitlementPreset,
   updateModuleEntitlement,
+  updateModuleStorefront,
 } from '@/app/actions/super-entitlements'
 import { logoutPlatformAdmin } from '@/app/actions/super-access'
 
@@ -61,6 +62,11 @@ export default async function SuperAdminPage() {
     await applyEntitlementPreset('all')
   }
 
+  async function saveStorefront(formData: FormData) {
+    'use server'
+    await updateModuleStorefront(formData)
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -97,6 +103,57 @@ export default async function SuperAdminPage() {
           {company?.companyName || '（未設定公司名稱）'}
         </div>
         <div className="mt-1 text-zinc-500">平台工作階段：{session.label}</div>
+      </section>
+
+      <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+        <h2 className="text-sm font-semibold text-zinc-900">櫥窗與訂購訊息</h2>
+        <p className="mt-1 text-xs text-zinc-500">
+          隱藏未購板塊時，導航與頁面不會出現（直接網址會回總覽）。關閉隱藏則維持 show+lock
+          櫥窗，並可顯示下方銷售聯絡文案。
+        </p>
+        <form action={saveStorefront} className="mt-3 space-y-3">
+          <label className="flex items-start gap-2 text-sm text-zinc-800">
+            <input
+              type="checkbox"
+              name="hideUnpurchasedModules"
+              value="true"
+              defaultChecked={Boolean(company?.hideUnpurchasedModules)}
+              className="mt-1 h-4 w-4 rounded border-zinc-300"
+            />
+            <span>隱藏未選購／未開通的板塊導航與頁面</span>
+          </label>
+          <div>
+            <label className="mb-1 block text-[11px] font-medium text-zinc-500">
+              訂購／銷售聯絡訊息（未開通鎖定頁顯示）
+            </label>
+            <textarea
+              name="moduleSalesMessage"
+              rows={4}
+              defaultValue={company?.moduleSalesMessage || ''}
+              placeholder={'例如：\n請聯絡 Deco 銷售開通此板塊\nWhatsApp：852xxxxxxxx\n電郵：sales@example.com'}
+              className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-medium text-zinc-500">
+              個人域座位上限（留空＝不限）
+            </label>
+            <input
+              type="number"
+              min={1}
+              name="personalSeatLimit"
+              defaultValue={company?.personalSeatLimit ?? ''}
+              placeholder="例如 5"
+              className="w-full max-w-xs rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white"
+          >
+            儲存櫥窗設定
+          </button>
+        </form>
       </section>
 
       <section className="space-y-2">

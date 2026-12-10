@@ -1,0 +1,88 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { requireSession } from '@/lib/auth'
+import { requireModule } from '@/lib/modules'
+import { prisma } from '@/lib/prisma'
+import { parseHkDateInput } from '@/lib/hk-date-input'
+import { canUsePersonalWorkspace } from '@/lib/roles'
+
+async function requirePersonalUser() {
+  const session = await requireSession()
+  await requireModule('personal')
+  if (!canUsePersonalWorkspace(session)) {
+    throw new Error('未開放個人記事／私帳座位，請聯絡管理員於「用戶」設定勾選')
+  }
+  return session
+}
+
+export async function createPersonalNote(formData: FormData) {
+  const session = await requirePersonalUser()
+  const title = String(formData.get('title') || '').trim()
+  if (!title) throw new Error('請填寫標題')
+  const body = String(formData.get('body') || '').trim() || null
+  const dueRaw = String(formData.get('dueAt') || '').trim()
+  const dueAt = dueRaw ? parseHkDateInput(dueRaw) : null
+
+  await prisma.personalNote.create({
+    data: {
+      userId: session.userId,
+      title,
+      body,
+      dueAt,
+    },
+  })
+  revalidatePath('/personal')
+}
+
+export async function completePersonalNote(id: string) {
+  const session = await requirePersonalUser()
+  const row = await prisma.personalNote.findFirst({
+    where: { id, userId: session.userId },
+  })
+  if (!row) throw new Error('找不到記事')
+  await prisma.personalNote.update({
+    where: { id },
+    data: { completedAt: row.completedAt ? null : new Date() },
+  })
+  revalidatePath('/personal')
+}
+
+export async function deletePersonalNote(id: string) {
+  const session = await requirePersonalUser()
+  await prisma.personalNote.deleteMany({ where: { id, userId: session.userId } })
+  revalidatePath('/personal')
+}
+
+export async function createPersonalLedgerEntry(formData: FormData) {
+  const session = await requirePersonalUser()
+  const typeRaw = String(formData.get('type') || 'EXPENSE').toUpperCase()
+  const type = typeRaw === 'INCOME' ? 'INCOME' : 'EXPENSE'
+  const amount = Number(String(formData.get('amount') || '').replace(/,/g, ''))
+  if (!(amount > 0)) throw new Error('請填寫金額')
+  const category = String(formData.get('category') || '').trim() || null
+  const note = String(formData.get('note') || '').trim() || null
+  const dateRaw = String(formData.get('date') || '').trim()
+  const date = dateRaw ? parseHkDateInput(dateRaw) : new Date()
+  if (!date) throw new Error('日期無效')
+
+  await prisma.personalLedgerEntry.create({
+    data: {
+      userId: session.userId,
+      type,
+      amount,
+      category,
+      note,
+      date,
+    },
+  })
+  revalidatePath('/personal')
+}
+
+export async function deletePersonalLedgerEntry(id: string) {
+  const session = await requirePersonalUser()
+  await prisma.personalLedgerEntry.deleteMany({
+    where: { id, userId: session.userId },
+  })
+  revalidatePath('/personal')
+}

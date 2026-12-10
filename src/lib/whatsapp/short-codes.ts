@@ -115,6 +115,13 @@ function fieldsForIntent(intent: WhatsAppIntent, rest: string): {
         missing: query ? [] : ['query'],
       }
     }
+    case 'personal_note': {
+      const title = t.replace(/^(記事|個人記事)\s*/i, '').trim()
+      return {
+        fields: title ? { title } : {},
+        missing: title ? [] : ['title'],
+      }
+    }
     case 'project_finance_report': {
       const projectCode = extractProjectKey(t)
       return {

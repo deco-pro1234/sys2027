@@ -14,6 +14,7 @@ import { revalidateEntityPaths } from './entities-shared'
 export async function createEntityContact(entityId: string, formData: FormData) {
   const session = await requireSession()
   await requireModule('entities')
+  await requireModule('contacts')
   await assertEntityAccess(session, entityId, 'EDIT')
   requireCapability(session, 'manageContacts')
 

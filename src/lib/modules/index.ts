@@ -19,3 +19,4 @@ export {
   type EntitlementRow,
 } from './entitlements'
 export { isModulePageOpen, requirePlatformAdmin } from './guard'
+export { getModuleStorefront, type ModuleStorefront } from './storefront'

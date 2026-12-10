@@ -102,6 +102,12 @@ export async function isModuleActive(moduleId: ModuleId, now = new Date()) {
   ) {
     return true
   }
+  // Contacts split: if contacts row missing, inherit quotes entitlement until seeded.
+  if (moduleId === 'contacts') {
+    const quotes = state.rows.get('quotes')
+    if (quotes) return rowActive(quotes, now)
+    if (activeFromLegacyBundle(state, now)) return true
+  }
   return false
 }
 
@@ -182,6 +188,23 @@ export async function ensureEntitlementRowsSeeded(actorId?: string | null) {
       startsAt = legacy.startsAt
       endsAt = legacy.endsAt
       note = `由舊 ${LEGACY_QUOTES_OPS_MODULE_ID} 遷移`
+    }
+
+    if (def.id === 'contacts') {
+      const quotes = await prisma.moduleEntitlement.findUnique({
+        where: { moduleId: 'quotes' },
+      })
+      if (quotes) {
+        enabled = quotes.enabled
+        startsAt = quotes.startsAt
+        endsAt = quotes.endsAt
+        note = '由 quotes 繼承（聯絡人分拆）'
+      } else if (legacy) {
+        enabled = legacy.enabled
+        startsAt = legacy.startsAt
+        endsAt = legacy.endsAt
+        note = `由舊 ${LEGACY_QUOTES_OPS_MODULE_ID} 繼承（聯絡人分拆）`
+      }
     }
 
     await prisma.moduleEntitlement.create({

@@ -3,7 +3,7 @@ import './globals.css'
 import AppNav from '@/components/AppNav'
 import SectionTheme from '@/components/SectionTheme'
 import { getSession } from '@/lib/auth'
-import { getActiveModuleIds, type ModuleId } from '@/lib/modules'
+import { getActiveModuleIds, getModuleStorefront, type ModuleId } from '@/lib/modules'
 
 export const metadata: Metadata = {
   title: {
@@ -40,11 +40,22 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
     activeModules = 'all'
   }
 
+  let hideUnpurchasedModules = false
+  try {
+    hideUnpurchasedModules = (await getModuleStorefront()).hideUnpurchasedModules
+  } catch {
+    hideUnpurchasedModules = false
+  }
+
   return (
     <html lang="zh-HK" className="h-full">
       <body className="min-h-full flex flex-col antialiased" data-area="home">
         <SectionTheme />
-        <AppNav user={user} activeModules={activeModules} />
+        <AppNav
+          user={user}
+          activeModules={activeModules}
+          hideUnpurchasedModules={hideUnpurchasedModules}
+        />
         <main className="app-main mx-auto w-full max-w-3xl flex-1 px-3 pb-24 pt-4 sm:px-4 sm:pt-6 md:max-w-5xl md:pb-8">
           {children}
         </main>

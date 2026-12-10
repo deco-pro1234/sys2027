@@ -1,13 +1,9 @@
-import ModuleLockedPanel from '@/components/ModuleLockedPanel'
-import { isModulePageOpen } from '@/lib/modules/guard'
+import ModulePageGate from '@/components/ModulePageGate'
 
 export default async function FinanceLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  if (!(await isModulePageOpen('finance'))) {
-    return <ModuleLockedPanel moduleId="finance" />
-  }
-  return children
+  return <ModulePageGate moduleId="finance">{children}</ModulePageGate>
 }

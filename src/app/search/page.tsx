@@ -12,11 +12,20 @@ export const dynamic = 'force-dynamic'
 const KIND_ORDER: GlobalSearchKind[] = [
   'project',
   'quote',
+  'order',
   'contact',
   'entity',
+  'entity_task',
+  'entity_contract',
   'schedule',
   'change_order',
+  'project_update',
+  'receivable',
+  'payment',
   'ledger',
+  'attachment',
+  'personal_note',
+  'personal_ledger',
 ]
 
 function groupHits(hits: GlobalSearchHit[]) {
@@ -47,7 +56,7 @@ export default async function GlobalSearchPage({
     redirect(`/login?next=${encodeURIComponent(next)}`)
   }
 
-  const hits = query ? await runGlobalSearch(session, query, { take: 50, perKind: 12 }) : []
+  const hits = query ? await runGlobalSearch(session, query, { take: 60, perKind: 10 }) : []
   const groups = groupHits(hits)
 
   return (
@@ -55,7 +64,7 @@ export default async function GlobalSearchPage({
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">全局搜尋</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          搜項目、報價、聯絡人、實體、排程、後加項與 Ledger；點結果直達所在頁。
+          依權限搜系統紀錄：項目、報價／訂單明細、聯絡人、實體事項／合約／文件、排程、後加項、應收／收款、Ledger、附件；若已開通個人座位，亦含個人記事與私人帳。
         </p>
       </div>
 
@@ -64,7 +73,7 @@ export default async function GlobalSearchPage({
           name="q"
           defaultValue={query}
           autoFocus
-          placeholder="編號、名稱、電話、地點…"
+          placeholder="編號、名稱、明細（如地膠）、記事、電話…"
           className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base outline-none focus:border-zinc-900 sm:text-sm"
         />
         <button
@@ -80,22 +89,19 @@ export default async function GlobalSearchPage({
           輸入關鍵字開始搜尋。WhatsApp 可回「P11 關鍵字」取得相同結果連結。
         </p>
       ) : hits.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-zinc-300 bg-white p-6 text-center text-sm text-zinc-500">
-          找不到「{query}」相關結果（或你無權限查看）。
+        <p className="rounded-2xl border border-zinc-200 bg-white p-6 text-center text-sm text-zinc-500">
+          找不到「{query}」（或你無權限查看相關紀錄）。
         </p>
       ) : (
         <div className="space-y-4">
-          <p className="text-xs text-zinc-500">
-            「{query}」· 共 {hits.length} 筆（依相關度排序）
-          </p>
           {groups.map((g) => (
-            <section key={g.kind} className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
-              <h2 className="border-b border-zinc-100 bg-zinc-50 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            <section
+              key={g.kind}
+              className="overflow-hidden rounded-2xl border border-zinc-200 bg-white"
+            >
+              <div className="border-b border-zinc-100 bg-zinc-50 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
                 {g.label}
-                <span className="ml-2 font-normal normal-case tracking-normal text-zinc-400">
-                  {g.items.length}
-                </span>
-              </h2>
+              </div>
               <ul className="divide-y divide-zinc-100">
                 {g.items.map((item) => (
                   <li key={`${item.kind}-${item.id}`}>
@@ -103,9 +109,13 @@ export default async function GlobalSearchPage({
                       href={item.href}
                       className="block px-4 py-3 hover:bg-zinc-50"
                     >
-                      <div className="font-medium text-zinc-900">{item.title}</div>
+                      <div className="text-sm font-medium text-zinc-900">
+                        {item.title}
+                      </div>
                       {item.subtitle ? (
-                        <div className="mt-0.5 text-xs text-zinc-500">{item.subtitle}</div>
+                        <div className="mt-0.5 text-xs text-zinc-500">
+                          {item.subtitle}
+                        </div>
                       ) : null}
                     </Link>
                   </li>

@@ -68,12 +68,18 @@
 | moduleId | 名稱 | 涵蓋表面 |
 |----------|------|----------|
 | `finance` | 恆常收支（基礎） | `/finance/**`、公司報表、應付；**不含** AI／OCR 呼叫本身 |
-| `quotes` | 報價 | `/quotes/**`、`/contacts/**`、接單確認（Order）；**不必然**建項目／應收 |
+| `quotes` | 報價 | `/quotes/**`、接單確認（Order）；**不必然**建項目／應收 |
+| `contacts` | 聯絡人 | `/contacts/**`；全域 `Customer`；報價／實體／應收共用 |
 | `projects` | 項目／工作 | `/projects/**`、`/schedule/**`、後加單、項目應收；可獨立建項目或由訂單晉升 |
 | `whatsapp` | WhatsApp 通道 | `/settings/whatsapp`、inbound、提醒／技能通道 |
 | `ai` | AI（獨立產品） | Ledger／報價等 OCR／Vision、WA 意圖／潤飾、AI 相關設定；**耗 token 的呼叫** |
 | `entities` | 實體 | 代管公司樹、入帳關聯、向上彙總報表、文件／事項／合約 — 見 `ENTITY_HUB_HANDBOOK.md` |
+| `personal` | 個人記事／私帳 | `/personal/**`；`PersonalNote`／`PersonalLedgerEntry`；**不入**公司財務。公司開通後於設定勾選 `canUsePersonal`（可設座位上限） |
 | `platform` | 平台核心 | 登入、用戶、公司資料、`/super`、稽核 — **永遠開啟、不可關** |
+
+**櫥窗（Super）：** `CompanyProfile.hideUnpurchasedModules`＝隱藏未開通導航／頁面；`moduleSalesMessage`＝鎖定頁訂購聯絡文案。預設仍為 show+lock。
+
+**個人域計費：** 公司買 `personal`（＋可選座位）；**唔做**個人獨立購買。WA 提醒／AI 口語仍跟公司 `whatsapp`／`ai`。
 
 **相容：** 舊 `quotes-ops` 列仍可讀；`ensureEntitlementRowsSeeded` 會遷移為 `quotes`＋`projects`。雙開時確認報價＝一步建訂單＋項目；僅開報價時只建訂單。
 
@@ -195,7 +201,9 @@ canUse(feature) =
 | moduleId | 主要表面 |
 |----------|----------|
 | `finance` | `/finance/**`、財務相關 capability 入口 |
-| `quotes` | `/quotes/**`、`/contacts/**` |
+| `quotes` | `/quotes/**` |
+| `contacts` | `/contacts/**` |
+| `personal` | `/personal/**` |
 | `projects` | `/projects/**`、`/schedule/**` |
 | `whatsapp` | `/settings/whatsapp`、inbound、dispatch |
 | `platform` | `/login`、`/settings/company|users`、`/super`、auth |

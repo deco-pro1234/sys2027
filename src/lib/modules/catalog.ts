@@ -1,10 +1,12 @@
 export const MODULE_IDS = [
   'finance',
   'quotes',
+  'contacts',
   'projects',
   'whatsapp',
   'ai',
   'entities',
+  'personal',
 ] as const
 
 export type ModuleId = (typeof MODULE_IDS)[number]
@@ -32,7 +34,12 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
   {
     id: 'quotes',
     label: '報價',
-    description: '報價單、聯絡人、接單確認（訂單）；不必然建立項目或應收',
+    description: '報價單、接單確認（訂單）；不必然建立項目或應收',
+  },
+  {
+    id: 'contacts',
+    label: '聯絡人',
+    description: '全域客戶／聯絡人總表；報價、實體、財務應收共用',
   },
   {
     id: 'projects',
@@ -53,6 +60,12 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     id: 'entities',
     label: '實體',
     description: '代管公司／分支／單元樹：入帳關聯、向上彙總報表、文件、事項、合約',
+    seedEnabled: false,
+  },
+  {
+    id: 'personal',
+    label: '個人記事／私帳',
+    description: '使用者私人記事與私帳（不入公司財務）；公司開通後於設定勾選可用用戶',
     seedEnabled: false,
   },
 ]
@@ -78,11 +91,12 @@ export function moduleForPath(pathname: string): ModuleId | null {
   if (
     pathname === '/quotes' ||
     pathname.startsWith('/quotes/') ||
-    pathname.startsWith('/api/quotes/') ||
-    pathname === '/contacts' ||
-    pathname.startsWith('/contacts/')
+    pathname.startsWith('/api/quotes/')
   ) {
     return 'quotes'
+  }
+  if (pathname === '/contacts' || pathname.startsWith('/contacts/')) {
+    return 'contacts'
   }
   if (
     pathname === '/projects' ||
@@ -112,13 +126,18 @@ export function moduleForPath(pathname: string): ModuleId | null {
   if (pathname === '/entities' || pathname.startsWith('/entities/')) {
     return 'entities'
   }
+  if (pathname === '/personal' || pathname.startsWith('/personal/')) {
+    return 'personal'
+  }
   return null
 }
 
 export function moduleForNavHref(href: string): ModuleId | null {
   if (href === '/finance') return 'finance'
-  if (href === '/quotes' || href === '/contacts') return 'quotes'
+  if (href === '/quotes') return 'quotes'
+  if (href === '/contacts') return 'contacts'
   if (href === '/projects' || href === '/schedule') return 'projects'
   if (href === '/entities') return 'entities'
+  if (href === '/personal') return 'personal'
   return null
 }

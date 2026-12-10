@@ -1,18 +1,30 @@
 import type { SessionUser } from '@/lib/auth'
 import { isEntityStaff } from '@/lib/entities'
+import { buildEntityDetailTabHref } from '@/lib/entity-detail-tabs'
 import { loadEntityForestForUser } from '@/lib/entity-tree'
+import { formatHkd } from '@/lib/money'
 import { isModuleActive } from '@/lib/modules'
 import { prisma } from '@/lib/prisma'
-import { can, canCreateLedger } from '@/lib/roles'
+import { can, canCreateLedger, canUsePersonalWorkspace } from '@/lib/roles'
+import { formatHkDate } from '@/lib/working-days'
 
 export type GlobalSearchKind =
   | 'project'
   | 'quote'
+  | 'order'
   | 'contact'
   | 'entity'
+  | 'entity_task'
+  | 'entity_contract'
   | 'schedule'
   | 'change_order'
+  | 'project_update'
+  | 'receivable'
+  | 'payment'
   | 'ledger'
+  | 'attachment'
+  | 'personal_note'
+  | 'personal_ledger'
 
 export type GlobalSearchHit = {
   id: string
@@ -27,11 +39,20 @@ export type GlobalSearchHit = {
 const KIND_LABEL: Record<GlobalSearchKind, string> = {
   project: '項目',
   quote: '報價',
+  order: '訂單',
   contact: '聯絡人',
   entity: '實體',
+  entity_task: '實體事項',
+  entity_contract: '實體合約',
   schedule: '排程',
   change_order: '後加項',
+  project_update: '項目更新',
+  receivable: '應收',
+  payment: '收款',
   ledger: 'Ledger',
+  attachment: '附件',
+  personal_note: '個人記事',
+  personal_ledger: '私人帳',
 }
 
 export function normalizeSearchQuery(raw: string) {
@@ -53,7 +74,6 @@ export function scoreMatch(query: string, ...haystacks: Array<string | null | un
     else if (s.startsWith(q)) best = Math.max(best, 80)
     else if (s.includes(q)) best = Math.max(best, 55)
   }
-  // Phone-ish: digits only
   const qDigits = q.replace(/\D/g, '')
   if (qDigits.length >= 4) {
     for (const raw of haystacks) {
@@ -64,6 +84,12 @@ export function scoreMatch(query: string, ...haystacks: Array<string | null | un
     }
   }
   return best
+}
+
+function snippet(text: string, max = 48) {
+  const t = String(text || '').trim()
+  if (!t) return ''
+  return t.length > max ? `${t.slice(0, max)}…` : t
 }
 
 function hit(
@@ -92,8 +118,8 @@ function collectEntityIds(
 }
 
 /**
- * Permission-aware global search across projects, quotes, contacts, entities,
- * schedule items, change orders, and ledger (when allowed).
+ * Permission-aware global search across business records the user can see,
+ * plus personal notes / private ledger when the personal module + seat are on.
  * Uses case-insensitive substring match + local ranking (fuzzy-lite).
  */
 export async function runGlobalSearch(
@@ -105,17 +131,35 @@ export async function runGlobalSearch(
   if (query.length < 1) return []
 
   const take = Math.min(Math.max(opts?.take ?? 40, 1), 80)
-  const perKind = Math.min(Math.max(opts?.perKind ?? 12, 1), 30)
+  const perKind = Math.min(Math.max(opts?.perKind ?? 10, 1), 30)
   const hits: GlobalSearchHit[] = []
 
-  const [projectsOn, quotesOn, financeOn, entitiesOn] = await Promise.all([
-    isModuleActive('projects'),
-    isModuleActive('quotes'),
-    isModuleActive('finance'),
-    isModuleActive('entities'),
-  ])
+  const [projectsOn, quotesOn, contactsOn, financeOn, entitiesOn, personalOn] =
+    await Promise.all([
+      isModuleActive('projects'),
+      isModuleActive('quotes'),
+      isModuleActive('contacts'),
+      isModuleActive('finance'),
+      isModuleActive('entities'),
+      isModuleActive('personal'),
+    ])
 
   const tasks: Array<Promise<void>> = []
+
+  let allowedEntityIds: string[] | null = null
+  async function entityScopeIds() {
+    if (allowedEntityIds) return allowedEntityIds
+    if (!entitiesOn || !can(actor, 'viewEntities')) {
+      allowedEntityIds = []
+      return allowedEntityIds
+    }
+    const forest = await loadEntityForestForUser({
+      staff: isEntityStaff(actor),
+      userId: actor.userId,
+    })
+    allowedEntityIds = collectEntityIds(forest)
+    return allowedEntityIds
+  }
 
   if (projectsOn && can(actor, 'viewProjects')) {
     tasks.push(
@@ -216,6 +260,13 @@ export async function runGlobalSearch(
               { number: { contains: query, mode: 'insensitive' } },
               { title: { contains: query, mode: 'insensitive' } },
               { description: { contains: query, mode: 'insensitive' } },
+              {
+                lines: {
+                  some: {
+                    description: { contains: query, mode: 'insensitive' },
+                  },
+                },
+              },
             ],
           },
           take: perKind,
@@ -228,18 +279,106 @@ export async function runGlobalSearch(
             description: true,
             projectId: true,
             project: { select: { code: true } },
+            lines: {
+              where: {
+                description: { contains: query, mode: 'insensitive' },
+              },
+              take: 2,
+              select: { description: true },
+            },
           },
         })
         for (const r of rows) {
-          const score = scoreMatch(query, r.number, r.title, r.description)
+          const lineSnippets = r.lines.map((l) => l.description)
+          const score = scoreMatch(
+            query,
+            r.number,
+            r.title,
+            r.description,
+            ...lineSnippets
+          )
           if (score <= 0) continue
+          const lineHint = lineSnippets[0] ? `明細：${snippet(lineSnippets[0], 40)}` : ''
           hits.push(
             hit(
               'change_order',
               r.id,
               `${r.number} ${r.title}`,
-              [r.project.code, r.status].filter(Boolean).join(' · '),
+              [r.project.code, r.status, lineHint].filter(Boolean).join(' · '),
               `/projects/${r.projectId}?tab=changes`,
+              score
+            )
+          )
+        }
+      })()
+    )
+
+    tasks.push(
+      (async () => {
+        const rows = await prisma.projectUpdate.findMany({
+          where: {
+            body: { contains: query, mode: 'insensitive' },
+          },
+          take: perKind,
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            body: true,
+            projectId: true,
+            project: { select: { code: true, title: true } },
+            author: { select: { name: true } },
+          },
+        })
+        for (const r of rows) {
+          const score = scoreMatch(query, r.body, r.project.code, r.project.title)
+          if (score <= 0) continue
+          hits.push(
+            hit(
+              'project_update',
+              r.id,
+              snippet(r.body, 56) || '項目更新',
+              [r.project.code, r.author?.name].filter(Boolean).join(' · '),
+              `/projects/${r.projectId}`,
+              score
+            )
+          )
+        }
+      })()
+    )
+
+    tasks.push(
+      (async () => {
+        const rows = await prisma.receivable.findMany({
+          where: {
+            OR: [
+              { label: { contains: query, mode: 'insensitive' } },
+              { notes: { contains: query, mode: 'insensitive' } },
+              { project: { code: { contains: query, mode: 'insensitive' } } },
+              { project: { title: { contains: query, mode: 'insensitive' } } },
+            ],
+          },
+          take: perKind,
+          orderBy: { updatedAt: 'desc' },
+          select: {
+            id: true,
+            label: true,
+            notes: true,
+            status: true,
+            amount: true,
+            projectId: true,
+            project: { select: { code: true } },
+          },
+        })
+        for (const r of rows) {
+          const score = scoreMatch(query, r.label, r.notes, r.project.code)
+          if (score <= 0) continue
+          hits.push(
+            hit(
+              'receivable',
+              r.id,
+              r.label,
+              [r.project.code, r.status, formatHkd(r.amount)].filter(Boolean).join(' · '),
+              `/projects/${r.projectId}?tab=receivables`,
               score
             )
           )
@@ -258,6 +397,85 @@ export async function runGlobalSearch(
               { title: { contains: query, mode: 'insensitive' } },
               { location: { contains: query, mode: 'insensitive' } },
               { notes: { contains: query, mode: 'insensitive' } },
+              { terms: { contains: query, mode: 'insensitive' } },
+              { paymentMethod: { contains: query, mode: 'insensitive' } },
+              { customer: { name: { contains: query, mode: 'insensitive' } } },
+              {
+                customer: {
+                  companyName: { contains: query, mode: 'insensitive' },
+                },
+              },
+              {
+                lines: {
+                  some: {
+                    description: { contains: query, mode: 'insensitive' },
+                  },
+                },
+              },
+            ],
+          },
+          take: perKind,
+          orderBy: { updatedAt: 'desc' },
+          select: {
+            id: true,
+            number: true,
+            title: true,
+            status: true,
+            location: true,
+            notes: true,
+            terms: true,
+            paymentMethod: true,
+            customer: { select: { name: true, companyName: true } },
+            lines: {
+              where: {
+                description: { contains: query, mode: 'insensitive' },
+              },
+              take: 3,
+              orderBy: { sortOrder: 'asc' },
+              select: { description: true },
+            },
+          },
+        })
+        for (const r of rows) {
+          const cust = r.customer?.companyName || r.customer?.name || ''
+          const lineSnippets = r.lines.map((l) => l.description)
+          const score = scoreMatch(
+            query,
+            r.number,
+            r.title,
+            r.location,
+            r.notes,
+            r.terms,
+            r.paymentMethod,
+            cust,
+            ...lineSnippets
+          )
+          if (score <= 0) continue
+          const lineHint = lineSnippets[0]
+            ? `明細：${snippet(lineSnippets[0])}`
+            : ''
+          hits.push(
+            hit(
+              'quote',
+              r.id,
+              `${r.number} ${r.title}`,
+              [r.status, cust, r.location, lineHint].filter(Boolean).join(' · '),
+              `/quotes/${r.id}`,
+              score
+            )
+          )
+        }
+      })()
+    )
+
+    tasks.push(
+      (async () => {
+        const rows = await prisma.order.findMany({
+          where: {
+            OR: [
+              { number: { contains: query, mode: 'insensitive' } },
+              { title: { contains: query, mode: 'insensitive' } },
+              { notes: { contains: query, mode: 'insensitive' } },
               { customer: { name: { contains: query, mode: 'insensitive' } } },
               {
                 customer: {
@@ -273,22 +491,28 @@ export async function runGlobalSearch(
             number: true,
             title: true,
             status: true,
-            location: true,
             notes: true,
+            quoteId: true,
+            project: { select: { id: true, code: true } },
             customer: { select: { name: true, companyName: true } },
           },
         })
         for (const r of rows) {
           const cust = r.customer?.companyName || r.customer?.name || ''
-          const score = scoreMatch(query, r.number, r.title, r.location, r.notes, cust)
+          const score = scoreMatch(query, r.number, r.title, r.notes, cust)
           if (score <= 0) continue
+          const href = r.project?.id
+            ? `/projects/${r.project.id}`
+            : r.quoteId
+              ? `/quotes/${r.quoteId}`
+              : '/quotes'
           hits.push(
             hit(
-              'quote',
+              'order',
               r.id,
               `${r.number} ${r.title}`,
-              [r.status, cust, r.location].filter(Boolean).join(' · '),
-              `/quotes/${r.id}`,
+              [r.status, cust, r.project?.code].filter(Boolean).join(' · '),
+              href,
               score
             )
           )
@@ -297,7 +521,7 @@ export async function runGlobalSearch(
     )
   }
 
-  if (can(actor, 'manageContacts')) {
+  if (contactsOn && can(actor, 'manageContacts')) {
     tasks.push(
       (async () => {
         const rows = await prisma.customer.findMany({
@@ -309,6 +533,7 @@ export async function runGlobalSearch(
               { email: { contains: query, mode: 'insensitive' } },
               { address: { contains: query, mode: 'insensitive' } },
               { note: { contains: query, mode: 'insensitive' } },
+              { title: { contains: query, mode: 'insensitive' } },
             ],
           },
           take: perKind,
@@ -332,7 +557,8 @@ export async function runGlobalSearch(
             r.phone,
             r.email,
             r.note,
-            r.address
+            r.address,
+            r.title
           )
           if (score <= 0) continue
           hits.push(
@@ -353,21 +579,20 @@ export async function runGlobalSearch(
   if (entitiesOn && can(actor, 'viewEntities')) {
     tasks.push(
       (async () => {
-        const forest = await loadEntityForestForUser({
-          staff: isEntityStaff(actor),
-          userId: actor.userId,
-        })
-        const allowed = new Set(collectEntityIds(forest))
-        if (!allowed.size && !isEntityStaff(actor)) return
+        const allowed = await entityScopeIds()
+        if (!allowed.length && !isEntityStaff(actor)) return
+
+        const entityFilter =
+          allowed.length > 0
+            ? { id: { in: allowed } }
+            : isEntityStaff(actor)
+              ? {}
+              : { id: '__none__' }
 
         const rows = await prisma.entity.findMany({
           where: {
             AND: [
-              allowed.size
-                ? { id: { in: [...allowed] } }
-                : isEntityStaff(actor)
-                  ? {}
-                  : { id: '__none__' },
+              entityFilter,
               {
                 OR: [
                   { name: { contains: query, mode: 'insensitive' } },
@@ -397,6 +622,121 @@ export async function runGlobalSearch(
         }
       })()
     )
+
+    tasks.push(
+      (async () => {
+        const allowed = await entityScopeIds()
+        if (!allowed.length && !isEntityStaff(actor)) return
+        const entityIdFilter =
+          allowed.length > 0
+            ? { entityId: { in: allowed } }
+            : isEntityStaff(actor)
+              ? {}
+              : { entityId: '__none__' }
+
+        const rows = await prisma.entityTask.findMany({
+          where: {
+            AND: [
+              entityIdFilter,
+              {
+                OR: [
+                  { title: { contains: query, mode: 'insensitive' } },
+                  { content: { contains: query, mode: 'insensitive' } },
+                ],
+              },
+            ],
+          },
+          take: perKind,
+          orderBy: { updatedAt: 'desc' },
+          select: {
+            id: true,
+            title: true,
+            content: true,
+            status: true,
+            entityId: true,
+            entity: { select: { name: true, code: true } },
+          },
+        })
+        for (const r of rows) {
+          const score = scoreMatch(query, r.title, r.content, r.entity.name, r.entity.code)
+          if (score <= 0) continue
+          hits.push(
+            hit(
+              'entity_task',
+              r.id,
+              r.title,
+              [r.entity.code || r.entity.name, r.status, snippet(r.content || '', 36)]
+                .filter(Boolean)
+                .join(' · '),
+              buildEntityDetailTabHref(r.entityId, 'tasks'),
+              score
+            )
+          )
+        }
+      })()
+    )
+
+    tasks.push(
+      (async () => {
+        const allowed = await entityScopeIds()
+        if (!allowed.length && !isEntityStaff(actor)) return
+        const entityIdFilter =
+          allowed.length > 0
+            ? { entityId: { in: allowed } }
+            : isEntityStaff(actor)
+              ? {}
+              : { entityId: '__none__' }
+
+        const rows = await prisma.entityContract.findMany({
+          where: {
+            AND: [
+              entityIdFilter,
+              {
+                OR: [
+                  { title: { contains: query, mode: 'insensitive' } },
+                  { counterparty: { contains: query, mode: 'insensitive' } },
+                  { note: { contains: query, mode: 'insensitive' } },
+                ],
+              },
+            ],
+          },
+          take: perKind,
+          orderBy: { updatedAt: 'desc' },
+          select: {
+            id: true,
+            title: true,
+            counterparty: true,
+            note: true,
+            status: true,
+            entityId: true,
+            entity: { select: { name: true, code: true } },
+          },
+        })
+        for (const r of rows) {
+          const score = scoreMatch(
+            query,
+            r.title,
+            r.counterparty,
+            r.note,
+            r.entity.name,
+            r.entity.code
+          )
+          if (score <= 0) continue
+          hits.push(
+            hit(
+              'entity_contract',
+              r.id,
+              r.title,
+              [r.entity.code || r.entity.name, r.status, r.counterparty]
+                .filter(Boolean)
+                .join(' · '),
+              buildEntityDetailTabHref(r.entityId, 'contracts'),
+              score
+            )
+          )
+        }
+      })()
+    )
   }
 
   if (financeOn && (can(actor, 'viewFinance') || canCreateLedger(actor))) {
@@ -412,6 +752,7 @@ export async function runGlobalSearch(
                   { content: { contains: query, mode: 'insensitive' } },
                   { note: { contains: query, mode: 'insensitive' } },
                   { category: { contains: query, mode: 'insensitive' } },
+                  { paymentMethod: { contains: query, mode: 'insensitive' } },
                 ],
               },
             ],
@@ -425,12 +766,19 @@ export async function runGlobalSearch(
             content: true,
             note: true,
             category: true,
+            paymentMethod: true,
             projectId: true,
             project: { select: { code: true } },
           },
         })
         for (const r of rows) {
-          const score = scoreMatch(query, r.content, r.note, r.category)
+          const score = scoreMatch(
+            query,
+            r.content,
+            r.note,
+            r.category,
+            r.paymentMethod
+          )
           if (score <= 0) continue
           const href = r.projectId
             ? `/projects/${r.projectId}?tab=receivables`
@@ -439,9 +787,276 @@ export async function runGlobalSearch(
             hit(
               'ledger',
               r.id,
-              r.content || r.category || `${r.type} ${r.amount}`,
-              [r.project?.code, r.type, r.category, r.note].filter(Boolean).join(' · '),
+              r.content || r.category || `${r.type} ${formatHkd(r.amount)}`,
+              [r.project?.code, r.type, r.category, r.paymentMethod, r.note]
+                .filter(Boolean)
+                .join(' · '),
               href,
+              score
+            )
+          )
+        }
+      })()
+    )
+
+    if (can(actor, 'viewFinance') || projectsOn) {
+      tasks.push(
+        (async () => {
+          const rows = await prisma.payment.findMany({
+            where: {
+              AND: [
+                { voidedAt: null },
+                {
+                  OR: [
+                    { method: { contains: query, mode: 'insensitive' } },
+                    { note: { contains: query, mode: 'insensitive' } },
+                    {
+                      receivable: {
+                        label: { contains: query, mode: 'insensitive' },
+                      },
+                    },
+                    {
+                      receivable: {
+                        project: {
+                          code: { contains: query, mode: 'insensitive' },
+                        },
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+            take: perKind,
+            orderBy: { paidAt: 'desc' },
+            select: {
+              id: true,
+              amount: true,
+              method: true,
+              note: true,
+              paidAt: true,
+              receivable: {
+                select: {
+                  label: true,
+                  projectId: true,
+                  project: { select: { code: true } },
+                },
+              },
+            },
+          })
+          for (const r of rows) {
+            const score = scoreMatch(
+              query,
+              r.method,
+              r.note,
+              r.receivable.label,
+              r.receivable.project.code
+            )
+            if (score <= 0) continue
+            hits.push(
+              hit(
+                'payment',
+                r.id,
+                `${formatHkd(r.amount)} · ${r.receivable.label}`,
+                [
+                  r.receivable.project.code,
+                  r.method,
+                  formatHkDate(r.paidAt),
+                  r.note,
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+                `/projects/${r.receivable.projectId}?tab=receivables`,
+                score
+              )
+            )
+          }
+        })()
+      )
+    }
+  }
+
+  // Attachments / documents (projects, schedule, ledger, entity docs)
+  if (
+    (projectsOn && can(actor, 'viewProjects')) ||
+    (financeOn && (can(actor, 'viewFinance') || canCreateLedger(actor))) ||
+    (entitiesOn && can(actor, 'viewEntities'))
+  ) {
+    tasks.push(
+      (async () => {
+        const allowed =
+          entitiesOn && can(actor, 'viewEntities') ? await entityScopeIds() : []
+        const orScopes: Array<Record<string, unknown>> = []
+        if (projectsOn && can(actor, 'viewProjects')) {
+          orScopes.push({ projectId: { not: null } })
+          orScopes.push({ scheduleItemId: { not: null } })
+          orScopes.push({ quoteId: { not: null } })
+        }
+        if (financeOn && (can(actor, 'viewFinance') || canCreateLedger(actor))) {
+          orScopes.push({ ledgerEntryId: { not: null } })
+        }
+        if (entitiesOn && can(actor, 'viewEntities')) {
+          if (allowed.length || isEntityStaff(actor)) {
+            orScopes.push(
+              allowed.length
+                ? { entityId: { in: allowed } }
+                : { entityId: { not: null } }
+            )
+          }
+        }
+        if (!orScopes.length) return
+
+        const rows = await prisma.attachment.findMany({
+          where: {
+            AND: [
+              { OR: orScopes },
+              {
+                OR: [
+                  { fileName: { contains: query, mode: 'insensitive' } },
+                  { sourceName: { contains: query, mode: 'insensitive' } },
+                  { note: { contains: query, mode: 'insensitive' } },
+                ],
+              },
+            ],
+          },
+          take: perKind,
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            fileName: true,
+            sourceName: true,
+            note: true,
+            projectId: true,
+            quoteId: true,
+            scheduleItemId: true,
+            ledgerEntryId: true,
+            entityId: true,
+            entityContractId: true,
+            entityTaskId: true,
+            project: { select: { code: true } },
+            entity: { select: { name: true, code: true } },
+          },
+        })
+        for (const r of rows) {
+          const label = r.sourceName || r.fileName || r.note || r.id
+          const score = scoreMatch(query, r.fileName, r.sourceName, r.note)
+          if (score <= 0) continue
+          let href = '/search'
+          if (r.entityId) {
+            href = r.entityContractId
+              ? buildEntityDetailTabHref(r.entityId, 'contracts')
+              : r.entityTaskId
+                ? buildEntityDetailTabHref(r.entityId, 'tasks')
+                : buildEntityDetailTabHref(r.entityId, 'documents')
+          } else if (r.projectId) {
+            href = `/projects/${r.projectId}`
+          } else if (r.quoteId) {
+            href = `/quotes/${r.quoteId}`
+          } else if (r.ledgerEntryId) {
+            href = '/finance'
+          }
+          hits.push(
+            hit(
+              'attachment',
+              r.id,
+              label,
+              [
+                r.project?.code,
+                r.entity?.code || r.entity?.name,
+                snippet(r.note || '', 28),
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              href,
+              score
+            )
+          )
+        }
+      })()
+    )
+  }
+
+  if (personalOn && canUsePersonalWorkspace(actor)) {
+    tasks.push(
+      (async () => {
+        const rows = await prisma.personalNote.findMany({
+          where: {
+            userId: actor.userId,
+            OR: [
+              { title: { contains: query, mode: 'insensitive' } },
+              { body: { contains: query, mode: 'insensitive' } },
+            ],
+          },
+          take: perKind,
+          orderBy: { updatedAt: 'desc' },
+          select: {
+            id: true,
+            title: true,
+            body: true,
+            dueAt: true,
+            completedAt: true,
+          },
+        })
+        for (const r of rows) {
+          const score = scoreMatch(query, r.title, r.body)
+          if (score <= 0) continue
+          hits.push(
+            hit(
+              'personal_note',
+              r.id,
+              r.title,
+              [
+                r.completedAt ? '已完成' : '未完成',
+                r.dueAt ? `到期 ${formatHkDate(r.dueAt)}` : '',
+                snippet(r.body || '', 40),
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              '/personal',
+              score
+            )
+          )
+        }
+      })()
+    )
+
+    tasks.push(
+      (async () => {
+        const rows = await prisma.personalLedgerEntry.findMany({
+          where: {
+            userId: actor.userId,
+            OR: [
+              { category: { contains: query, mode: 'insensitive' } },
+              { note: { contains: query, mode: 'insensitive' } },
+            ],
+          },
+          take: perKind,
+          orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+          select: {
+            id: true,
+            type: true,
+            amount: true,
+            category: true,
+            note: true,
+            date: true,
+          },
+        })
+        for (const r of rows) {
+          const score = scoreMatch(query, r.category, r.note)
+          if (score <= 0) continue
+          hits.push(
+            hit(
+              'personal_ledger',
+              r.id,
+              r.category || `${r.type === 'INCOME' ? '收入' : '支出'} ${formatHkd(r.amount)}`,
+              [
+                r.type === 'INCOME' ? '收入' : '支出',
+                formatHkd(r.amount),
+                formatHkDate(r.date),
+                r.note,
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              '/personal',
               score
             )
           )
@@ -452,7 +1067,9 @@ export async function runGlobalSearch(
 
   await Promise.all(tasks)
 
-  hits.sort((a, b) => b.score - a.score || a.kindLabel.localeCompare(b.kindLabel, 'zh-HK'))
+  hits.sort(
+    (a, b) => b.score - a.score || a.kindLabel.localeCompare(b.kindLabel, 'zh-HK')
+  )
   return hits.slice(0, take)
 }
 
