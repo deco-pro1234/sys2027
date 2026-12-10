@@ -1,12 +1,32 @@
 'use client'
 
-import ProjectFinanceReportDocument from '@/components/ProjectFinanceReportDocument'
+import { useEffect, useState } from 'react'
+import ProjectFinanceReportDocument, {
+  PROJECT_LEDGER_DETAIL_COLS,
+} from '@/components/ProjectFinanceReportDocument'
 import QuoteDomPdfButton from '@/components/QuoteDomPdfButton'
 import PrintButton from '@/components/PrintButton'
+import FinanceReportDetailColPicker from '@/components/FinanceReportDetailColPicker'
 import type { ProjectFinanceReport } from '@/lib/project-finance-report'
+import {
+  DEFAULT_FINANCE_REPORT_DETAIL_COLS,
+  loadFinanceReportDetailCols,
+  type FinanceReportDetailCol,
+} from '@/lib/finance-report-detail-cols'
 
-export default function ProjectFinanceReportLive({ data }: { data: ProjectFinanceReport }) {
+export default function ProjectFinanceReportLive({
+  data,
+}: {
+  data: ProjectFinanceReport
+}) {
   const fileName = `finance-report-${data.project.code}`
+  const [detailCols, setDetailCols] = useState<FinanceReportDetailCol[]>(
+    DEFAULT_FINANCE_REPORT_DETAIL_COLS
+  )
+
+  useEffect(() => {
+    setDetailCols(loadFinanceReportDetailCols())
+  }, [])
 
   return (
     <div className="space-y-3">
@@ -18,7 +38,12 @@ export default function ProjectFinanceReportLive({ data }: { data: ProjectFinanc
         />
         <PrintButton />
       </div>
-      <ProjectFinanceReportDocument data={data} />
+      <FinanceReportDetailColPicker
+        cols={detailCols}
+        onChange={setDetailCols}
+        available={PROJECT_LEDGER_DETAIL_COLS}
+      />
+      <ProjectFinanceReportDocument data={data} detailCols={detailCols} />
     </div>
   )
 }

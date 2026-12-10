@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { assertEntityAccess } from '@/lib/entities'
+import { attachmentContentDisposition } from '@/lib/content-disposition'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -76,11 +77,10 @@ export async function GET(
 
     const mime = attachment.mimeType || parsed.mime || 'application/octet-stream'
     const download = new URL(request.url).searchParams.get('download') === '1'
-    const filename = (
+    const filename =
       attachment.fileName ||
       attachment.sourceName ||
       `attachment-${attachment.id}`
-    ).replace(/[^\w.\u4e00-\u9fff\-]+/g, '_')
 
     const headers = new Headers({
       'Content-Type': mime,
@@ -89,14 +89,12 @@ export async function GET(
       'X-Content-Type-Options': 'nosniff',
     })
     if (download) {
-      headers.set(
-        'Content-Disposition',
-        `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`
-      )
+      headers.set('Content-Disposition', attachmentContentDisposition(filename))
     } else {
+      // inline: ASCII fallback + UTF-8 filename* (same ByteString safety)
       headers.set(
         'Content-Disposition',
-        `inline; filename*=UTF-8''${encodeURIComponent(filename)}`
+        attachmentContentDisposition(filename).replace(/^attachment/, 'inline')
       )
     }
 

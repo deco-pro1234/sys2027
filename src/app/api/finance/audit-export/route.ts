@@ -9,6 +9,7 @@ import {
   buildAuditPackZip,
   type AuditPackScope,
 } from '@/lib/finance-audit-pack'
+import { attachmentContentDisposition } from '@/lib/content-disposition'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -88,7 +89,7 @@ export async function GET(request: Request) {
       status: 200,
       headers: {
         'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="${payload.zipFileName}"`,
+        'Content-Disposition': attachmentContentDisposition(payload.zipFileName),
         'Cache-Control': 'no-store',
       },
     })

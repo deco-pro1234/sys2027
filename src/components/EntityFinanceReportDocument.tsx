@@ -1,5 +1,11 @@
 import { formatHkd } from '@/lib/money'
 import type { EntityFinanceReport } from '@/lib/entities'
+import {
+  DEFAULT_FINANCE_REPORT_DETAIL_COLS,
+  FINANCE_REPORT_DETAIL_COL_LABELS,
+  hasFinanceReportDetailCol,
+  type FinanceReportDetailCol,
+} from '@/lib/finance-report-detail-cols'
 
 function issuedLabel(iso: string) {
   const d = new Date(iso)
@@ -7,11 +13,25 @@ function issuedLabel(iso: string) {
   return d.toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })
 }
 
+const ENTITY_COLS: FinanceReportDetailCol[] = [
+  'date',
+  'type',
+  'category',
+  'content',
+  'note',
+  'project',
+  'amount',
+]
+
 export default function EntityFinanceReportDocument({
   data,
+  detailCols = DEFAULT_FINANCE_REPORT_DETAIL_COLS,
 }: {
   data: EntityFinanceReport
+  detailCols?: FinanceReportDetailCol[]
 }) {
+  const cols = ENTITY_COLS.filter((c) => hasFinanceReportDetailCol(detailCols, c))
+
   return (
     <>
       <style>{`
@@ -118,21 +138,41 @@ export default function EntityFinanceReportDocument({
           <table>
             <thead>
               <tr>
-                <th>日期</th>
-                <th>類型</th>
-                <th>分類</th>
-                <th>備註</th>
-                <th className="right">金額</th>
+                {cols.map((c) => (
+                  <th key={c} className={c === 'amount' ? 'right' : undefined}>
+                    {FINANCE_REPORT_DETAIL_COL_LABELS[c]}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {data.entries.map((e) => (
                 <tr key={e.id}>
-                  <td>{e.dateLabel}</td>
-                  <td>{e.type === 'INCOME' ? '收入' : '支出'}</td>
-                  <td>{e.category || '—'}</td>
-                  <td>{e.note || (e.project ? e.project.code : '—')}</td>
-                  <td className="right">{e.amountLabel}</td>
+                  {cols.map((c) => {
+                    if (c === 'date') return <td key={c}>{e.dateLabel}</td>
+                    if (c === 'type')
+                      return (
+                        <td key={c}>{e.type === 'INCOME' ? '收入' : '支出'}</td>
+                      )
+                    if (c === 'category')
+                      return <td key={c}>{e.category || '—'}</td>
+                    if (c === 'content')
+                      return <td key={c}>{e.content || '—'}</td>
+                    if (c === 'note') return <td key={c}>{e.note || '—'}</td>
+                    if (c === 'project')
+                      return (
+                        <td key={c}>
+                          {e.project
+                            ? `${e.project.code} ${e.project.title}`
+                            : '—'}
+                        </td>
+                      )
+                    return (
+                      <td key={c} className="right">
+                        {e.amountLabel}
+                      </td>
+                    )
+                  })}
                 </tr>
               ))}
             </tbody>
@@ -142,3 +182,5 @@ export default function EntityFinanceReportDocument({
     </>
   )
 }
+
+export { ENTITY_COLS as ENTITY_FINANCE_REPORT_DETAIL_COLS }
