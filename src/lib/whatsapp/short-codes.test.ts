@@ -31,4 +31,15 @@ describe('matchShortCodeIntent', () => {
   it('returns null for plain chat', () => {
     expect(matchShortCodeIntent('今日天氣點')).toBeNull()
   })
+
+  it('maps personal M1–M4 and Chinese aliases', () => {
+    expect(matchShortCodeIntent('個人')?.intent).toBe('personal_menu')
+    expect(matchShortCodeIntent('個人記事 買禮物')?.intent).toBe('personal_note')
+    expect(matchShortCodeIntent('M1 明天交租')?.fields.title).toMatch(/交租/)
+    expect(matchShortCodeIntent('M2')?.intent).toBe('list_personal_notes')
+    const ledger = matchShortCodeIntent('M3 支出 88 午餐')
+    expect(ledger?.intent).toBe('personal_ledger')
+    expect(Number(ledger?.fields.amount)).toBe(88)
+    expect(matchShortCodeIntent('M4')?.intent).toBe('list_personal_ledger')
+  })
 })

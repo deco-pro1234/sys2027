@@ -6,13 +6,14 @@ import { runScheduleDigestPass } from '@/lib/reminders/schedule-digest'
 import { runOpenItemsDigestPass } from '@/lib/reminders/open-items-digest'
 import { runEntityTaskDigestPass } from '@/lib/reminders/entity-task-digest'
 import { runEntityContractDigestPass } from '@/lib/reminders/entity-contract-digest'
+import { runPersonalNoteDigestPass } from '@/lib/reminders/personal-note-digest'
 
 /**
  * Cron: AR/AP daily DM + finance-changes DM + schedule D-7 group digests + open-items DMs
- * + entity-task due digests + entity-contract expiry digests.
+ * + entity-task due digests + entity-contract expiry digests + personal-note due DMs.
  * Protect with CRON_SECRET header: Authorization: Bearer <CRON_SECRET>
  * Skips WhatsApp-delivered digests when whatsapp module is off; skips finance/schedule/
- * entities segments when their modules are off. Does not delete logs.
+ * entities/personal segments when their modules are off. Does not delete logs.
  */
 export async function POST(request: Request) {
   const cronSecret = process.env.CRON_SECRET
@@ -21,13 +22,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
 
-  const [whatsappOn, financeOn, quotesOn, projectsOn, entitiesOn] = await Promise.all([
-    isModuleActive('whatsapp'),
-    isModuleActive('finance'),
-    isModuleActive('quotes'),
-    isModuleActive('projects'),
-    isModuleActive('entities'),
-  ])
+  const [whatsappOn, financeOn, quotesOn, projectsOn, entitiesOn, personalOn] =
+    await Promise.all([
+      isModuleActive('whatsapp'),
+      isModuleActive('finance'),
+      isModuleActive('quotes'),
+      isModuleActive('projects'),
+      isModuleActive('entities'),
+      isModuleActive('personal'),
+    ])
 
   if (!whatsappOn) {
     return NextResponse.json({
@@ -44,6 +47,7 @@ export async function POST(request: Request) {
     quotesOn || projectsOn || financeOn ? await runOpenItemsDigestPass() : null
   const entityTasks = entitiesOn ? await runEntityTaskDigestPass() : null
   const entityContracts = entitiesOn ? await runEntityContractDigestPass() : null
+  const personalNotes = personalOn ? await runPersonalNoteDigestPass() : null
 
   return NextResponse.json({
     ok: true,
@@ -53,6 +57,7 @@ export async function POST(request: Request) {
       quotes: quotesOn,
       projects: projectsOn,
       entities: entitiesOn,
+      personal: personalOn,
     },
     financeArAp: arAp
       ? {
@@ -117,5 +122,15 @@ export async function POST(request: Request) {
           reason: 'reason' in entityContracts ? entityContracts.reason : undefined,
         }
       : { skipped: true, reason: 'entities_module_disabled' },
+    personalNotes: personalNotes
+      ? {
+          dayKey: personalNotes.dayKey,
+          noteCount: personalNotes.noteCount,
+          count: personalNotes.results.length,
+          results: personalNotes.results,
+          skipped: 'skipped' in personalNotes ? personalNotes.skipped : false,
+          reason: 'reason' in personalNotes ? personalNotes.reason : undefined,
+        }
+      : { skipped: true, reason: 'personal_module_disabled' },
   })
 }

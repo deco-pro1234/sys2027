@@ -62,7 +62,7 @@ export async function buildRoleHelpGuide(
         [
           `你好 ${actor.name}。`,
           '',
-          '請直接回「P」或「拉取」，系統會列出短代號（P1、P2…）。',
+          '請直接回「P」或「拉取」，系統會列出公事短代號（P1、P2…）。',
         ].join('\n')
       )
     }
@@ -71,7 +71,16 @@ export async function buildRoleHelpGuide(
         [
           `你好 ${actor.name}。`,
           '',
-          '請直接回「U」或「上傳」，系統會列出短代號（U1、U2…）。',
+          '請直接回「U」或「上傳」，系統會列出公事短代號（U1、U2…）。',
+        ].join('\n')
+      )
+    }
+    if (focus === 'personal_menu') {
+      return truncateWhatsAppText(
+        [
+          `你好 ${actor.name}。`,
+          '',
+          '請直接回「M」或「個人」，系統會列出個人記事／私帳短代號（M1–M4）。',
         ].join('\n')
       )
     }
@@ -100,20 +109,32 @@ export async function buildRoleHelpGuide(
     })
     .slice(0, 3)
 
+  const personalOn = activeModules.has('personal')
+
   return truncateWhatsAppText(
     [
       `你好 ${actor.name}`,
       `角色：${ROLE_LABELS[actor.role]}`,
       phoneLine,
       '',
-      '本助手只處理營運指令（自然句／粵語亦可，AI 會對應短代號；短對話會參考前文）：',
-      '· P（或「拉取」）→ 報表／PDF／通訊錄／搜尋清單（P1–P11）',
+      '本助手處理系統指令（自然句／粵語亦可，AI 會對應短代號；短對話會參考前文）：',
+      '',
+      '【公事】',
+      '· P（或「拉取」）→ 報表／PDF／通訊錄／搜尋（P1–P11）',
       '· 例：睇項目財報 → P2（再補項目編號）',
-      '· U（或「上傳」）→ 入帳／聯絡人／日誌（U1–U4）',
+      '· U（或「上傳」）→ 公司入帳／聯絡人／日誌（U1–U4）',
+      personalOn
+        ? [
+            '',
+            '【個人】（需公司開通＋你的帳號已勾選座位；不入公司財務）',
+            '· M（或「個人」）→ 記事／私帳清單（M1–M4）',
+            '· 例：M1 明天交租；M3 支出 88 午餐；M2／M4 查列表',
+          ].join('\n')
+        : null,
       '· PW（或「重設密碼」）→ 重設你的登入密碼',
       ...(remindLines.length ? ['', '提醒：', ...remindLines] : []),
       '',
-      '不提供閒聊／私人記事。回「H」可再看此提示。',
+      '不提供無關閒聊。公事用 P／U，個人用 M。回「H」可再看此提示。',
     ]
       .filter((x): x is string => Boolean(x))
       .join('\n')

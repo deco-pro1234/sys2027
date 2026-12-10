@@ -15,7 +15,11 @@ export type WhatsAppIntent =
   | 'entity_finance_report'
   | 'list_entity_contacts'
   | 'global_search'
+  | 'personal_menu'
   | 'personal_note'
+  | 'list_personal_notes'
+  | 'personal_ledger'
+  | 'list_personal_ledger'
   | 'pull_menu'
   | 'upload_menu'
   | 'open_ledger_entry'
@@ -96,11 +100,24 @@ export type IntentFieldsMap = {
     q?: string
     keyword?: string
   }
+  personal_menu: Record<string, never>
   personal_note: {
     title?: string
     body?: string
     query?: string
+    dueAt?: string
   }
+  list_personal_notes: Record<string, never>
+  personal_ledger: {
+    type?: 'INCOME' | 'EXPENSE' | string
+    amount?: number | string
+    category?: string
+    note?: string
+    body?: string
+    query?: string
+    date?: string
+  }
+  list_personal_ledger: Record<string, never>
   pull_menu: Record<string, never>
   upload_menu: Record<string, never>
   open_ledger_entry: Record<string, never>
@@ -138,6 +155,7 @@ export type IntentFieldsBag = Partial<
     IntentFieldsMap['list_entity_contacts'] &
     IntentFieldsMap['global_search'] &
     IntentFieldsMap['personal_note'] &
+    IntentFieldsMap['personal_ledger'] &
     IntentFieldsMap['reset_password'] &
     IntentFieldsMap['help']
 >

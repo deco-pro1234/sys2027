@@ -9,6 +9,11 @@ import {
   extractMonthFields,
 } from '@/lib/whatsapp/period-fields'
 import { extractEntityQuery } from '@/lib/whatsapp/resolve-entity'
+import {
+  extractPersonalDueAt,
+  extractPersonalLedgerFields,
+  stripDuePhrasesFromTitle,
+} from '@/lib/whatsapp/personal-fields'
 
 function escapeRegExp(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -116,12 +121,44 @@ function fieldsForIntent(intent: WhatsAppIntent, rest: string): {
       }
     }
     case 'personal_note': {
-      const title = t.replace(/^(記事|個人記事)\s*/i, '').trim()
+      const raw = t.replace(/^(記事|個人記事)\s*/i, '').trim()
+      const dueAt = extractPersonalDueAt(raw)
+      const title = (stripDuePhrasesFromTitle(raw) || raw).trim()
       return {
-        fields: title ? { title } : {},
+        fields: {
+          ...(title ? { title } : {}),
+          ...(dueAt
+            ? {
+                dueAt: dueAt.toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' }),
+              }
+            : {}),
+        },
         missing: title ? [] : ['title'],
       }
     }
+    case 'personal_ledger': {
+      const parsed = extractPersonalLedgerFields(t)
+      return {
+        fields: {
+          type: parsed.type,
+          ...(parsed.amount != null ? { amount: parsed.amount } : {}),
+          ...(parsed.category ? { category: parsed.category } : {}),
+          ...(parsed.note ? { note: parsed.note } : {}),
+          ...(parsed.date
+            ? {
+                date: parsed.date.toLocaleDateString('en-CA', {
+                  timeZone: 'Asia/Hong_Kong',
+                }),
+              }
+            : {}),
+        },
+        missing: parsed.missing,
+      }
+    }
+    case 'list_personal_notes':
+    case 'list_personal_ledger':
+    case 'personal_menu':
+      return { fields: {}, missing: [] }
     case 'project_finance_report': {
       const projectCode = extractProjectKey(t)
       return {

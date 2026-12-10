@@ -42,4 +42,20 @@ describe('heuristicAnalyze', () => {
     expect(heuristicAnalyze('項目清單').intent).toBe('list_projects')
     expect(heuristicAnalyze('查本月應收').intent).toBe('query_receivables')
   })
+
+  it('routes personal domain without confusing company ledger', () => {
+    expect(heuristicAnalyze('個人').intent).toBe('personal_menu')
+    expect(heuristicAnalyze('記事清單').intent).toBe('list_personal_notes')
+    expect(heuristicAnalyze('私帳清單').intent).toBe('list_personal_ledger')
+
+    const note = heuristicAnalyze('記事 明天交租')
+    expect(note.intent).toBe('personal_note')
+    expect(String(note.fields.title || '')).toMatch(/交租/)
+
+    const ledger = heuristicAnalyze('記私帳 支出 88 午餐')
+    expect(ledger.intent).toBe('personal_ledger')
+    expect(Number(ledger.fields.amount)).toBe(88)
+
+    expect(heuristicAnalyze('收支入帳').intent).toBe('open_ledger_entry')
+  })
 })

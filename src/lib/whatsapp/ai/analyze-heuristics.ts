@@ -3,6 +3,11 @@ import {
   extractCompanyPeriodFields,
   extractMonthFields,
 } from '@/lib/whatsapp/period-fields'
+import {
+  extractPersonalDueAt,
+  extractPersonalLedgerFields,
+  stripDuePhrasesFromTitle,
+} from '@/lib/whatsapp/personal-fields'
 import { extractEntityQuery } from '@/lib/whatsapp/resolve-entity'
 import type { AnalyzeResult, WhatsAppIntent } from '../skills/types'
 import {
@@ -112,7 +117,28 @@ export function heuristicAnalyze(text: string): AnalyzeResult {
     /^(上傳|upload|上傳清單|upload\s*menu)\s*$/i.test(t) ||
     /上傳清單|upload\s*list/i.test(t)
 
+  const wantsPersonalMenu =
+    /^(個人|私人|私域|個人域|personal)\s*$/i.test(t) ||
+    /個人清單|私人清單|個人域清單|怎樣用個人|怎樣記事|怎樣私帳/i.test(t)
+
+  const wantsListPersonalNotes =
+    /記事清單|我的記事|個人記事清單|查記事|睇記事|個人待辦|我的待辦/i.test(t)
+
+  const wantsListPersonalLedger =
+    /私帳清單|私人帳清單|查私帳|睇私帳|個人帳清單|私人帳目/i.test(t)
+
+  /** Personal ledger — must beat company「收支入帳／記帳」. */
+  const wantsPersonalLedger =
+    /記\s*私帳|新增\s*私帳|私人記帳|個人記帳|私人帳|個人支出|個人收入/i.test(t) ||
+    (/私帳/.test(t) && /(收入|支出|記|加|新增|\d)/.test(t) && !/清單|查|睇/.test(t))
+
+  const wantsPersonalNote =
+    !wantsListPersonalNotes &&
+    (/個人記事|新增記事|記低|記住|私人記事|個人事項|提醒我/i.test(t) ||
+      (/^記事\s+\S+/i.test(t) && !/清單/.test(t)))
+
   const wantsLedgerLink =
+    !wantsPersonalLedger &&
     /收支入帳|ledger\s*(entry|入帳)|輸入帳目|收入入帳|支出入帳|開.*入帳頁/i.test(t)
 
   const wantsEntityContacts =
@@ -132,11 +158,12 @@ export function heuristicAnalyze(text: string): AnalyzeResult {
     (/新建\s*聯絡人|新增\s*聯絡人|加\s*聯絡人|create\s*contact|新聯絡人/i.test(t) ||
       (/聯絡人/.test(t) && /(公司|電話|email|電郵|備註)/i.test(t)))
 
-  // 「收支入帳」走網頁連結，唔好當「登記收款」。
+  // 「收支入帳」走網頁連結，唔好當「登記收款」；私帳另判。
   const wantsPayment =
     !wantsLedgerLink &&
+    !wantsPersonalLedger &&
     (/登記收款|record\s*payment|記一筆收(?!支)/i.test(t) ||
-      (/入帳|記帳/i.test(t) && /(收款|應收|期數)/i.test(t)))
+      (/入帳|記帳/i.test(t) && /(收款|應收|期數)/i.test(t) && !/私|個人/.test(t)))
   const wantsUpdate = /項目更新|代輸入|寫日誌|project\s*update/i.test(t)
 
   const wantsResetPassword =
@@ -167,6 +194,16 @@ export function heuristicAnalyze(text: string): AnalyzeResult {
       focus = 'pull_menu'
     } else if (wantsUploadMenu || /怎樣上傳|如何上傳|點上傳/.test(t)) {
       focus = 'upload_menu'
+    } else if (wantsPersonalMenu || /怎樣個人|如何個人|點記事|點私帳/.test(t)) {
+      focus = 'personal_menu'
+    } else if (wantsListPersonalNotes) {
+      focus = 'list_personal_notes'
+    } else if (wantsListPersonalLedger) {
+      focus = 'list_personal_ledger'
+    } else if (wantsPersonalLedger) {
+      focus = 'personal_ledger'
+    } else if (wantsPersonalNote) {
+      focus = 'personal_note'
     } else if (wantsLedgerLink || /怎樣收支入帳/.test(t)) {
       focus = 'open_ledger_entry'
     } else if (wantsResetPassword || /怎樣重設密碼|如何重設密碼|點重設密碼/.test(t)) {
@@ -222,6 +259,79 @@ export function heuristicAnalyze(text: string): AnalyzeResult {
       fields: {},
       missing: [],
       notes: 'heuristic_upload_menu',
+    }
+  }
+
+  if (wantsPersonalMenu) {
+    return {
+      intent: 'personal_menu',
+      confidence: 0.95,
+      fields: {},
+      missing: [],
+      notes: 'heuristic_personal_menu',
+    }
+  }
+
+  if (wantsListPersonalNotes) {
+    return {
+      intent: 'list_personal_notes',
+      confidence: 0.93,
+      fields: {},
+      missing: [],
+      notes: 'heuristic_list_personal_notes',
+    }
+  }
+
+  if (wantsListPersonalLedger) {
+    return {
+      intent: 'list_personal_ledger',
+      confidence: 0.93,
+      fields: {},
+      missing: [],
+      notes: 'heuristic_list_personal_ledger',
+    }
+  }
+
+  if (wantsPersonalLedger) {
+    const parsed = extractPersonalLedgerFields(t)
+    return {
+      intent: 'personal_ledger',
+      confidence: parsed.amount ? 0.92 : 0.75,
+      fields: {
+        type: parsed.type,
+        ...(parsed.amount != null ? { amount: parsed.amount } : {}),
+        ...(parsed.category ? { category: parsed.category } : {}),
+        ...(parsed.note ? { note: parsed.note } : {}),
+        ...(parsed.date
+          ? {
+              date: parsed.date.toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' }),
+            }
+          : {}),
+      },
+      missing: parsed.missing,
+      notes: 'heuristic_personal_ledger',
+    }
+  }
+
+  if (wantsPersonalNote) {
+    const raw = t
+      .replace(/^(個人記事|新增記事|私人記事|記事|記低|記住|提醒我)\s*/i, '')
+      .trim()
+    const dueAt = extractPersonalDueAt(t)
+    const title = (stripDuePhrasesFromTitle(raw) || raw).trim()
+    return {
+      intent: 'personal_note',
+      confidence: title ? 0.9 : 0.7,
+      fields: {
+        ...(title ? { title } : {}),
+        ...(dueAt
+          ? {
+              dueAt: dueAt.toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' }),
+            }
+          : {}),
+      },
+      missing: title ? [] : ['title'],
+      notes: 'heuristic_personal_note',
     }
   }
 
