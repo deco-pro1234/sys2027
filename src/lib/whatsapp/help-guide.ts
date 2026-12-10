@@ -1,9 +1,14 @@
 import type { SessionUser } from '@/lib/auth'
 import { getActiveModuleIds, isModuleActive } from '@/lib/modules'
 import { ROLE_LABELS, can } from '@/lib/roles'
-import { getSkill, listSkillsByPillar } from '@/lib/whatsapp/skills/registry'
+import { getSkill } from '@/lib/whatsapp/skills/registry'
 import type { WhatsAppIntent } from '@/lib/whatsapp/skills/types'
 import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
+import {
+  buildHelpCategories,
+  drillDownHint,
+  listUsableSkills,
+} from '@/lib/whatsapp/help-outline'
 
 function maskPhone(digits: string) {
   const d = digits.replace(/\D/g, '')
@@ -12,8 +17,8 @@ function maskPhone(digits: string) {
 }
 
 /**
- * Role-scoped WhatsApp usage guide — keep short.
- * Detail lives in「拉取」／「上傳」menus, not in this card.
+ * Top-level help = short outline of categories this role may use.
+ * Drill down: P / U / M（filtered lists）or skill helpText when focus is set.
  */
 export async function buildHelpReply(
   actor: SessionUser,
@@ -27,6 +32,9 @@ export async function buildRoleHelpGuide(
   actor: SessionUser,
   opts?: { phoneDigits?: string | null; focus?: WhatsAppIntent }
 ) {
+  const activeModules = await getActiveModuleIds()
+  const hint = drillDownHint(actor, activeModules)
+
   const focus = opts?.focus
   if (focus && focus !== 'help' && focus !== 'unknown') {
     const skill = getSkill(focus)
@@ -41,7 +49,7 @@ export async function buildRoleHelpGuide(
           '',
           `你的帳號無權使用「${skill.label}」。`,
           '',
-          '回「P」／「拉取」或「U」／「上傳」查看操作清單。',
+          hint + '。',
         ].join('\n')
       )
     }
@@ -52,38 +60,86 @@ export async function buildRoleHelpGuide(
           '',
           `「${skill.label}」所屬板塊尚未開通或已到期。`,
           '',
-          '回「P」／「U」查看目前可用指令。',
+          '回「H」看你目前可用的大類。',
         ].join('\n')
       )
     }
 
     if (focus === 'pull_menu') {
+      const n = listUsableSkills(actor, 'pull', activeModules).length
+      if (!n) {
+        return truncateWhatsAppText(
+          [
+            `你好 ${actor.name}。`,
+            `角色：${ROLE_LABELS[actor.role]}`,
+            '',
+            '你的角色暫無可用的拉取（查詢）指令。',
+            '',
+            hint + '。',
+          ].join('\n')
+        )
+      }
       return truncateWhatsAppText(
         [
           `你好 ${actor.name}。`,
           '',
-          '請直接回「P」或「拉取」，系統會列出短代號（P1、P2…）。',
+          '拉取（查詢）→ 請直接回「P」。',
+          '只會列出你有權限的短代號，再選一項。',
         ].join('\n')
       )
     }
     if (focus === 'upload_menu') {
+      const n = listUsableSkills(actor, 'upload', activeModules).length
+      if (!n) {
+        return truncateWhatsAppText(
+          [
+            `你好 ${actor.name}。`,
+            `角色：${ROLE_LABELS[actor.role]}`,
+            '',
+            '你的角色暫無可用的上傳（寫入）指令。',
+            '',
+            hint + '。',
+          ].join('\n')
+        )
+      }
       return truncateWhatsAppText(
         [
           `你好 ${actor.name}。`,
           '',
-          '請直接回「U」或「上傳」，系統會列出短代號（U1、U2…）。',
+          '上傳（寫入）→ 請直接回「U」。',
+          '只會列出你有權限的短代號，再選一項。',
+        ].join('\n')
+      )
+    }
+    if (focus === 'personal_menu') {
+      const n = listUsableSkills(actor, 'personal', activeModules).length
+      if (!n) {
+        return truncateWhatsAppText(
+          [
+            `你好 ${actor.name}。`,
+            `角色：${ROLE_LABELS[actor.role]}`,
+            '',
+            '個人域未開放（需公司開通板塊並勾選你的座位）。',
+            '',
+            hint + '。',
+          ].join('\n')
+        )
+      }
+      return truncateWhatsAppText(
+        [
+          `你好 ${actor.name}。`,
+          '',
+          '個人域 → 請直接回「M」。',
+          '只會列出你的記事／私帳短代號。',
         ].join('\n')
       )
     }
 
     const code = skill.shortCodes?.[0]
     return truncateWhatsAppText(
-      [
-        code ? `【${code} ${skill.label}】` : `【${skill.label}】`,
-        skill.helpText,
-        '',
-        '或回「P」／「U」查看操作清單。',
-      ].join('\n')
+      [code ? `【${code} ${skill.label}】` : `【${skill.label}】`, skill.helpText, '', hint + '。'].join(
+        '\n'
+      )
     )
   }
 
@@ -91,31 +147,23 @@ export async function buildRoleHelpGuide(
     ? `核對號碼：${maskPhone(opts.phoneDigits)}`
     : null
 
-  const activeModules = await getActiveModuleIds()
-  const remindSkills = listSkillsByPillar(actor, 'remind', activeModules)
-  const remindLines = remindSkills
-    .map((s) => {
-      const code = s.shortCodes?.[0]
-      return code ? `· ${code}　${s.label}` : `· ${s.label}`
-    })
-    .slice(0, 3)
+  const cats = buildHelpCategories(actor, activeModules)
+  const firstDrill = cats.find((c) => c.code === 'U' || c.code === 'P' || c.code === 'M')
 
-  return truncateWhatsAppText(
-    [
-      `你好 ${actor.name}`,
-      `角色：${ROLE_LABELS[actor.role]}`,
-      phoneLine,
-      '',
-      '本助手只處理營運指令（自然句／粵語亦可，AI 會對應短代號；短對話會參考前文）：',
-      '· P（或「拉取」）→ 報表／PDF／通訊錄／搜尋清單（P1–P11）',
-      '· 例：睇項目財報 → P2（再補項目編號）',
-      '· U（或「上傳」）→ 入帳／聯絡人／日誌（U1–U4）',
-      '· PW（或「重設密碼」）→ 重設你的登入密碼',
-      ...(remindLines.length ? ['', '提醒：', ...remindLines] : []),
-      '',
-      '不提供閒聊／私人記事。回「H」可再看此提示。',
-    ]
-      .filter((x): x is string => Boolean(x))
-      .join('\n')
-  )
+  const lines = [
+    `你好 ${actor.name}`,
+    `角色：${ROLE_LABELS[actor.role]}`,
+    phoneLine,
+    '',
+    '【幫助大綱 · 依你的權限】',
+    '回代號縮窄範圍（自然句／粵語亦可）：',
+    ...cats.map((c) => `· ${c.code}　${c.aliases} — ${c.blurb}`),
+    '',
+    firstDrill
+      ? `例：想睇「${firstDrill.aliases}」全部功能 → 回「${firstDrill.code}」`
+      : null,
+    '不列齊短代號；只顯示你可用的大類。回「H」重看大綱。',
+  ]
+
+  return truncateWhatsAppText(lines.filter((x): x is string => Boolean(x)).join('\n'))
 }

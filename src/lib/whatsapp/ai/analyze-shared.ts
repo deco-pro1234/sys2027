@@ -17,7 +17,11 @@ export const VALID_INTENTS: WhatsAppIntent[] = [
   'entity_finance_report',
   'list_entity_contacts',
   'global_search',
+  'personal_menu',
   'personal_note',
+  'list_personal_notes',
+  'personal_ledger',
+  'list_personal_ledger',
   'pull_menu',
   'upload_menu',
   'open_ledger_entry',
@@ -51,7 +55,7 @@ export function extractGlobalSearchQuery(text: string): string {
     .replace(/\s+/g, ' ')
     .trim()
   // Avoid eating bare short codes / menus
-  if (/^(P11|P|U|H|\?)$/i.test(q)) return ''
+  if (/^(P11|P|U|M|H|\?)$/i.test(q)) return ''
   return q
 }
 

@@ -17,7 +17,11 @@ import { companyFinanceReportSkill } from './company-finance-report'
 import { entityFinanceReportSkill } from './entity-finance-report'
 import { listEntityContactsSkill } from './list-entity-contacts'
 import { globalSearchSkill } from './global-search'
+import { personalMenuSkill } from './personal-menu'
 import { personalNoteSkill } from './personal-note'
+import { listPersonalNotesSkill } from './list-personal-notes'
+import { personalLedgerSkill } from './personal-ledger'
+import { listPersonalLedgerSkill } from './list-personal-ledger'
 import { pullMenuSkill } from './pull-menu'
 import { uploadMenuSkill } from './upload-menu'
 import { openLedgerEntrySkill } from './open-ledger-entry'
@@ -31,6 +35,7 @@ function withModule(skill: WhatsAppSkill, moduleId: ModuleId | null): WhatsAppSk
 const skills: WhatsAppSkill[] = [
   withModule(pullMenuSkill, null),
   withModule(uploadMenuSkill, null),
+  withModule(personalMenuSkill, 'personal'),
   withModule(remindReceivablesSkill, 'finance'),
   withModule(queryReceivablesSkill, 'finance'),
   withModule(queryOverdueSkill, 'finance'),
@@ -48,6 +53,9 @@ const skills: WhatsAppSkill[] = [
   withModule(recordPaymentSkill, 'finance'),
   withModule(addProjectUpdateSkill, 'projects'),
   withModule(personalNoteSkill, 'personal'),
+  withModule(listPersonalNotesSkill, 'personal'),
+  withModule(personalLedgerSkill, 'personal'),
+  withModule(listPersonalLedgerSkill, 'personal'),
   withModule(resetPasswordSkill, null),
 ]
 

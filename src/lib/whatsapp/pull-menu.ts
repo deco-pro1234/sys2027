@@ -1,10 +1,14 @@
 import type { SessionUser } from '@/lib/auth'
 import { getActiveModuleIds } from '@/lib/modules'
-import { ROLE_LABELS, can } from '@/lib/roles'
-import { listSkillsByPillar } from '@/lib/whatsapp/skills/registry'
-import type { WhatsAppIntent, WhatsAppSkill } from '@/lib/whatsapp/skills/types'
+import { ROLE_LABELS } from '@/lib/roles'
+import type { WhatsAppIntent } from '@/lib/whatsapp/skills/types'
 import { truncateWhatsAppText } from '@/lib/whatsapp/format-receivables-text'
-import { PLANNED_WHATSAPP_SKILLS, WHATSAPP_PILLAR_LABELS } from '@/lib/whatsapp/pillars'
+import { PLANNED_WHATSAPP_SKILLS } from '@/lib/whatsapp/pillars'
+import {
+  blurbForSkills,
+  drillDownHint,
+  listUsableSkills,
+} from '@/lib/whatsapp/help-outline'
 
 const MENU_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
   company_finance_report: ['P1', 'P1 本月'],
@@ -20,27 +24,19 @@ const MENU_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
   global_search: ['P11 ABC', '搜尋 九龍'],
 }
 
-function actorCanUsePullSkill(actor: SessionUser, skill: WhatsAppSkill) {
-  if (skill.intent === 'pull_menu') return false
-  if (skill.capability) return can(actor, skill.capability)
-  return true
-}
-
-/** Reply when user sends bare「拉取」／「報表」／P — list commands they can type next. */
+/** Reply when user sends bare「拉取」／「報表」／P — only skills this role may use. */
 export async function buildPullMenuReply(actor: SessionUser) {
-  const meta = WHATSAPP_PILLAR_LABELS.pull
   const activeModules = await getActiveModuleIds()
-  const skills = listSkillsByPillar(actor, 'pull', activeModules).filter((s) =>
-    actorCanUsePullSkill(actor, s)
-  )
+  const skills = listUsableSkills(actor, 'pull', activeModules)
   const planned = PLANNED_WHATSAPP_SKILLS.filter((p) => p.pillar === 'pull')
+  const blurb = blurbForSkills('pull', skills)
 
   const lines = [
     '【拉取清單】',
     `用戶：${actor.name}`,
     `角色：${ROLE_LABELS[actor.role]}（${actor.role}）`,
     '',
-    meta.blurb,
+    blurb || '依你的權限列出可查詢指令。',
     '',
     '請回短代號（可加參數）：',
   ]
@@ -65,7 +61,7 @@ export async function buildPullMenuReply(actor: SessionUser) {
     }
   }
 
-  lines.push('', '回「H」或「幫助」查看提示。')
+  lines.push('', drillDownHint(actor, activeModules, 'P') + '。')
 
   return truncateWhatsAppText(lines.join('\n'))
 }

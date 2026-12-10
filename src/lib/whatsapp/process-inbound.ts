@@ -161,7 +161,7 @@ async function handleCancel(actor: SessionUser, address: string, eventId: string
 /**
  * After HMAC + dedupe store: resolve actor (whitelist + role),
  * run heuristic (optional LLM) intent, enforce capability.
- * Three pillars: remind / pull / upload — pulls reply immediately;
+ * Pillars: remind / pull / upload / personal — pulls & personal queries reply immediately;
  * upload_menu / open_ledger_entry reply with menu or web links;
  * other remind + upload writes still use confirm-before-write.
  */
@@ -246,7 +246,7 @@ export async function processInboundEvent(payload: InboundPayload) {
     const replyText =
       analysis.intent === 'unknown'
         ? [
-            '未能對應系統指令（本助手只處理營運指令，不提供閒聊／私人記事）。',
+            '未能對應系統指令。回「H」看大綱，再回「P」／「U」／「M」縮窄；不提供無關閒聊。',
             '',
             guide,
           ].join('\n')
