@@ -158,10 +158,11 @@ export default function EntityContractsPanel({
           className="mt-3 space-y-3 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/80 p-3"
           onSubmit={(e) => {
             e.preventDefault()
-            const fd = new FormData(e.currentTarget)
+            const form = e.currentTarget
+            const fd = new FormData(form)
             run(async () => {
               await createEntityContract(entityId, fd)
-              e.currentTarget.reset()
+              form.reset()
               setCreateDraft({
                 title: '',
                 counterparty: '',
