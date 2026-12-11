@@ -1,4 +1,4 @@
-import { formatHkd } from '@/lib/money'
+import { formatHkd, formatMoney } from '@/lib/money'
 import type { EntityFinanceReport } from '@/lib/entities'
 import {
   DEFAULT_FINANCE_REPORT_DETAIL_COLS,
@@ -20,6 +20,8 @@ const ENTITY_COLS: FinanceReportDetailCol[] = [
   'content',
   'note',
   'project',
+  'currency',
+  'fundPool',
   'amount',
 ]
 
@@ -186,9 +188,13 @@ export default function EntityFinanceReportDocument({
                             : '—'}
                         </td>
                       )
+                    if (c === 'currency')
+                      return <td key={c}>{e.currency || 'HKD'}</td>
+                    if (c === 'fundPool')
+                      return <td key={c}>{e.fundPool || '—'}</td>
                     return (
                       <td key={c} className="right">
-                        {e.amountLabel}
+                        {formatMoney(e.amount, e.currency || 'HKD')}
                       </td>
                     )
                   })}

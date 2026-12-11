@@ -6,7 +6,7 @@ import {
   deletePersonalLedgerEntry,
   updatePersonalLedgerEntry,
 } from '@/app/actions/personal'
-import { formatHkd } from '@/lib/money'
+import { formatMoney } from '@/lib/money'
 
 export type PersonalLedgerListItem = {
   id: string
@@ -48,7 +48,8 @@ function LedgerRow({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="font-medium text-zinc-900">
-              {entry.type === 'INCOME' ? '收入' : '支出'} {formatHkd(entry.amount)}
+              {entry.type === 'INCOME' ? '收入' : '支出'}{' '}
+              {formatMoney(entry.amount, entry.currency || 'HKD')}
               <span className="ml-1 text-xs font-semibold text-zinc-500">
                 {entry.currency || 'HKD'}
               </span>
@@ -173,7 +174,7 @@ function LedgerRow({
               onClick={() => {
                 if (
                   !confirm(
-                    `刪除這筆${entry.type === 'INCOME' ? '收入' : '支出'} ${formatHkd(entry.amount)}？`
+                    `刪除這筆${entry.type === 'INCOME' ? '收入' : '支出'} ${formatMoney(entry.amount, entry.currency || 'HKD')}？`
                   )
                 ) {
                   return

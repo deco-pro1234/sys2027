@@ -134,6 +134,11 @@ export default async function ProjectDetailPage({
   const incomeCategoryTree = resolveLedgerCategoryTree('INCOME', company)
   const expenseCategoryTree = resolveLedgerCategoryTree('EXPENSE', company)
   const paymentMethodOptions = resolveLedgerPaymentMethods(company)
+  const { resolveLedgerFundPools } = await import('@/lib/ledger-fund-pools')
+  const { resolveCompanyCurrencies } = await import('@/lib/currency')
+  const fundPoolOptions = resolveLedgerFundPools(company)
+  const multiCurrencyOn = await isModuleActive('multi-currency')
+  const { baseCurrency, allowed: currencyOptions } = resolveCompanyCurrencies(company)
   const audit = await prisma.auditEvent.findMany({
     where: { projectId: project.id },
     orderBy: { createdAt: 'desc' },
@@ -351,7 +356,11 @@ export default async function ProjectDetailPage({
           )}
           aiModuleActive={aiModuleActive}
           paymentMethodOptions={paymentMethodOptions}
+          fundPoolOptions={fundPoolOptions}
           entityLedgerOptions={entityLedgerOptions}
+          multiCurrencyOn={multiCurrencyOn}
+          currencyOptions={currencyOptions}
+          baseCurrency={baseCurrency}
         />
       ) : null}
 
@@ -434,7 +443,11 @@ export default async function ProjectDetailPage({
           projectPayableTotal={projectPayableTotal}
           aiModuleActive={aiModuleActive}
           paymentMethodOptions={paymentMethodOptions}
+          fundPoolOptions={fundPoolOptions}
           entityLedgerOptions={entityLedgerOptions}
+          multiCurrencyOn={multiCurrencyOn}
+          currencyOptions={currencyOptions}
+          baseCurrency={baseCurrency}
           canManageFinance={canManageFinance}
           receivables={project.receivables.map((r) => ({
             id: r.id,

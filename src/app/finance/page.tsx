@@ -14,6 +14,7 @@ import FinanceReceivablesMonth from '@/components/FinanceReceivablesMonth'
 import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
 import FinancePayablesPanel from '@/components/FinancePayablesPanel'
 import FinanceTabNav from '@/components/FinanceTabNav'
+import FinanceCurrencyFilter from '@/components/FinanceCurrencyFilter'
 import FinanceCategorySettingsForm from '@/components/FinanceCategorySettingsForm'
 import FinancePaymentMethodSettingsForm from '@/components/FinancePaymentMethodSettingsForm'
 import FinanceFundPoolSettingsForm from '@/components/FinanceFundPoolSettingsForm'
@@ -176,6 +177,8 @@ export default async function FinancePage({
     category: string
     content: string | null
     amount: number
+    currency: string
+    fundPool: string | null
     active: boolean
     cadence: string
     nextDueLabel: string
@@ -461,6 +464,8 @@ export default async function FinancePage({
           category: r.category,
           content: r.content,
           amount: r.amount,
+          currency: r.currency || 'HKD',
+          fundPool: r.fundPool ?? null,
           active: r.active,
           cadence: formatRecurringCadence(r.intervalUnit, r.intervalCount),
           nextDueLabel: formatHkDate(r.nextDueDate),
@@ -720,6 +725,7 @@ export default async function FinancePage({
             active={activeTab}
             tabs={allowedTabs}
             month={monthValue}
+            currency={currencyFilter}
             counts={tabCounts}
           />
 
@@ -761,51 +767,71 @@ export default async function FinancePage({
           ) : null}
 
           {activeTab === 'income' ? (
-            <FinanceLedgerPanel
-              canManage={canManage}
-              projects={projectOptions}
-              incomeCategoryTree={incomeCategoryTree}
-              expenseCategoryTree={expenseCategoryTree}
-              entries={ledgerRows}
-              projectIncome={projectIncome}
-              projectExpense={projectExpense}
-              companyIncome={companyIncome}
-              companyExpense={companyExpense}
-              showSummaryCards={false}
-              entryType="INCOME"
-              aiModuleActive={aiModuleActive}
-              paymentMethodOptions={paymentMethodOptions}
-              fundPoolOptions={fundPoolOptions}
-              entityOptions={entityLedgerOptions}
-              multiCurrencyOn={multiCurrencyOn}
-              currencyOptions={currencyOptions}
-              baseCurrency={baseCurrency}
-              defaultCurrency={currencyFilter || baseCurrency}
-            />
+            <div className="space-y-3">
+              {multiCurrencyOn ? (
+                <FinanceCurrencyFilter
+                  tab="income"
+                  month={monthValue}
+                  currencies={currencyOptions}
+                  active={currencyFilter}
+                />
+              ) : null}
+              <FinanceLedgerPanel
+                canManage={canManage}
+                projects={projectOptions}
+                incomeCategoryTree={incomeCategoryTree}
+                expenseCategoryTree={expenseCategoryTree}
+                entries={ledgerRows}
+                projectIncome={projectIncome}
+                projectExpense={projectExpense}
+                companyIncome={companyIncome}
+                companyExpense={companyExpense}
+                showSummaryCards={false}
+                entryType="INCOME"
+                aiModuleActive={aiModuleActive}
+                paymentMethodOptions={paymentMethodOptions}
+                fundPoolOptions={fundPoolOptions}
+                entityOptions={entityLedgerOptions}
+                multiCurrencyOn={multiCurrencyOn}
+                currencyOptions={currencyOptions}
+                baseCurrency={baseCurrency}
+                defaultCurrency={currencyFilter || baseCurrency}
+              />
+            </div>
           ) : null}
 
           {activeTab === 'expense' ? (
-            <FinanceLedgerPanel
-              canManage={canManage}
-              projects={projectOptions}
-              incomeCategoryTree={incomeCategoryTree}
-              expenseCategoryTree={expenseCategoryTree}
-              entries={ledgerRows}
-              projectIncome={projectIncome}
-              projectExpense={projectExpense}
-              companyIncome={companyIncome}
-              companyExpense={companyExpense}
-              showSummaryCards={false}
-              entryType="EXPENSE"
-              aiModuleActive={aiModuleActive}
-              paymentMethodOptions={paymentMethodOptions}
-              fundPoolOptions={fundPoolOptions}
-              entityOptions={entityLedgerOptions}
-              multiCurrencyOn={multiCurrencyOn}
-              currencyOptions={currencyOptions}
-              baseCurrency={baseCurrency}
-              defaultCurrency={currencyFilter || baseCurrency}
-            />
+            <div className="space-y-3">
+              {multiCurrencyOn ? (
+                <FinanceCurrencyFilter
+                  tab="expense"
+                  month={monthValue}
+                  currencies={currencyOptions}
+                  active={currencyFilter}
+                />
+              ) : null}
+              <FinanceLedgerPanel
+                canManage={canManage}
+                projects={projectOptions}
+                incomeCategoryTree={incomeCategoryTree}
+                expenseCategoryTree={expenseCategoryTree}
+                entries={ledgerRows}
+                projectIncome={projectIncome}
+                projectExpense={projectExpense}
+                companyIncome={companyIncome}
+                companyExpense={companyExpense}
+                showSummaryCards={false}
+                entryType="EXPENSE"
+                aiModuleActive={aiModuleActive}
+                paymentMethodOptions={paymentMethodOptions}
+                fundPoolOptions={fundPoolOptions}
+                entityOptions={entityLedgerOptions}
+                multiCurrencyOn={multiCurrencyOn}
+                currencyOptions={currencyOptions}
+                baseCurrency={baseCurrency}
+                defaultCurrency={currencyFilter || baseCurrency}
+              />
+            </div>
           ) : null}
 
           {activeTab === 'receivables' && canViewFinance ? (
@@ -824,6 +850,7 @@ export default async function FinancePage({
                 overdueTotal={overdueTotal}
                 prevMonth={monthInputValue(prev.year, prev.month)}
                 nextMonth={monthInputValue(next.year, next.month)}
+                currency={currencyFilter}
               />
               <p className="text-xs text-zinc-500">
                 按項目看餘款。登記收款或 Ledger「應收收款」都會入現金帳並沖期數。
@@ -849,9 +876,13 @@ export default async function FinancePage({
               incomeCategoryTree={incomeCategoryTree}
               expenseCategoryTree={expenseCategoryTree}
               paymentMethodOptions={paymentMethodOptions}
+              fundPoolOptions={fundPoolOptions}
               dueItems={recurringDue}
               rules={recurringRules}
               entityOptions={entityLedgerOptions}
+              multiCurrencyOn={multiCurrencyOn}
+              currencyOptions={currencyOptions}
+              baseCurrency={baseCurrency}
             />
           ) : null}
 

@@ -1,17 +1,20 @@
-import { formatHkd } from '@/lib/money'
+import { formatMoney } from '@/lib/money'
 
 export type PersonalLedgerPrintData = {
   userName: string
   periodLabel: string
   typeLabel: string
   issuedAtIso: string
+  /** Totals in company base currency. */
   incomeTotal: number
   expenseTotal: number
+  baseCurrency?: string
   rows: Array<{
     id: string
     typeLabel: string
     dateLabel: string
     amount: number
+    currency: string
     category: string
     note: string
   }>
@@ -72,9 +75,19 @@ export default function PersonalLedgerDocument({
           （個人私帳 · 不屬公司財務）
         </div>
         <div className="sum">
-          <div>收入合計 {formatHkd(data.incomeTotal)}</div>
-          <div>支出合計 {formatHkd(data.expenseTotal)}</div>
-          <div>淨額 {formatHkd(data.incomeTotal - data.expenseTotal)}</div>
+          <div>
+            收入合計 {formatMoney(data.incomeTotal, data.baseCurrency || 'HKD')}
+          </div>
+          <div>
+            支出合計 {formatMoney(data.expenseTotal, data.baseCurrency || 'HKD')}
+          </div>
+          <div>
+            淨額{' '}
+            {formatMoney(
+              data.incomeTotal - data.expenseTotal,
+              data.baseCurrency || 'HKD'
+            )}
+          </div>
           <div>筆數 {data.rows.length}</div>
         </div>
         {data.rows.length === 0 ? (
@@ -86,6 +99,7 @@ export default function PersonalLedgerDocument({
                 <th>日期</th>
                 <th>類型</th>
                 <th>分類</th>
+                <th>幣種</th>
                 <th>備註</th>
                 <th className="right">金額</th>
               </tr>
@@ -96,8 +110,11 @@ export default function PersonalLedgerDocument({
                   <td>{r.dateLabel}</td>
                   <td>{r.typeLabel}</td>
                   <td>{r.category || '—'}</td>
+                  <td>{r.currency || 'HKD'}</td>
                   <td>{r.note || '—'}</td>
-                  <td className="right">{formatHkd(r.amount)}</td>
+                  <td className="right">
+                    {formatMoney(r.amount, r.currency || 'HKD')}
+                  </td>
                 </tr>
               ))}
             </tbody>

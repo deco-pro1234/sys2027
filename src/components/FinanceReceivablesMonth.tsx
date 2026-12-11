@@ -19,6 +19,7 @@ export default function FinanceReceivablesMonth({
   overdueTotal,
   prevMonth,
   nextMonth,
+  currency,
 }: {
   monthValue: string
   monthLabel: string
@@ -28,8 +29,11 @@ export default function FinanceReceivablesMonth({
   overdueTotal: number
   prevMonth: string
   nextMonth: string
+  /** Preserve multi-currency chip across month navigation. */
+  currency?: string | null
 }) {
   const router = useRouter()
+  const currencyQs = currency ? `&currency=${encodeURIComponent(currency)}` : ''
 
   return (
     <section className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-4">
@@ -43,7 +47,7 @@ export default function FinanceReceivablesMonth({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={`/finance?tab=receivables&month=${prevMonth}`}
+            href={`/finance?tab=receivables&month=${prevMonth}${currencyQs}`}
             className="rounded-lg bg-zinc-100 px-2.5 py-1.5 text-xs font-semibold text-zinc-800"
           >
             ← 上月
@@ -53,12 +57,14 @@ export default function FinanceReceivablesMonth({
             value={monthValue}
             onChange={(e) => {
               const v = e.target.value
-              if (v) router.push(`/finance?tab=receivables&month=${v}`)
+              if (v) {
+                router.push(`/finance?tab=receivables&month=${v}${currencyQs}`)
+              }
             }}
             className="rounded-xl border border-zinc-200 px-3 py-1.5 text-sm"
           />
           <Link
-            href={`/finance?tab=receivables&month=${nextMonth}`}
+            href={`/finance?tab=receivables&month=${nextMonth}${currencyQs}`}
             className="rounded-lg bg-zinc-100 px-2.5 py-1.5 text-xs font-semibold text-zinc-800"
           >
             下月 →

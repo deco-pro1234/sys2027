@@ -5,6 +5,8 @@ export type FinanceReportDetailCol =
   | 'content'
   | 'note'
   | 'project'
+  | 'currency'
+  | 'fundPool'
   | 'paymentMethod'
   | 'amount'
 
@@ -15,6 +17,8 @@ export const FINANCE_REPORT_DETAIL_COL_LABELS: Record<FinanceReportDetailCol, st
   content: '內容',
   note: '備註',
   project: '項目',
+  currency: '幣種',
+  fundPool: '資金池',
   paymentMethod: '付款方式',
   amount: '金額',
 }
@@ -26,6 +30,8 @@ export const DEFAULT_FINANCE_REPORT_DETAIL_COLS: FinanceReportDetailCol[] = [
   'content',
   'note',
   'project',
+  'currency',
+  'fundPool',
   'paymentMethod',
   'amount',
 ]

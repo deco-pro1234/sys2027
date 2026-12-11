@@ -165,6 +165,9 @@ export type DueRecurringRow = {
   id: string
   dueDateLabel: string
   amount: number
+  currency: string
+  fxRate: number | null
+  fundPool: string | null
   status: RecurringOccurrenceStatus
   type: 'INCOME' | 'EXPENSE'
   category: string
@@ -220,6 +223,9 @@ export async function listDueRecurringOccurrences(opts?: { includePostedDays?: n
       id: row.id,
       dueDateLabel: formatHkDate(row.dueDate),
       amount: row.amount,
+      currency: row.rule.currency || 'HKD',
+      fxRate: row.rule.fxRate ?? null,
+      fundPool: row.rule.fundPool ?? null,
       status: row.status === 'SNOOZED' ? 'DUE' : row.status,
       type: row.rule.type,
       category: row.rule.category,
@@ -255,6 +261,9 @@ export type CreateRecurringRuleInput = {
   content?: string | null
   note?: string | null
   amount: number
+  currency?: string
+  fxRate?: number | null
+  fundPool?: string | null
   projectId?: string | null
   entityId?: string | null
   isPayable?: boolean
@@ -274,6 +283,11 @@ export async function createRecurringRule(input: CreateRecurringRuleInput) {
   if (!(amount > 0)) throw new Error('金額須大於 0')
   const intervalCount = Math.max(1, Math.floor(input.intervalCount || 1))
   if (!input.category.trim()) throw new Error('請選擇分類')
+  const currency = (input.currency || 'HKD').trim().toUpperCase() || 'HKD'
+  const fxRate =
+    input.fxRate != null && Number.isFinite(input.fxRate) && input.fxRate > 0
+      ? input.fxRate
+      : 1
 
   const rule = await prisma.ledgerRecurringRule.create({
     data: {
@@ -282,6 +296,9 @@ export async function createRecurringRule(input: CreateRecurringRuleInput) {
       content: input.content?.trim() || null,
       note: input.note?.trim() || null,
       amount,
+      currency,
+      fxRate,
+      fundPool: input.fundPool?.trim() || null,
       projectId: input.projectId || null,
       entityId: input.entityId || null,
       isPayable: input.type === 'EXPENSE' && Boolean(input.isPayable),
@@ -342,6 +359,14 @@ export async function postRecurringOccurrence(opts: {
     opts.paymentMethod !== undefined
       ? opts.paymentMethod?.trim() || null
       : rule.paymentMethod
+  const { computeAmountBase } = await import('@/lib/currency')
+  const currency = rule.currency || 'HKD'
+  const fxRate =
+    rule.fxRate != null && Number.isFinite(rule.fxRate) && rule.fxRate > 0
+      ? rule.fxRate
+      : 1
+  const amountBase = computeAmountBase(amount, fxRate)
+  const fundPool = rule.fundPool?.trim() || null
 
   const entryId = await prisma.$transaction(async (tx) => {
     const entry = await tx.ledgerEntry.create({
@@ -349,12 +374,16 @@ export async function postRecurringOccurrence(opts: {
         type: rule.type,
         date,
         amount,
+        currency,
+        fxRate,
+        amountBase,
         category: rule.category,
         content,
         note: note
           ? note
           : `重複收支／${formatRecurringCadence(rule.intervalUnit, rule.intervalCount)}`,
         paymentMethod,
+        fundPool,
         projectId: rule.projectId,
         entityId: rule.entityId,
         isPayable,

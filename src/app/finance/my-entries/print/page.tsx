@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { canCreateLedger } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
-import { formatHkd, roundMoney } from '@/lib/money'
+import { roundMoney } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
 import PrintTitle from '@/components/PrintTitle'
 import MyLedgerEntriesPrintLive from '@/components/MyLedgerEntriesPrintLive'
@@ -58,11 +58,16 @@ export default async function MyLedgerEntriesPrintPage({
     },
   })
 
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const { ledgerBaseAmount, resolveCompanyCurrencies } = await import('@/lib/currency')
+  const { baseCurrency } = resolveCompanyCurrencies(company)
+
   let incomeTotal = 0
   let expenseTotal = 0
   for (const e of entries) {
-    if (e.type === 'INCOME') incomeTotal += e.amount
-    else expenseTotal += e.amount
+    const base = ledgerBaseAmount(e)
+    if (e.type === 'INCOME') incomeTotal += base
+    else expenseTotal += base
   }
 
   const issuedAtIso = new Date().toISOString()
@@ -97,11 +102,13 @@ export default async function MyLedgerEntriesPrintPage({
           issuedAtIso,
           incomeTotal: roundMoney(incomeTotal),
           expenseTotal: roundMoney(expenseTotal),
+          baseCurrency,
           rows: entries.map((e) => ({
             id: e.id,
             typeLabel: e.type === 'INCOME' ? '收入' : '支出',
             dateLabel: formatHkDate(e.date),
             amount: e.amount,
+            currency: e.currency || 'HKD',
             category: e.category || '—',
             note: e.note || '',
             projectLabel: e.project

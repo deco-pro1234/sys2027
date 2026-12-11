@@ -22,10 +22,12 @@ export function mapProjectLedgerRow(e: {
   type: 'INCOME' | 'EXPENSE'
   date: Date
   amount: number
+  currency?: string | null
   category: string | null
   content: string | null
   note: string | null
   paymentMethod: string | null
+  fundPool?: string | null
   isPayable: boolean
   payablePaidAt: Date | null
   voidedAt: Date | null
@@ -38,10 +40,12 @@ export function mapProjectLedgerRow(e: {
     type: e.type,
     dateLabel: formatHkDate(e.date),
     amount: e.amount,
+    currency: e.currency || 'HKD',
     category: e.category,
     content: e.content,
     note: e.note,
     paymentMethod: e.paymentMethod,
+    fundPool: e.fundPool ?? null,
     isPayable: e.isPayable,
     payablePaidAtLabel: e.payablePaidAt ? formatHkDate(e.payablePaidAt) : null,
     voidedAtLabel: e.voidedAt ? formatHkDate(e.voidedAt) : null,
