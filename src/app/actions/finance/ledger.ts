@@ -14,7 +14,7 @@ import {
 import { applyCollectionToReceivablesFifo } from '@/lib/receivable-allocation'
 import { parseHkDateInput, requireHkDateInput } from '@/lib/hk-date-input'
 import type { LedgerType } from '@prisma/client'
-import { requireModule } from '@/lib/modules'
+import { isModuleActive, requireModule } from '@/lib/modules'
 import { revalidateFinancePaths } from './finance-shared'
 
 export async function createLedgerEntry(formData: FormData) {
@@ -35,6 +35,21 @@ export async function createLedgerEntry(formData: FormData) {
   const contentRaw = String(formData.get('content') || '').trim()
   const content = contentRaw ? contentRaw.slice(0, 40) : null
   const note = String(formData.get('note') || '').trim() || null
+  const { normalizeFundPoolInput } = await import('@/lib/ledger-fund-pools')
+  const fundPool = normalizeFundPoolInput(formData.get('fundPool'))
+
+  const multiCurrencyOn = await isModuleActive('multi-currency')
+  const { resolveCompanyCurrencies, resolveEntryFx } = await import('@/lib/currency')
+  const { baseCurrency, allowed } = resolveCompanyCurrencies(company)
+  const fx = resolveEntryFx({
+    multiCurrencyOn,
+    rawCurrency: formData.get('currency'),
+    rawFxRate: formData.get('fxRate'),
+    allowed,
+    baseCurrency,
+  })
+  const amountBase = fx.amountBaseFor(amount)
+
   const linkProject = String(formData.get('linkProject') || '').trim() === '1'
   const projectIdRaw = String(formData.get('projectId') || '').trim()
 
@@ -93,9 +108,13 @@ export async function createLedgerEntry(formData: FormData) {
         type,
         date,
         amount,
+        currency: fx.currency,
+        fxRate: fx.fxRate,
+        amountBase,
         category,
         content,
         note,
+        fundPool,
         projectId,
         entityId,
         reducesReceivable,
@@ -544,6 +563,9 @@ export async function importCompanyLedgerCsv(formData: FormData) {
           type: row.type,
           date: row.date,
           amount: row.amount,
+          currency: 'HKD',
+          fxRate: 1,
+          amountBase: row.amount,
           category,
           content: row.content,
           note: row.note,

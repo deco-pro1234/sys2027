@@ -29,6 +29,8 @@ export type FinanceLedgerRow = {
   content: string | null
   note: string | null
   paymentMethod: string | null
+  fundPool?: string | null
+  currency?: string | null
   project: { id: string; code: string; title: string } | null
   attachments: LedgerAttachmentView[]
   updates: LedgerEntryUpdateView[]
@@ -53,7 +55,12 @@ export default function FinanceLedgerPanel({
   createLabel,
   aiModuleActive = true,
   paymentMethodOptions = [],
+  fundPoolOptions = [],
   entityOptions = [],
+  multiCurrencyOn = false,
+  currencyOptions = ['HKD'],
+  baseCurrency = 'HKD',
+  defaultCurrency = 'HKD',
 }: {
   canManage: boolean
   projects: LedgerProjectOption[]
@@ -73,7 +80,12 @@ export default function FinanceLedgerPanel({
   createLabel?: string
   aiModuleActive?: boolean
   paymentMethodOptions?: string[]
+  fundPoolOptions?: string[]
   entityOptions?: LedgerEntityOption[]
+  multiCurrencyOn?: boolean
+  currencyOptions?: string[]
+  baseCurrency?: string
+  defaultCurrency?: string
 }) {
   const filtered =
     entryType === 'ALL' ? entries : entries.filter((e) => e.type === entryType)
@@ -141,6 +153,11 @@ export default function FinanceLedgerPanel({
                 lockType={Boolean(lockedType)}
                 aiModuleActive={aiModuleActive}
                 entityOptions={entityOptions}
+                fundPoolOptions={fundPoolOptions}
+                multiCurrencyOn={multiCurrencyOn}
+                currencyOptions={currencyOptions}
+                baseCurrency={baseCurrency}
+                defaultCurrency={defaultCurrency}
               />
             </CollapsibleCreatePanel>
           </div>
@@ -158,6 +175,11 @@ export default function FinanceLedgerPanel({
                   <div>
                     <div className={`font-medium text-zinc-900 ${voided ? 'line-through' : ''}`}>
                       {e.type === 'INCOME' ? '收入' : '支出'} · {e.category || '—'}
+                      {e.currency ? (
+                        <span className="ml-1 text-xs font-semibold text-zinc-500">
+                          · {e.currency}
+                        </span>
+                      ) : null}
                       {voided ? (
                         <span className="ml-2 text-xs font-semibold text-zinc-500 no-underline">
                           已撤銷 {e.voidedAtLabel}
@@ -181,6 +203,7 @@ export default function FinanceLedgerPanel({
                       ) : (
                         ' · 公司恆常'
                       )}
+                      {e.fundPool ? ` · 資金池 ${e.fundPool}` : ''}
                       {e.note ? ` · ${e.note}` : ''}
                       {e.voidReason ? ` · 原因：${e.voidReason}` : ''}
                     </div>

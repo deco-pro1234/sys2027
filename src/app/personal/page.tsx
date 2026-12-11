@@ -7,6 +7,9 @@ import { formatHkDate, formatHkDateTime } from '@/lib/working-days'
 import { toHkDateInputValue } from '@/lib/hk-date-input'
 import { toHkDatetimeLocal } from '@/lib/schedule'
 import { REMIND_BEFORE_PRESETS } from '@/lib/whatsapp/personal-fields'
+import { isModuleActive } from '@/lib/modules'
+import { resolveLedgerFundPools } from '@/lib/ledger-fund-pools'
+import { resolveCompanyCurrencies } from '@/lib/currency'
 import {
   PERSONAL_TABS,
   parsePersonalTab,
@@ -49,7 +52,9 @@ export default async function PersonalPage({
   const needsNotes = activeTab === 'notes'
   const needsLedger = activeTab === 'ledger'
 
-  const [notes, entries, userRow, noteCount, ledgerCount] = await Promise.all([
+  const multiCurrencyOn = await isModuleActive('multi-currency')
+
+  const [notes, entries, userRow, noteCount, ledgerCount, company] = await Promise.all([
     needsNotes
       ? prisma.personalNote.findMany({
           where: { userId: session.userId },
@@ -76,7 +81,11 @@ export default async function PersonalPage({
       where: { userId: session.userId, completedAt: null },
     }),
     prisma.personalLedgerEntry.count({ where: { userId: session.userId } }),
+    prisma.companyProfile.findUnique({ where: { id: 'default' } }),
   ])
+
+  const fundPoolOptions = resolveLedgerFundPools(company)
+  const { baseCurrency, allowed: currencyOptions } = resolveCompanyCurrencies(company)
 
   const income = entries.filter((e) => e.type === 'INCOME').reduce((s, e) => s + e.amount, 0)
   const expense = entries.filter((e) => e.type === 'EXPENSE').reduce((s, e) => s + e.amount, 0)
@@ -245,6 +254,21 @@ export default async function PersonalPage({
               placeholder="金額"
               className="rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
             />
+            {multiCurrencyOn ? (
+              <select
+                name="currency"
+                defaultValue={baseCurrency}
+                className="rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
+              >
+                {currencyOptions.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input type="hidden" name="currency" value="HKD" />
+            )}
             <input
               name="category"
               placeholder="分類（可選）"
@@ -256,6 +280,18 @@ export default async function PersonalPage({
               defaultValue={toHkDateInputValue(new Date())}
               className="rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
             />
+            <select
+              name="fundPool"
+              className="rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
+              defaultValue=""
+            >
+              <option value="">資金池（可選）</option>
+              {fundPoolOptions.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
             <input
               name="note"
               placeholder="備註（可選）"
@@ -269,12 +305,18 @@ export default async function PersonalPage({
             </button>
           </form>
           <PersonalLedgerList
+            fundPoolOptions={fundPoolOptions}
+            multiCurrencyOn={multiCurrencyOn}
+            currencyOptions={currencyOptions}
+            baseCurrency={baseCurrency}
             entries={entries.map((e) => ({
               id: e.id,
               type: e.type,
               amount: e.amount,
+              currency: e.currency || 'HKD',
               category: e.category,
               note: e.note,
+              fundPool: e.fundPool,
               dateInput: toHkDateInputValue(e.date),
               dateLabel: formatHkDate(e.date),
             }))}

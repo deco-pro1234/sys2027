@@ -112,6 +112,22 @@ export async function updatePersonalDigestDays(formData: FormData) {
   revalidatePath('/personal')
 }
 
+async function resolvePersonalFx(formData: FormData) {
+  const { isModuleActive } = await import('@/lib/modules')
+  const multiCurrencyOn = await isModuleActive('multi-currency')
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const { resolveCompanyCurrencies, resolveEntryFx } = await import('@/lib/currency')
+  const { baseCurrency, allowed } = resolveCompanyCurrencies(company)
+  const fx = resolveEntryFx({
+    multiCurrencyOn,
+    rawCurrency: formData.get('currency'),
+    rawFxRate: formData.get('fxRate'),
+    allowed,
+    baseCurrency,
+  })
+  return { fx, multiCurrencyOn, baseCurrency, allowed }
+}
+
 export async function createPersonalLedgerEntry(formData: FormData) {
   const session = await requirePersonalUser()
   const typeRaw = String(formData.get('type') || 'EXPENSE').toUpperCase()
@@ -120,17 +136,24 @@ export async function createPersonalLedgerEntry(formData: FormData) {
   if (!(amount > 0)) throw new Error('請填寫金額')
   const category = String(formData.get('category') || '').trim() || null
   const note = String(formData.get('note') || '').trim() || null
+  const { normalizeFundPoolInput } = await import('@/lib/ledger-fund-pools')
+  const fundPool = normalizeFundPoolInput(formData.get('fundPool'))
   const dateRaw = String(formData.get('date') || '').trim()
   const date = dateRaw ? parseHkDateInput(dateRaw) : new Date()
   if (!date) throw new Error('日期無效')
+  const { fx } = await resolvePersonalFx(formData)
 
   await prisma.personalLedgerEntry.create({
     data: {
       userId: session.userId,
       type,
       amount,
+      currency: fx.currency,
+      fxRate: fx.fxRate,
+      amountBase: fx.amountBaseFor(amount),
       category,
       note,
+      fundPool,
       date,
     },
   })
@@ -149,13 +172,26 @@ export async function updatePersonalLedgerEntry(id: string, formData: FormData) 
   if (!(amount > 0)) throw new Error('請填寫金額')
   const category = String(formData.get('category') || '').trim() || null
   const note = String(formData.get('note') || '').trim() || null
+  const { normalizeFundPoolInput } = await import('@/lib/ledger-fund-pools')
+  const fundPool = normalizeFundPoolInput(formData.get('fundPool'))
   const dateRaw = String(formData.get('date') || '').trim()
   const date = dateRaw ? parseHkDateInput(dateRaw) : null
   if (!date) throw new Error('日期無效')
+  const { fx } = await resolvePersonalFx(formData)
 
   await prisma.personalLedgerEntry.update({
     where: { id },
-    data: { type, amount, category, note, date },
+    data: {
+      type,
+      amount,
+      currency: fx.currency,
+      fxRate: fx.fxRate,
+      amountBase: fx.amountBaseFor(amount),
+      category,
+      note,
+      fundPool,
+      date,
+    },
   })
   revalidatePath('/personal')
 }
@@ -196,6 +232,9 @@ export async function importPersonalLedgerCsv(formData: FormData) {
           userId: session.userId,
           type: row.type,
           amount: row.amount,
+          currency: 'HKD',
+          fxRate: 1,
+          amountBase: row.amount,
           category: row.category,
           note: row.note,
           date: row.date,

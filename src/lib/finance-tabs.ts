@@ -7,6 +7,7 @@ export const FINANCE_TABS = [
   'recurring',
   'my-entries',
   'reports',
+  'settle',
   'categories',
 ] as const
 
@@ -21,6 +22,7 @@ export const FINANCE_TAB_LABELS: Record<FinanceTab, string> = {
   recurring: '重複收支',
   'my-entries': '我的帳目',
   reports: '財務報表',
+  settle: '綜合結算',
   categories: '分類設置',
 }
 
@@ -35,10 +37,11 @@ export function parseFinanceTab(
 
 export function buildFinanceTabHref(
   tab: FinanceTab,
-  opts?: { month?: string }
+  opts?: { month?: string; currency?: string }
 ) {
   const qs = new URLSearchParams()
   qs.set('tab', tab)
   if (opts?.month) qs.set('month', opts.month)
+  if (opts?.currency) qs.set('currency', opts.currency)
   return `/finance?${qs.toString()}`
 }
