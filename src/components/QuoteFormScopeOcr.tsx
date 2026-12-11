@@ -3,21 +3,26 @@
 import { useState } from 'react'
 import { prepareScheduleUploads } from '@/lib/media/client-webp'
 import type { QuoteFormLine } from '@/components/quote-form-types'
+import { buildQuoteTitle, inferProjectBrief } from '@/lib/quote-title'
 
 type ScopeOcrResultMeta = {
   title?: string | null
   notes?: string | null
   workDate?: string | null
   location?: string | null
+  projectBrief?: string | null
+  contactName?: string | null
 }
 
 type Props = {
   aiModuleActive: boolean
   formPending: boolean
-  /** Current title — OCR only fills when empty. */
+  /** Current title — OCR rebuilds structured title when recognition succeeds. */
   title: string
   workDate: string
   location: string
+  /** Form contact name used when OCR has no contact. */
+  contactName: string
   hasLineDescriptions: boolean
   onError: (message: string) => void
   onApplyMeta: (meta: ScopeOcrResultMeta) => void
@@ -30,6 +35,7 @@ export default function QuoteFormScopeOcr({
   title,
   workDate,
   location,
+  contactName,
   hasLineDescriptions,
   onError,
   onApplyMeta,
@@ -107,6 +113,8 @@ export default function QuoteFormScopeOcr({
         notes?: string | null
         workDate?: string | null
         location?: string | null
+        projectBrief?: string | null
+        contactName?: string | null
         lines?: Array<{
           description?: string
           quantity?: number
@@ -131,9 +139,28 @@ export default function QuoteFormScopeOcr({
       const warnList = json.warnings || []
       setOcrWarnings(warnList)
 
+      const nextWorkDate =
+        /^\d{4}-\d{2}-\d{2}$/.test(String(json.workDate || '').trim())
+          ? String(json.workDate).trim()
+          : workDate.trim() || null
+      const nextLocation = json.location?.trim() || location.trim() || null
+      const nextContact =
+        json.contactName?.trim() || contactName.trim() || null
+      const nextBrief = inferProjectBrief({
+        projectBrief: json.projectBrief,
+        title: json.title,
+        location: nextLocation,
+        contactName: nextContact,
+      })
+      const composedTitle = buildQuoteTitle({
+        workDate: nextWorkDate,
+        location: nextLocation,
+        contactName: nextContact,
+        projectBrief: nextBrief,
+      })
+
       onApplyMeta({
-        title:
-          json.title?.trim() && !title.trim() ? json.title.trim() : undefined,
+        title: composedTitle || json.title?.trim() || undefined,
         notes: json.notes?.trim() || undefined,
         workDate:
           /^\d{4}-\d{2}-\d{2}$/.test(String(json.workDate || '').trim()) &&
@@ -144,6 +171,8 @@ export default function QuoteFormScopeOcr({
           json.location?.trim() && !location.trim()
             ? json.location.trim()
             : undefined,
+        projectBrief: nextBrief || undefined,
+        contactName: json.contactName?.trim() || undefined,
       })
 
       if (!drafted.length) {
@@ -211,7 +240,7 @@ export default function QuoteFormScopeOcr({
           }`}
         >
           {aiModuleActive
-            ? '可貼文字、上載截圖／PDF（最多 4 張），或兩者一齊。活動工程口語（pipe drape、panel 台、括號價錢）可拆。單價無明示則為 0（價錢待填），儲存前請核對。'
+            ? '可貼文字、上載截圖／PDF（最多 4 張），或兩者一齊。辨識後標題自動組成：施工日期（如 16/12）／施工地點／聯絡人／工程簡述。單價無明示則為 0（價錢待填），儲存前請核對。'
             : '此為付費 AI 功能預覽。開通「AI」板塊後即可自動拆解工程範圍；現可人手輸入明細。'}
         </p>
       </div>
