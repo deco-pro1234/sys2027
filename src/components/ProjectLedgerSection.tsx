@@ -15,7 +15,6 @@ import LedgerEntryUpdatesPanel, {
 import LedgerPaymentMethodField from '@/components/LedgerPaymentMethodField'
 import LedgerCurrencyMetaField from '@/components/LedgerCurrencyMetaField'
 import LedgerVoidButton from '@/components/LedgerVoidButton'
-import { applyLedgerOcrFields } from '@/app/actions/finance'
 import type { LedgerCategoryNode } from '@/lib/ledger-categories'
 import { formatMoney } from '@/lib/money'
 
@@ -180,16 +179,6 @@ export default function ProjectLedgerSection({
                 attachments={e.attachments}
                 canManage={canManage && !voided}
                 aiModuleActive={aiModuleActive}
-                onAiFill={
-                  canManage && !voided
-                    ? async (result) => {
-                        await applyLedgerOcrFields(e.id, {
-                          content: result.content,
-                          note: result.note,
-                        })
-                      }
-                    : undefined
-                }
               />
               {!voided || e.updates.length > 0 ? (
                 <LedgerEntryUpdatesPanel

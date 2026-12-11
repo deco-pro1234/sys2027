@@ -16,7 +16,7 @@ import LedgerEntryUpdatesPanel, {
 import LedgerPaymentMethodField from '@/components/LedgerPaymentMethodField'
 import LedgerCurrencyMetaField from '@/components/LedgerCurrencyMetaField'
 import LedgerVoidButton from '@/components/LedgerVoidButton'
-import { applyLedgerOcrFields, importCompanyLedgerCsv } from '@/app/actions/finance'
+import { importCompanyLedgerCsv } from '@/app/actions/finance'
 import LedgerCsvImportForm from '@/components/LedgerCsvImportForm'
 import type { LedgerCategoryNode } from '@/lib/ledger-categories'
 import { formatHkd, formatMoney } from '@/lib/money'
@@ -63,6 +63,7 @@ export default function FinanceLedgerPanel({
   currencyOptions = ['HKD'],
   baseCurrency = 'HKD',
   defaultCurrency = 'HKD',
+  queryAllHref,
 }: {
   canManage: boolean
   projects: LedgerProjectOption[]
@@ -88,6 +89,8 @@ export default function FinanceLedgerPanel({
   currencyOptions?: string[]
   baseCurrency?: string
   defaultCurrency?: string
+  /** Link to full history (帳目篩選查詢／我的帳目). */
+  queryAllHref?: string
 }) {
   const filtered =
     entryType === 'ALL' ? entries : entries.filter((e) => e.type === entryType)
@@ -137,10 +140,18 @@ export default function FinanceLedgerPanel({
 
       <div className="rounded-2xl border border-zinc-200 bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold text-zinc-900">{heading}</h2>
             <p className="mt-1 text-xs text-zinc-500">{blurb}</p>
           </div>
+          {queryAllHref ? (
+            <Link
+              href={queryAllHref}
+              className="shrink-0 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800"
+            >
+              檢視全部／篩選
+            </Link>
+          ) : null}
         </div>
 
         {canManage ? (
@@ -166,7 +177,9 @@ export default function FinanceLedgerPanel({
         ) : null}
 
         {filtered.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">尚無紀錄</p>
+          <p className="mt-3 text-sm text-zinc-500">
+            {title?.includes('撤銷') ? '尚無已撤銷紀錄' : '尚無紀錄'}
+          </p>
         ) : (
           <ul className="mt-3 divide-y divide-zinc-100 text-sm">
             {filtered.map((e) => {
@@ -241,16 +254,6 @@ export default function FinanceLedgerPanel({
                   attachments={e.attachments}
                   canManage={canManage && !voided}
                   aiModuleActive={aiModuleActive}
-                  onAiFill={
-                    canManage && !voided
-                      ? async (result) => {
-                          await applyLedgerOcrFields(e.id, {
-                            content: result.content,
-                            note: result.note,
-                          })
-                        }
-                      : undefined
-                  }
                 />
                 {!voided ? (
                   <LedgerEntryUpdatesPanel
@@ -270,6 +273,21 @@ export default function FinanceLedgerPanel({
             })}
           </ul>
         )}
+        {filtered.length > 0 ? (
+          <p className="mt-3 text-xs text-zinc-500">
+            只顯示最近 {filtered.length} 筆輸入
+            {queryAllHref ? (
+              <>
+                。要查全部請用
+                <Link href={queryAllHref} className="mx-1 font-semibold underline">
+                  帳目篩選查詢
+                </Link>
+              </>
+            ) : (
+              '。'
+            )}
+          </p>
+        ) : null}
       </div>
     </section>
   )
