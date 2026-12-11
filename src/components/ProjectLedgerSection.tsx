@@ -23,10 +23,12 @@ export type ProjectLedgerRow = {
   type: 'INCOME' | 'EXPENSE'
   dateLabel: string
   amount: number
+  currency?: string | null
   category: string | null
   content: string | null
   note: string | null
   paymentMethod: string | null
+  fundPool?: string | null
   isPayable?: boolean
   payablePaidAtLabel?: string | null
   voidedAtLabel?: string | null
@@ -45,7 +47,11 @@ export default function ProjectLedgerSection({
   entries,
   aiModuleActive = true,
   paymentMethodOptions = [],
+  fundPoolOptions = [],
   entityOptions = [],
+  multiCurrencyOn = false,
+  currencyOptions = ['HKD'],
+  baseCurrency = 'HKD',
 }: {
   projectId: string
   projectCode: string
@@ -56,7 +62,11 @@ export default function ProjectLedgerSection({
   entries: ProjectLedgerRow[]
   aiModuleActive?: boolean
   paymentMethodOptions?: string[]
+  fundPoolOptions?: string[]
   entityOptions?: LedgerEntityOption[]
+  multiCurrencyOn?: boolean
+  currencyOptions?: string[]
+  baseCurrency?: string
 }) {
   const projects: LedgerProjectOption[] = [
     { id: projectId, code: projectCode, title: projectTitle },
@@ -84,6 +94,11 @@ export default function ProjectLedgerSection({
               lockProject
               aiModuleActive={aiModuleActive}
               entityOptions={entityOptions}
+              fundPoolOptions={fundPoolOptions}
+              multiCurrencyOn={multiCurrencyOn}
+              currencyOptions={currencyOptions}
+              baseCurrency={baseCurrency}
+              defaultCurrency={baseCurrency}
             />
           </CollapsibleCreatePanel>
         </div>
@@ -101,6 +116,11 @@ export default function ProjectLedgerSection({
                 <div>
                   <div className={`font-medium text-zinc-900 ${voided ? 'line-through' : ''}`}>
                     {e.type === 'INCOME' ? '收入' : '支出'} · {e.category || '—'}
+                    {e.currency ? (
+                      <span className="ml-1 text-xs font-semibold text-zinc-500">
+                        · {e.currency}
+                      </span>
+                    ) : null}
                     {e.isPayable && !e.payablePaidAtLabel && !voided ? (
                       <span className="ml-2 text-xs font-semibold text-amber-800">應付款</span>
                     ) : null}
@@ -122,6 +142,7 @@ export default function ProjectLedgerSection({
                   ) : null}
                   <div className="mt-0.5 text-xs text-zinc-500">
                     {e.dateLabel}
+                    {e.fundPool ? ` · 資金池 ${e.fundPool}` : ''}
                     {e.note ? ` · ${e.note}` : ''}
                     {e.voidReason ? ` · 原因：${e.voidReason}` : ''}
                   </div>

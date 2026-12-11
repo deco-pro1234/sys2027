@@ -1,4 +1,4 @@
-import { formatHkd } from '@/lib/money'
+import { formatHkd, formatMoney } from '@/lib/money'
 import type { CompanyFinanceReport } from '@/lib/company-finance-report'
 import {
   DEFAULT_FINANCE_REPORT_DETAIL_COLS,
@@ -20,6 +20,8 @@ const COMPANY_COLS: FinanceReportDetailCol[] = [
   'content',
   'note',
   'project',
+  'currency',
+  'fundPool',
   'paymentMethod',
   'amount',
 ]
@@ -209,11 +211,15 @@ export default function CompanyFinanceReportDocument({
                     if (c === 'note') return <td key={c}>{r.note || '—'}</td>
                     if (c === 'project')
                       return <td key={c}>{r.projectLabel}</td>
+                    if (c === 'currency')
+                      return <td key={c}>{r.currency || 'HKD'}</td>
+                    if (c === 'fundPool')
+                      return <td key={c}>{r.fundPool || '—'}</td>
                     if (c === 'paymentMethod')
                       return <td key={c}>{r.paymentMethod || '—'}</td>
                     return (
                       <td key={c} className="right">
-                        {formatHkd(r.amount)}
+                        {formatMoney(r.amount, r.currency || 'HKD')}
                       </td>
                     )
                   })}

@@ -31,7 +31,11 @@ export default function ProjectReceivablesTab({
   projectPayableTotal,
   aiModuleActive,
   paymentMethodOptions,
+  fundPoolOptions = [],
   entityLedgerOptions,
+  multiCurrencyOn = false,
+  currencyOptions = ['HKD'],
+  baseCurrency = 'HKD',
   canManageFinance,
   receivables,
   payments = [],
@@ -48,7 +52,11 @@ export default function ProjectReceivablesTab({
   projectPayableTotal: number
   aiModuleActive: boolean
   paymentMethodOptions: string[]
+  fundPoolOptions?: string[]
   entityLedgerOptions: LedgerEntityOption[]
+  multiCurrencyOn?: boolean
+  currencyOptions?: string[]
+  baseCurrency?: string
   canManageFinance: boolean
   receivables: ProjectReceivableItemView[]
   payments?: ReceivablePaymentRow[]
@@ -67,7 +75,11 @@ export default function ProjectReceivablesTab({
             entries={ledgerEntries}
             aiModuleActive={aiModuleActive}
             paymentMethodOptions={paymentMethodOptions}
+            fundPoolOptions={fundPoolOptions}
             entityOptions={entityLedgerOptions}
+            multiCurrencyOn={multiCurrencyOn}
+            currencyOptions={currencyOptions}
+            baseCurrency={baseCurrency}
           />
           <FinancePayablesPanel
             items={projectPayables}

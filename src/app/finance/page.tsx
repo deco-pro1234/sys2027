@@ -14,6 +14,7 @@ import FinanceReceivablesMonth from '@/components/FinanceReceivablesMonth'
 import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
 import FinancePayablesPanel from '@/components/FinancePayablesPanel'
 import FinanceTabNav from '@/components/FinanceTabNav'
+import FinanceCurrencyFilter from '@/components/FinanceCurrencyFilter'
 import FinanceCategorySettingsForm from '@/components/FinanceCategorySettingsForm'
 import FinancePaymentMethodSettingsForm from '@/components/FinancePaymentMethodSettingsForm'
 import FinanceFundPoolSettingsForm from '@/components/FinanceFundPoolSettingsForm'
@@ -761,51 +762,71 @@ export default async function FinancePage({
           ) : null}
 
           {activeTab === 'income' ? (
-            <FinanceLedgerPanel
-              canManage={canManage}
-              projects={projectOptions}
-              incomeCategoryTree={incomeCategoryTree}
-              expenseCategoryTree={expenseCategoryTree}
-              entries={ledgerRows}
-              projectIncome={projectIncome}
-              projectExpense={projectExpense}
-              companyIncome={companyIncome}
-              companyExpense={companyExpense}
-              showSummaryCards={false}
-              entryType="INCOME"
-              aiModuleActive={aiModuleActive}
-              paymentMethodOptions={paymentMethodOptions}
-              fundPoolOptions={fundPoolOptions}
-              entityOptions={entityLedgerOptions}
-              multiCurrencyOn={multiCurrencyOn}
-              currencyOptions={currencyOptions}
-              baseCurrency={baseCurrency}
-              defaultCurrency={currencyFilter || baseCurrency}
-            />
+            <div className="space-y-3">
+              {multiCurrencyOn ? (
+                <FinanceCurrencyFilter
+                  tab="income"
+                  month={monthValue}
+                  currencies={currencyOptions}
+                  active={currencyFilter}
+                />
+              ) : null}
+              <FinanceLedgerPanel
+                canManage={canManage}
+                projects={projectOptions}
+                incomeCategoryTree={incomeCategoryTree}
+                expenseCategoryTree={expenseCategoryTree}
+                entries={ledgerRows}
+                projectIncome={projectIncome}
+                projectExpense={projectExpense}
+                companyIncome={companyIncome}
+                companyExpense={companyExpense}
+                showSummaryCards={false}
+                entryType="INCOME"
+                aiModuleActive={aiModuleActive}
+                paymentMethodOptions={paymentMethodOptions}
+                fundPoolOptions={fundPoolOptions}
+                entityOptions={entityLedgerOptions}
+                multiCurrencyOn={multiCurrencyOn}
+                currencyOptions={currencyOptions}
+                baseCurrency={baseCurrency}
+                defaultCurrency={currencyFilter || baseCurrency}
+              />
+            </div>
           ) : null}
 
           {activeTab === 'expense' ? (
-            <FinanceLedgerPanel
-              canManage={canManage}
-              projects={projectOptions}
-              incomeCategoryTree={incomeCategoryTree}
-              expenseCategoryTree={expenseCategoryTree}
-              entries={ledgerRows}
-              projectIncome={projectIncome}
-              projectExpense={projectExpense}
-              companyIncome={companyIncome}
-              companyExpense={companyExpense}
-              showSummaryCards={false}
-              entryType="EXPENSE"
-              aiModuleActive={aiModuleActive}
-              paymentMethodOptions={paymentMethodOptions}
-              fundPoolOptions={fundPoolOptions}
-              entityOptions={entityLedgerOptions}
-              multiCurrencyOn={multiCurrencyOn}
-              currencyOptions={currencyOptions}
-              baseCurrency={baseCurrency}
-              defaultCurrency={currencyFilter || baseCurrency}
-            />
+            <div className="space-y-3">
+              {multiCurrencyOn ? (
+                <FinanceCurrencyFilter
+                  tab="expense"
+                  month={monthValue}
+                  currencies={currencyOptions}
+                  active={currencyFilter}
+                />
+              ) : null}
+              <FinanceLedgerPanel
+                canManage={canManage}
+                projects={projectOptions}
+                incomeCategoryTree={incomeCategoryTree}
+                expenseCategoryTree={expenseCategoryTree}
+                entries={ledgerRows}
+                projectIncome={projectIncome}
+                projectExpense={projectExpense}
+                companyIncome={companyIncome}
+                companyExpense={companyExpense}
+                showSummaryCards={false}
+                entryType="EXPENSE"
+                aiModuleActive={aiModuleActive}
+                paymentMethodOptions={paymentMethodOptions}
+                fundPoolOptions={fundPoolOptions}
+                entityOptions={entityLedgerOptions}
+                multiCurrencyOn={multiCurrencyOn}
+                currencyOptions={currencyOptions}
+                baseCurrency={baseCurrency}
+                defaultCurrency={currencyFilter || baseCurrency}
+              />
+            </div>
           ) : null}
 
           {activeTab === 'receivables' && canViewFinance ? (
