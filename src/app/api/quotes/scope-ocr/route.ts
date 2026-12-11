@@ -119,6 +119,8 @@ export async function POST(request: Request) {
       notes: result.notes,
       workDate: result.workDate,
       location: result.location,
+      projectBrief: result.projectBrief,
+      contactName: result.contactName,
       lines: result.lines,
       warnings: result.warnings,
       pageCount: buffers.length,
