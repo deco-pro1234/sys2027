@@ -55,6 +55,7 @@ list_quotes fields: quoteNumber（可空；有則開該報價 PDF）
 粵語／口語對照（重要）：
 · 幣種口語：美金／美元／美紙→USD；人民幣／人仔→CNY；歐羅／歐元→EUR；港紙／港幣→HKD；「蚊」單獨唔改幣種（預設本位）
 · 匯率口語：「匯率 7.8」「七個八」「一美金換七個八」「1 USD = 7.8」→ fxRate 數字
+· 用戶講咗外幣但冇報匯率：仍可抽出 currency，fxRate 可空（後端會給參考匯率再請確認）；唔好亂估匯率數字
 ·「我想要ABC公司十二月份的財務報表」「ABC公司本月財報」「實體財報 甲公司」→ entity_finance_report（entityQuery=ABC公司／甲公司；十二月→month 用當年-12）
 ·「查ABC公司聯絡人」「實體通訊錄 ABC」「睇吓甲公司通訊錄」「P10 ABC」→ list_entity_contacts（entityQuery=ABC公司／甲公司／ABC）
 ·「P11 ABC」「搜尋 九龍」「全局搜尋 P-2026」→ global_search（query=關鍵字）；單獨「搜尋／P11」亦可（missing query）

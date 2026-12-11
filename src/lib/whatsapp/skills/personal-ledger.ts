@@ -5,6 +5,7 @@ import {
   resolveCompanyCurrencies,
   resolveEntryFx,
 } from '@/lib/currency'
+import { formatFxSuggestNote, suggestFxRate } from '@/lib/fx-suggest'
 import { parseHkDateInput } from '@/lib/hk-date-input'
 import { normalizeFundPoolInput } from '@/lib/ledger-fund-pools'
 import { formatMoney } from '@/lib/money'
@@ -93,6 +94,69 @@ function coalesceLedgerInput(analysis: AnalyzeResult) {
   }
 }
 
+async function writePersonalLedger(
+  userId: string,
+  input: {
+    type: 'INCOME' | 'EXPENSE'
+    amount: number
+    category: string
+    note: string
+    date: Date
+    fundPool: string | null
+  },
+  fx: { currency: string; fxRate: number; amountBaseFor: (n: number) => number }
+) {
+  await prisma.personalLedgerEntry.create({
+    data: {
+      userId,
+      type: input.type,
+      amount: input.amount,
+      currency: fx.currency,
+      fxRate: fx.fxRate,
+      amountBase: fx.amountBaseFor(input.amount),
+      category: input.category || null,
+      note: input.note || null,
+      fundPool: input.fundPool,
+      date: input.date,
+    },
+  })
+}
+
+function successReply(opts: {
+  type: 'INCOME' | 'EXPENSE'
+  amount: number
+  currency: string
+  fxRate: number
+  baseCurrency: string
+  category: string
+  note: string
+  fundPool: string | null
+  date: Date
+  fxSuggestNote?: string | null
+}) {
+  const amountLine = formatFxPreviewLine({
+    amount: opts.amount,
+    currency: opts.currency,
+    fxRate: opts.fxRate,
+    baseCurrency: opts.baseCurrency,
+    formatMoney,
+  })
+  return truncateWhatsAppText(
+    [
+      `【私帳】已記${opts.type === 'INCOME' ? '收入' : '支出'} ${amountLine}`,
+      opts.fxSuggestNote || null,
+      opts.category ? `類別：${opts.category}` : null,
+      opts.fundPool ? `資金池：${opts.fundPool}` : null,
+      opts.note ? `備註：${opts.note}` : null,
+      `日期：${formatHkDate(opts.date)}`,
+      '',
+      `（不入公司財務）網頁：${appPath('/personal?tab=ledger')}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  )
+}
+
 export const personalLedgerSkill: WhatsAppSkill = {
   intent: 'personal_ledger',
   pillar: 'personal',
@@ -104,7 +168,7 @@ export const personalLedgerSkill: WhatsAppSkill = {
     '【記私帳】短代號 M3（不入公司財務）。例：',
     '· M3 支出 88 午餐',
     '· 私帳 收入 5000',
-    '· M3 支出 100 USD 午餐',
+    '· M3 支出 100 USD 午餐（可省略匯率；系統會給參考匯率請你確認）',
     '· M3 支出 500 人民幣 交通 匯率 1.08',
     '· M3 支出 120 交通 2026-12-11',
     '',
@@ -158,12 +222,40 @@ export const personalLedgerSkill: WhatsAppSkill = {
       }
     }
 
+    const fundPool = normalizeFundPoolInput(input.fundPool)
+    const userGaveFx = input.fxRate != null && input.fxRate > 0
+    let suggestedNote: string | null = null
+    let resolvedFxRate: number | string | null = input.fxRate
+
+    const provisionalCurrency = normalizeCurrencyCode(input.currency || baseCurrency)
+    const needsSuggest =
+      multiCurrencyOn &&
+      provisionalCurrency !== normalizeCurrencyCode(baseCurrency) &&
+      !userGaveFx
+
+    if (needsSuggest) {
+      const suggested = await suggestFxRate(provisionalCurrency, baseCurrency)
+      if (!suggested) {
+        return {
+          ok: false,
+          kind: 'need_info',
+          replyText: [
+            `【私帳】${provisionalCurrency} 需要匯率，但暫時無法取得參考匯率。`,
+            `請加上「匯率 x.xx」（1 ${provisionalCurrency} = ? ${baseCurrency}）後重發。`,
+            `例：M3 支出 ${input.amount} ${provisionalCurrency} 午餐 匯率 7.8`,
+          ].join('\n'),
+        }
+      }
+      resolvedFxRate = suggested.rate
+      suggestedNote = formatFxSuggestNote(suggested)
+    }
+
     let fx
     try {
       fx = resolveEntryFx({
         multiCurrencyOn,
         rawCurrency: input.currency || baseCurrency,
-        rawFxRate: input.fxRate,
+        rawFxRate: resolvedFxRate,
         allowed,
         baseCurrency,
       })
@@ -175,52 +267,141 @@ export const personalLedgerSkill: WhatsAppSkill = {
       }
     }
 
-    const fundPool = normalizeFundPoolInput(input.fundPool)
-    const amountBase = fx.amountBaseFor(input.amount)
-
-    await prisma.personalLedgerEntry.create({
-      data: {
-        userId: actor.userId,
-        type: input.type,
+    // Auto-suggested FX → confirm before write. User-supplied / base currency → immediate.
+    if (needsSuggest) {
+      const amountLine = formatFxPreviewLine({
         amount: input.amount,
         currency: fx.currency,
         fxRate: fx.fxRate,
-        amountBase,
-        category: input.category || null,
-        note: input.note || null,
-        fundPool,
-        date: input.date,
-      },
-    })
-
-    const amountLine = formatFxPreviewLine({
-      amount: input.amount,
-      currency: fx.currency,
-      fxRate: fx.fxRate,
-      baseCurrency,
-      formatMoney,
-    })
-
-    return {
-      ok: true,
-      immediate: true,
-      replyText: truncateWhatsAppText(
-        [
-          `【私帳】已記${input.type === 'INCOME' ? '收入' : '支出'} ${amountLine}`,
+        baseCurrency,
+        formatMoney,
+      })
+      const dateYmd = input.date.toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' })
+      return {
+        ok: true,
+        intent: 'personal_ledger',
+        payload: {
+          type: input.type,
+          amount: input.amount,
+          currency: fx.currency,
+          fxRate: fx.fxRate,
+          category: input.category || null,
+          note: input.note || null,
+          fundPool,
+          date: dateYmd,
+          baseCurrency,
+          fxSuggestNote: suggestedNote,
+          fxAuto: true,
+        },
+        previewText: [
+          '將記私帳（參考匯率，請確認）：',
+          `${input.type === 'INCOME' ? '收入' : '支出'} ${amountLine}`,
+          suggestedNote,
           input.category ? `類別：${input.category}` : null,
           fundPool ? `資金池：${fundPool}` : null,
           input.note ? `備註：${input.note}` : null,
           `日期：${formatHkDate(input.date)}`,
           '',
-          `（不入公司財務）網頁：${appPath('/personal?tab=ledger')}`,
+          '回「確認」入帳，回「取消」作廢。',
+          `若匯率不對：取消後加上「匯率 x.xx」重發（1 ${fx.currency} = ? ${baseCurrency}）。`,
         ]
           .filter(Boolean)
-          .join('\n')
-      ),
+          .join('\n'),
+      }
+    }
+
+    await writePersonalLedger(
+      actor.userId,
+      {
+        type: input.type,
+        amount: input.amount,
+        category: input.category,
+        note: input.note,
+        date: input.date,
+        fundPool,
+      },
+      fx
+    )
+
+    return {
+      ok: true,
+      immediate: true,
+      replyText: successReply({
+        type: input.type,
+        amount: input.amount,
+        currency: fx.currency,
+        fxRate: fx.fxRate,
+        baseCurrency,
+        category: input.category,
+        note: input.note,
+        fundPool,
+        date: input.date,
+      }),
     }
   },
 
-  async execute() {
-    return { ok: false, replyText: '私帳已直接寫入，無需確認。' }
+  async execute(actor, payload) {
+    const access = await requirePersonalWhatsAppAccess(actor)
+    if (!access.ok) {
+      return { ok: false, replyText: access.replyText }
+    }
+
+    const typeRaw = String(payload.type || 'EXPENSE').toUpperCase()
+    const type: 'INCOME' | 'EXPENSE' = typeRaw === 'INCOME' ? 'INCOME' : 'EXPENSE'
+    const amount = Number(payload.amount)
+    if (!(amount > 0)) return { ok: false, replyText: '金額無效，請重新發送。' }
+
+    const multiCurrencyOn = await isModuleActive('multi-currency')
+    const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+    const { baseCurrency, allowed } = resolveCompanyCurrencies(company)
+
+    let fx
+    try {
+      fx = resolveEntryFx({
+        multiCurrencyOn,
+        rawCurrency: payload.currency || baseCurrency,
+        rawFxRate: payload.fxRate,
+        allowed,
+        baseCurrency,
+      })
+    } catch (err) {
+      return { ok: false, replyText: err instanceof Error ? err.message : '幣種／匯率無效' }
+    }
+
+    let date = new Date()
+    const dateRaw = String(payload.date || '').trim()
+    if (dateRaw) {
+      try {
+        date = parseHkDateInput(dateRaw) || new Date()
+      } catch {
+        date = new Date()
+      }
+    }
+
+    const category = String(payload.category || '').trim()
+    const note = String(payload.note || '').trim()
+    const fundPool = normalizeFundPoolInput(payload.fundPool)
+
+    await writePersonalLedger(
+      actor.userId,
+      { type, amount, category, note, date, fundPool },
+      fx
+    )
+
+    return {
+      ok: true,
+      replyText: successReply({
+        type,
+        amount,
+        currency: fx.currency,
+        fxRate: fx.fxRate,
+        baseCurrency: String(payload.baseCurrency || baseCurrency),
+        category,
+        note,
+        fundPool,
+        date,
+        fxSuggestNote: payload.fxSuggestNote ? String(payload.fxSuggestNote) : null,
+      }),
+    }
   },
 }

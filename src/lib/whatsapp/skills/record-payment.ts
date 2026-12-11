@@ -5,6 +5,7 @@ import {
   resolveCompanyCurrencies,
   resolveEntryFx,
 } from '@/lib/currency'
+import { formatFxSuggestNote, suggestFxRate } from '@/lib/fx-suggest'
 import { prisma } from '@/lib/prisma'
 import { formatHkd, formatMoney, roundMoney } from '@/lib/money'
 import { hkTodayYmd } from '@/lib/hk-date-input'
@@ -56,6 +57,8 @@ export const recordPaymentSkill: WhatsAppSkill = {
     '金額：10000',
     '',
     '外幣（需開 multi-currency）：金額為沖減應收之數；幣種／匯率寫入 Ledger。',
+    '可省略匯率：系統會給參考匯率，回「確認」後才入帳。',
+    '例：U3 P-2026-001 訂金 金額 7800 幣種 USD',
     '例：U3 P-2026-001 訂金 金額 7800 幣種 USD 匯率 7.8',
     '',
     '系統會先回摘要，回「確認」才入帳（同步寫 Payment＋Ledger）。',
@@ -215,12 +218,38 @@ export const recordPaymentSkill: WhatsAppSkill = {
       }
     }
 
+    const provisionalCurrency = normalizeCurrencyCode(currencyRaw || baseCurrency)
+    const userGaveFx =
+      fxRaw != null && String(fxRaw).trim() !== '' && Number(fxRaw) > 0
+    let resolvedFxRate: number | string | null | undefined = fxRaw
+    let suggestedNote: string | null = null
+    const needsSuggest =
+      multiCurrencyOn &&
+      provisionalCurrency !== normalizeCurrencyCode(baseCurrency) &&
+      !userGaveFx
+
+    if (needsSuggest) {
+      const suggested = await suggestFxRate(provisionalCurrency, baseCurrency)
+      if (!suggested) {
+        return {
+          ok: false,
+          kind: 'need_info',
+          replyText: [
+            `幣種 ${provisionalCurrency} 需要匯率，但暫時無法取得參考匯率。`,
+            `請加上「匯率 x.xx」（1 ${provisionalCurrency} = ? ${baseCurrency}）後重發。`,
+          ].join('\n'),
+        }
+      }
+      resolvedFxRate = suggested.rate
+      suggestedNote = formatFxSuggestNote(suggested)
+    }
+
     let fx
     try {
       fx = resolveEntryFx({
         multiCurrencyOn,
         rawCurrency: currencyRaw || baseCurrency,
-        rawFxRate: fxRaw,
+        rawFxRate: resolvedFxRate,
         allowed,
         baseCurrency,
       })
@@ -255,6 +284,8 @@ export const recordPaymentSkill: WhatsAppSkill = {
       projectTitle: resolved.title,
       receivableLabel: chosen.label,
       baseCurrency,
+      fxSuggestNote: suggestedNote,
+      fxAuto: needsSuggest,
     }
 
     return {
@@ -262,16 +293,20 @@ export const recordPaymentSkill: WhatsAppSkill = {
       intent: 'record_payment',
       payload,
       previewText: [
-        '將登記收款：',
+        needsSuggest ? '將登記收款（參考匯率，請確認）：' : '將登記收款：',
         `項目：${resolved.code} ${resolved.title}`,
         `期數：${chosen.label}`,
         `金額：${amountLine}（尚欠 ${formatHkd(chosen.remaining)}）`,
+        suggestedNote,
         fundPool ? `資金池：${fundPool}` : null,
         `日期：${paidAt}`,
         `方法：${method || '（無）'}`,
         `備註：${note || '（無）'}`,
         '',
         '回「確認」入帳，回「取消」作廢。',
+        needsSuggest
+          ? `若匯率不對：取消後加上「匯率 x.xx」重發（1 ${fx.currency} = ? ${baseCurrency}）。`
+          : null,
       ]
         .filter(Boolean)
         .join('\n'),
