@@ -166,7 +166,9 @@ export default function FinanceLedgerPanel({
         ) : null}
 
         {filtered.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">尚無紀錄</p>
+          <p className="mt-3 text-sm text-zinc-500">
+            {title?.includes('撤銷') ? '尚無已撤銷紀錄' : '尚無紀錄'}
+          </p>
         ) : (
           <ul className="mt-3 divide-y divide-zinc-100 text-sm">
             {filtered.map((e) => {

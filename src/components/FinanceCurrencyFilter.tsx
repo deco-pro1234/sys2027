@@ -7,11 +7,14 @@ export default function FinanceCurrencyFilter({
   month,
   currencies,
   active,
+  ledger,
 }: {
   tab: FinanceTab
   month?: string
   currencies: string[]
   active: string | null
+  /** Preserve active/voided list sub-tab when switching currency. */
+  ledger?: string | null
 }) {
   if (currencies.length <= 1) return null
   const chips = [
@@ -31,6 +34,7 @@ export default function FinanceCurrencyFilter({
             href={buildFinanceTabHref(tab, {
               month,
               currency: c.code || undefined,
+              ledger: ledger || undefined,
             })}
             scroll={false}
             className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${

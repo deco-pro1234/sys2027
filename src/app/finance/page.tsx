@@ -15,6 +15,7 @@ import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
 import FinancePayablesPanel from '@/components/FinancePayablesPanel'
 import FinanceTabNav from '@/components/FinanceTabNav'
 import FinanceCurrencyFilter from '@/components/FinanceCurrencyFilter'
+import LedgerListTabNav from '@/components/LedgerListTabNav'
 import FinanceCategorySettingsForm from '@/components/FinanceCategorySettingsForm'
 import FinancePaymentMethodSettingsForm from '@/components/FinancePaymentMethodSettingsForm'
 import FinanceFundPoolSettingsForm from '@/components/FinanceFundPoolSettingsForm'
@@ -39,6 +40,12 @@ import {
   type FinanceTab,
 } from '@/lib/finance-tabs'
 import {
+  LEDGER_LIST_TABS,
+  ledgerListVoidWhere,
+  parseLedgerListTab,
+  type LedgerListTab,
+} from '@/lib/ledger-list-tabs'
+import {
   hkMonthRange,
   listProjectReceivableBudgets,
   monthInputValue,
@@ -59,6 +66,7 @@ export default async function FinancePage({
     tab?: string
     currency?: string
     entityId?: string
+    ledger?: string
   }>
 }) {
   const session = await getSession().catch(() => null)
@@ -96,6 +104,12 @@ export default async function FinancePage({
     ? String(sp.currency || '').trim().toUpperCase() || null
     : null
   const settleEntityId = String(sp.entityId || '').trim() || null
+  const showLedgerListTabs =
+    activeTab === 'income' || activeTab === 'expense' || activeTab === 'my-entries'
+  const ledgerListTab: LedgerListTab = showLedgerListTabs
+    ? parseLedgerListTab(sp.ledger)
+    : 'active'
+  const ledgerVoidWhere = ledgerListVoidWhere(ledgerListTab)
 
   /** Header summary cards always need totals; heavy lists only for the active tab. */
   const needsLedgerList = activeTab === 'income' || activeTab === 'expense'
@@ -201,6 +215,7 @@ export default async function FinancePage({
   let payableCount = 0
   let recurringDueCount = 0
   let myEntriesCount = 0
+  let ledgerListCounts: Partial<Record<LedgerListTab, number>> = {}
   const canBindEntities =
     canManageFinance && can(session, 'manageEntities')
 
@@ -530,19 +545,32 @@ export default async function FinancePage({
     }
 
     if (needsLedgerList) {
-      const entries = await prisma.ledgerEntry.findMany({
-        where: {
-          ...(canViewFinance ? {} : { createdById: session.userId }),
-          ...(currencyFilter ? { currency: currencyFilter } : {}),
-          ...(activeTab === 'income' || activeTab === 'expense'
-            ? { type: activeTab === 'income' ? 'INCOME' : 'EXPENSE' }
-            : {}),
-        },
-        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-        take: 80,
-        include: ledgerInclude,
-      })
+      const typeFilter =
+        activeTab === 'income' ? ('INCOME' as const) : ('EXPENSE' as const)
+      const listScope = {
+        ...(canViewFinance ? {} : { createdById: session.userId }),
+        ...(currencyFilter ? { currency: currencyFilter } : {}),
+        type: typeFilter,
+      }
+      const [entries, activeCnt, voidedCnt] = await Promise.all([
+        prisma.ledgerEntry.findMany({
+          where: {
+            ...listScope,
+            ...ledgerVoidWhere,
+          },
+          orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+          take: 80,
+          include: ledgerInclude,
+        }),
+        prisma.ledgerEntry.count({
+          where: { ...listScope, ...LEDGER_NOT_VOIDED },
+        }),
+        prisma.ledgerEntry.count({
+          where: { ...listScope, voidedAt: { not: null } },
+        }),
+      ])
       ledgerRows = entries.map(mapEntry)
+      ledgerListCounts = { active: activeCnt, voided: voidedCnt }
     }
 
     if (needsSettle) {
@@ -576,13 +604,23 @@ export default async function FinancePage({
     }
 
     if (needsMyEntries) {
-      const mine = await prisma.ledgerEntry.findMany({
-        where: { createdById: session.userId },
-        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-        take: 100,
-        include: ledgerInclude,
-      })
+      const myScope = { createdById: session.userId }
+      const [mine, activeCnt, voidedCnt] = await Promise.all([
+        prisma.ledgerEntry.findMany({
+          where: { ...myScope, ...ledgerVoidWhere },
+          orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+          take: 100,
+          include: ledgerInclude,
+        }),
+        prisma.ledgerEntry.count({
+          where: { ...myScope, ...LEDGER_NOT_VOIDED },
+        }),
+        prisma.ledgerEntry.count({
+          where: { ...myScope, voidedAt: { not: null } },
+        }),
+      ])
       myEntryRows = mine.map(mapEntry)
+      ledgerListCounts = { active: activeCnt, voided: voidedCnt }
       // Totals: reuse header aggregates for non-finance users; finance users
       // need personal sums only on this tab.
       if (canViewFinance) {
@@ -771,16 +809,25 @@ export default async function FinancePage({
 
           {activeTab === 'income' ? (
             <div className="space-y-3">
+              <LedgerListTabNav
+                financeTab="income"
+                active={ledgerListTab}
+                tabs={[...LEDGER_LIST_TABS]}
+                month={monthValue}
+                currency={currencyFilter}
+                counts={ledgerListCounts}
+              />
               {multiCurrencyOn ? (
                 <FinanceCurrencyFilter
                   tab="income"
                   month={monthValue}
                   currencies={currencyOptions}
                   active={currencyFilter}
+                  ledger={ledgerListTab}
                 />
               ) : null}
               <FinanceLedgerPanel
-                canManage={canManage}
+                canManage={canManage && ledgerListTab === 'active'}
                 projects={projectOptions}
                 incomeCategoryTree={incomeCategoryTree}
                 expenseCategoryTree={expenseCategoryTree}
@@ -791,6 +838,12 @@ export default async function FinancePage({
                 companyExpense={companyExpense}
                 showSummaryCards={false}
                 entryType="INCOME"
+                title={ledgerListTab === 'voided' ? '已撤銷收入' : undefined}
+                description={
+                  ledgerListTab === 'voided'
+                    ? '僅供稽核查閱；已撤銷帳目不計入盈虧與報表。'
+                    : undefined
+                }
                 aiModuleActive={aiModuleActive}
                 paymentMethodOptions={paymentMethodOptions}
                 fundPoolOptions={fundPoolOptions}
@@ -805,16 +858,25 @@ export default async function FinancePage({
 
           {activeTab === 'expense' ? (
             <div className="space-y-3">
+              <LedgerListTabNav
+                financeTab="expense"
+                active={ledgerListTab}
+                tabs={[...LEDGER_LIST_TABS]}
+                month={monthValue}
+                currency={currencyFilter}
+                counts={ledgerListCounts}
+              />
               {multiCurrencyOn ? (
                 <FinanceCurrencyFilter
                   tab="expense"
                   month={monthValue}
                   currencies={currencyOptions}
                   active={currencyFilter}
+                  ledger={ledgerListTab}
                 />
               ) : null}
               <FinanceLedgerPanel
-                canManage={canManage}
+                canManage={canManage && ledgerListTab === 'active'}
                 projects={projectOptions}
                 incomeCategoryTree={incomeCategoryTree}
                 expenseCategoryTree={expenseCategoryTree}
@@ -825,6 +887,12 @@ export default async function FinancePage({
                 companyExpense={companyExpense}
                 showSummaryCards={false}
                 entryType="EXPENSE"
+                title={ledgerListTab === 'voided' ? '已撤銷支出' : undefined}
+                description={
+                  ledgerListTab === 'voided'
+                    ? '僅供稽核查閱；已撤銷帳目不計入盈虧與報表。'
+                    : undefined
+                }
                 aiModuleActive={aiModuleActive}
                 paymentMethodOptions={paymentMethodOptions}
                 fundPoolOptions={fundPoolOptions}
@@ -900,6 +968,14 @@ export default async function FinancePage({
                   篩選／產生列表
                 </Link>
               </div>
+              <LedgerListTabNav
+                financeTab="my-entries"
+                active={ledgerListTab}
+                tabs={[...LEDGER_LIST_TABS]}
+                month={monthValue}
+                currency={currencyFilter}
+                counts={ledgerListCounts}
+              />
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-2xl border border-zinc-200 bg-white p-4">
                   <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
@@ -915,13 +991,15 @@ export default async function FinancePage({
                 </div>
                 <div className="rounded-2xl border border-zinc-200 bg-white p-4">
                   <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    筆數
+                    {ledgerListTab === 'voided' ? '已撤銷筆數' : '有效筆數'}
                   </div>
-                  <div className="mt-1 text-lg font-semibold">{myEntryRows.length}</div>
+                  <div className="mt-1 text-lg font-semibold">
+                    {ledgerListCounts[ledgerListTab] ?? myEntryRows.length}
+                  </div>
                 </div>
               </div>
               <FinanceLedgerPanel
-                canManage={canManage}
+                canManage={canManage && ledgerListTab === 'active'}
                 projects={projectOptions}
                 incomeCategoryTree={incomeCategoryTree}
                 expenseCategoryTree={expenseCategoryTree}
@@ -932,8 +1010,12 @@ export default async function FinancePage({
                 companyExpense={0}
                 showSummaryCards={false}
                 entryType="ALL"
-                title="我建立的帳目"
-                description="完整日期篩選與 PDF／列印請用「篩選／產生列表」。"
+                title={ledgerListTab === 'voided' ? '我已撤銷的帳目' : '我建立的帳目'}
+                description={
+                  ledgerListTab === 'voided'
+                    ? '僅供稽核查閱；已撤銷帳目不計入盈虧與報表。'
+                    : '完整日期篩選與 PDF／列印請用「篩選／產生列表」。'
+                }
                 paymentMethodOptions={paymentMethodOptions}
                 fundPoolOptions={fundPoolOptions}
                 aiModuleActive={aiModuleActive}

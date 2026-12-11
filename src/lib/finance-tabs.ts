@@ -37,11 +37,12 @@ export function parseFinanceTab(
 
 export function buildFinanceTabHref(
   tab: FinanceTab,
-  opts?: { month?: string; currency?: string }
+  opts?: { month?: string; currency?: string; ledger?: string }
 ) {
   const qs = new URLSearchParams()
   qs.set('tab', tab)
   if (opts?.month) qs.set('month', opts.month)
   if (opts?.currency) qs.set('currency', opts.currency)
+  if (opts?.ledger && opts.ledger !== 'active') qs.set('ledger', opts.ledger)
   return `/finance?${qs.toString()}`
 }
