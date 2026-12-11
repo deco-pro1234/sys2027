@@ -533,6 +533,10 @@ export async function importCompanyLedgerCsv(formData: FormData) {
   }
 
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const multiCurrencyOn = await isModuleActive('multi-currency')
+  const { resolveCompanyCurrencies, resolveEntryFx } = await import('@/lib/currency')
+  const { normalizeFundPoolInput } = await import('@/lib/ledger-fund-pools')
+  const { baseCurrency, allowed } = resolveCompanyCurrencies(company)
   const projectCodes = [
     ...new Set(rows.map((r) => r.projectCode).filter((c): c is string => Boolean(c))),
   ]
@@ -558,17 +562,26 @@ export async function importCompanyLedgerCsv(formData: FormData) {
           throw new Error(`找不到項目編號 ${row.projectCode}`)
         }
       }
+      const fx = resolveEntryFx({
+        multiCurrencyOn,
+        rawCurrency: row.currency || baseCurrency,
+        rawFxRate: row.fxRate,
+        allowed,
+        baseCurrency,
+      })
+      const fundPool = normalizeFundPoolInput(row.fundPool)
       const entry = await prisma.ledgerEntry.create({
         data: {
           type: row.type,
           date: row.date,
           amount: row.amount,
-          currency: 'HKD',
-          fxRate: 1,
-          amountBase: row.amount,
+          currency: fx.currency,
+          fxRate: fx.fxRate,
+          amountBase: fx.amountBaseFor(row.amount),
           category,
           content: row.content,
           note: row.note,
+          fundPool,
           projectId,
           reducesReceivable: false,
           isPayable: false,

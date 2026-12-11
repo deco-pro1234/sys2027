@@ -53,7 +53,12 @@ export const dynamic = 'force-dynamic'
 export default async function FinancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; tab?: string; currency?: string }>
+  searchParams: Promise<{
+    month?: string
+    tab?: string
+    currency?: string
+    entityId?: string
+  }>
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
@@ -89,6 +94,7 @@ export default async function FinancePage({
   const currencyFilter = multiCurrencyOn
     ? String(sp.currency || '').trim().toUpperCase() || null
     : null
+  const settleEntityId = String(sp.entityId || '').trim() || null
 
   /** Header summary cards always need totals; heavy lists only for the active tab. */
   const needsLedgerList = activeTab === 'income' || activeTab === 'expense'
@@ -100,7 +106,7 @@ export default async function FinancePage({
   const needsRecurring = activeTab === 'recurring' && (canLedger || canViewFinance)
   const needsCategories = activeTab === 'categories' && canManageFinance
   const needsSettle = activeTab === 'settle' && multiCurrencyOn
-  const needsEntityLedgerOpts = needsFormExtras
+  const needsEntityLedgerOpts = needsFormExtras || needsSettle
   const needsEntityBindOpts = needsCategories
   const needsOverviewSplit = activeTab === 'overview' && canViewFinance
 
@@ -162,6 +168,7 @@ export default async function FinancePage({
   let baseCurrency = 'HKD'
   let currencyOptions = ['HKD']
   let settleBuckets: ReturnType<typeof buildSettleBuckets> = []
+  let settleEntityLabel: string | null = null
   let recurringDue: Awaited<ReturnType<typeof listDueRecurringOccurrences>> = []
   let recurringRules: Array<{
     id: string
@@ -299,11 +306,11 @@ export default async function FinancePage({
       ] = await Promise.all([
         prisma.ledgerEntry.aggregate({
           where: { ...LEDGER_NOT_VOIDED, type: 'INCOME' },
-          _sum: { amount: true },
+          _sum: { amountBase: true, amount: true },
         }),
         prisma.ledgerEntry.aggregate({
           where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE' },
-          _sum: { amount: true },
+          _sum: { amountBase: true, amount: true },
         }),
         needsOverviewSplit
           ? prisma.ledgerEntry.aggregate({
@@ -312,9 +319,14 @@ export default async function FinancePage({
                 type: 'INCOME',
                 projectId: { not: null },
               },
-              _sum: { amount: true },
+              _sum: { amountBase: true, amount: true },
             })
-          : Promise.resolve({ _sum: { amount: null as number | null } }),
+          : Promise.resolve({
+              _sum: {
+                amountBase: null as number | null,
+                amount: null as number | null,
+              },
+            }),
         needsOverviewSplit
           ? prisma.ledgerEntry.aggregate({
               where: {
@@ -322,21 +334,36 @@ export default async function FinancePage({
                 type: 'EXPENSE',
                 projectId: { not: null },
               },
-              _sum: { amount: true },
+              _sum: { amountBase: true, amount: true },
             })
-          : Promise.resolve({ _sum: { amount: null as number | null } }),
+          : Promise.resolve({
+              _sum: {
+                amountBase: null as number | null,
+                amount: null as number | null,
+              },
+            }),
         needsOverviewSplit
           ? prisma.ledgerEntry.aggregate({
               where: { ...LEDGER_NOT_VOIDED, type: 'INCOME', projectId: null },
-              _sum: { amount: true },
+              _sum: { amountBase: true, amount: true },
             })
-          : Promise.resolve({ _sum: { amount: null as number | null } }),
+          : Promise.resolve({
+              _sum: {
+                amountBase: null as number | null,
+                amount: null as number | null,
+              },
+            }),
         needsOverviewSplit
           ? prisma.ledgerEntry.aggregate({
               where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE', projectId: null },
-              _sum: { amount: true },
+              _sum: { amountBase: true, amount: true },
             })
-          : Promise.resolve({ _sum: { amount: null as number | null } }),
+          : Promise.resolve({
+              _sum: {
+                amountBase: null as number | null,
+                amount: null as number | null,
+              },
+            }),
         prisma.receivable.findMany({
           where: { status: { not: 'WAIVED' } },
           select: { amount: true, paidAmount: true },
@@ -357,12 +384,16 @@ export default async function FinancePage({
         }),
       ])
 
-      income = roundMoney(incomeAgg._sum.amount || 0)
-      expense = roundMoney(expenseAgg._sum.amount || 0)
-      projectIncome = roundMoney(projectIncomeAgg._sum.amount || 0)
-      projectExpense = roundMoney(projectExpenseAgg._sum.amount || 0)
-      companyIncome = roundMoney(companyIncomeAgg._sum.amount || 0)
-      companyExpense = roundMoney(companyExpenseAgg._sum.amount || 0)
+      const pickSum = (s: {
+        amountBase?: number | null
+        amount?: number | null
+      }) => roundMoney(s.amountBase ?? s.amount ?? 0)
+      income = pickSum(incomeAgg._sum)
+      expense = pickSum(expenseAgg._sum)
+      projectIncome = pickSum(projectIncomeAgg._sum)
+      projectExpense = pickSum(projectExpenseAgg._sum)
+      companyIncome = pickSum(companyIncomeAgg._sum)
+      companyExpense = pickSum(companyExpenseAgg._sum)
       for (const r of arRows) {
         arBilled += r.amount
         arCollected += r.paidAmount
@@ -381,7 +412,7 @@ export default async function FinancePage({
             type: 'INCOME',
             createdById: session.userId,
           },
-          _sum: { amount: true },
+          _sum: { amountBase: true, amount: true },
         }),
         prisma.ledgerEntry.aggregate({
           where: {
@@ -389,7 +420,7 @@ export default async function FinancePage({
             type: 'EXPENSE',
             createdById: session.userId,
           },
-          _sum: { amount: true },
+          _sum: { amountBase: true, amount: true },
         }),
         prisma.ledgerEntry.count({
           where: { createdById: session.userId },
@@ -404,8 +435,8 @@ export default async function FinancePage({
           },
         }),
       ])
-      income = roundMoney(myIncomeAgg._sum.amount || 0)
-      expense = roundMoney(myExpenseAgg._sum.amount || 0)
+      income = roundMoney(myIncomeAgg._sum.amountBase ?? myIncomeAgg._sum.amount ?? 0)
+      expense = roundMoney(myExpenseAgg._sum.amountBase ?? myExpenseAgg._sum.amount ?? 0)
       myIncomeTotal = income
       myExpenseTotal = expense
       myEntriesCount = myCnt
@@ -507,10 +538,23 @@ export default async function FinancePage({
     }
 
     if (needsSettle) {
+      let entityIds: string[] | null = null
+      if (settleEntityId) {
+        const { listEntitySubtreeIds } = await import('@/lib/entity-tree')
+        const ent = await prisma.entity.findFirst({
+          where: { id: settleEntityId },
+          select: { id: true, name: true, code: true },
+        })
+        if (ent) {
+          settleEntityLabel = ent.code ? `${ent.name}（${ent.code}）` : ent.name
+          entityIds = await listEntitySubtreeIds(ent.id)
+        }
+      }
       const settleRows = await prisma.ledgerEntry.findMany({
         where: {
           ...LEDGER_NOT_VOIDED,
           ...(canViewFinance ? {} : { createdById: session.userId }),
+          ...(entityIds ? { entityId: { in: entityIds } } : {}),
         },
         select: {
           type: true,
@@ -869,7 +913,42 @@ export default async function FinancePage({
           ) : null}
 
           {activeTab === 'settle' && multiCurrencyOn ? (
-            <FinanceSettlePanel baseCurrency={baseCurrency} buckets={settleBuckets} />
+            <div className="space-y-3">
+              <form
+                method="get"
+                className="flex flex-wrap items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-3"
+              >
+                <input type="hidden" name="tab" value="settle" />
+                {monthValue ? <input type="hidden" name="month" value={monthValue} /> : null}
+                <label className="text-xs text-zinc-600">
+                  篩選實體（含下線）
+                  <select
+                    name="entityId"
+                    defaultValue={settleEntityId || ''}
+                    className="mt-1 block min-w-[14rem] rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+                  >
+                    <option value="">全公司</option>
+                    {entityLedgerOptions.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {'\u00A0'.repeat(Math.max(0, e.depth) * 2)}
+                        {e.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-zinc-900 px-3 py-2 text-xs font-semibold text-white"
+                >
+                  套用
+                </button>
+              </form>
+              <FinanceSettlePanel
+                baseCurrency={baseCurrency}
+                buckets={settleBuckets}
+                entityLabel={settleEntityLabel}
+              />
+            </div>
           ) : null}
 
           {activeTab === 'reports' ? (

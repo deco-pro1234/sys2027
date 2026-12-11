@@ -223,20 +223,35 @@ export async function importPersonalLedgerCsv(formData: FormData) {
     return { imported: 0, skipped: errors.length, errors }
   }
 
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const { isModuleActive } = await import('@/lib/modules')
+  const multiCurrencyOn = await isModuleActive('multi-currency')
+  const { resolveCompanyCurrencies, resolveEntryFx } = await import('@/lib/currency')
+  const { normalizeFundPoolInput } = await import('@/lib/ledger-fund-pools')
+  const { baseCurrency, allowed } = resolveCompanyCurrencies(company)
+
   let imported = 0
   const rowErrors = [...errors]
   for (const row of rows) {
     try {
+      const fx = resolveEntryFx({
+        multiCurrencyOn,
+        rawCurrency: row.currency || baseCurrency,
+        rawFxRate: row.fxRate,
+        allowed,
+        baseCurrency,
+      })
       await prisma.personalLedgerEntry.create({
         data: {
           userId: session.userId,
           type: row.type,
           amount: row.amount,
-          currency: 'HKD',
-          fxRate: 1,
-          amountBase: row.amount,
+          currency: fx.currency,
+          fxRate: fx.fxRate,
+          amountBase: fx.amountBaseFor(row.amount),
           category: row.category,
           note: row.note,
+          fundPool: normalizeFundPoolInput(row.fundPool),
           date: row.date,
         },
       })

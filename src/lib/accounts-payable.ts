@@ -65,7 +65,7 @@ export async function sumOpenPayables(opts?: {
       ...(opts?.projectId ? { projectId: opts.projectId } : {}),
       ...(opts?.createdById ? { createdById: opts.createdById } : {}),
     },
-    _sum: { amount: true },
+    _sum: { amountBase: true, amount: true },
   })
-  return roundMoney(agg._sum.amount || 0)
+  return roundMoney(agg._sum.amountBase ?? agg._sum.amount ?? 0)
 }
