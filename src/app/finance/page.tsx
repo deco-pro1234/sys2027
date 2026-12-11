@@ -721,6 +721,7 @@ export default async function FinancePage({
             active={activeTab}
             tabs={allowedTabs}
             month={monthValue}
+            currency={currencyFilter}
             counts={tabCounts}
           />
 

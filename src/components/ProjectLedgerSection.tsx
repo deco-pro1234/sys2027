@@ -16,7 +16,7 @@ import LedgerPaymentMethodField from '@/components/LedgerPaymentMethodField'
 import LedgerVoidButton from '@/components/LedgerVoidButton'
 import { applyLedgerOcrFields } from '@/app/actions/finance'
 import type { LedgerCategoryNode } from '@/lib/ledger-categories'
-import { formatHkd } from '@/lib/money'
+import { formatMoney } from '@/lib/money'
 
 export type ProjectLedgerRow = {
   id: string
@@ -155,7 +155,7 @@ export default function ProjectLedgerSection({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className={`font-semibold text-zinc-900 ${voided ? 'line-through' : ''}`}>
-                    {formatHkd(e.amount)}
+                    {formatMoney(e.amount, e.currency || 'HKD')}
                   </div>
                   {canManage && !voided ? (
                     <LedgerVoidButton ledgerEntryId={e.id} compact />

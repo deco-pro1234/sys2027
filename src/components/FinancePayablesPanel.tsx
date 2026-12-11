@@ -10,7 +10,7 @@ import {
 } from '@/components/LedgerAttachmentFields'
 import LedgerVoidButton from '@/components/LedgerVoidButton'
 import { PaymentMethodSelect } from '@/components/LedgerPaymentMethodField'
-import { formatHkd } from '@/lib/money'
+import { formatHkd, formatMoney } from '@/lib/money'
 import type { OpenPayableRow } from '@/lib/accounts-payable'
 
 function todayHkInput() {
@@ -100,6 +100,11 @@ export default function FinancePayablesPanel({
                   <div>
                     <div className="font-medium text-zinc-900">
                       {row.category || '支出'}
+                      {row.currency ? (
+                        <span className="ml-1 text-xs font-semibold text-zinc-500">
+                          · {row.currency}
+                        </span>
+                      ) : null}
                       {row.project ? (
                         <>
                           {' · '}
@@ -120,7 +125,9 @@ export default function FinancePayablesPanel({
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="font-semibold text-zinc-900">{formatHkd(row.amount)}</div>
+                    <div className="font-semibold text-zinc-900">
+                      {formatMoney(row.amount, row.currency || 'HKD')}
+                    </div>
                     {canManage ? (
                       <>
                         <button
