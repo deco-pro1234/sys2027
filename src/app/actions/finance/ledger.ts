@@ -377,6 +377,90 @@ export async function updateLedgerPaymentMethod(ledgerEntryId: string, formData:
   revalidateFinancePaths(entry.projectId)
 }
 
+/**
+ * Post-save correction: currency / FX / fund pool (recomputes amountBase from existing amount).
+ */
+export async function updateLedgerCurrencyMeta(ledgerEntryId: string, formData: FormData) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const id = String(ledgerEntryId || '').trim()
+  if (!id) throw new Error('缺少帳目')
+
+  const entry = await prisma.ledgerEntry.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      projectId: true,
+      voidedAt: true,
+      createdById: true,
+      amount: true,
+      currency: true,
+      fxRate: true,
+      fundPool: true,
+      amountBase: true,
+    },
+  })
+  if (!entry) throw new Error('帳目不存在')
+  if (entry.voidedAt) throw new Error('已撤銷的帳目不可改幣種')
+
+  const isOwner = entry.createdById === session.userId
+  if (!isOwner && !can(session, 'manageFinance')) {
+    throw new Error('只能更新自己建立的帳目，或由財務／管理員更新')
+  }
+
+  const multiCurrencyOn = await isModuleActive('multi-currency')
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const { resolveCompanyCurrencies, resolveEntryFx } = await import('@/lib/currency')
+  const { normalizeFundPoolInput } = await import('@/lib/ledger-fund-pools')
+  const { baseCurrency, allowed } = resolveCompanyCurrencies(company)
+  const fx = resolveEntryFx({
+    multiCurrencyOn,
+    rawCurrency: formData.get('currency') ?? entry.currency,
+    rawFxRate: formData.get('fxRate') ?? entry.fxRate,
+    allowed,
+    baseCurrency,
+  })
+  const fundPool = normalizeFundPoolInput(formData.get('fundPool'))
+  const amountBase = fx.amountBaseFor(entry.amount)
+
+  await prisma.ledgerEntry.update({
+    where: { id },
+    data: {
+      currency: fx.currency,
+      fxRate: fx.fxRate,
+      amountBase,
+      fundPool,
+    },
+  })
+
+  await writeAudit({
+    entityType: 'LedgerEntry',
+    entityId: id,
+    projectId: entry.projectId,
+    action: 'UPDATE',
+    summary: `更新幣種／資金池：${fx.currency}${fundPool ? `／${fundPool}` : ''}`,
+    actorId: session.userId,
+    payload: {
+      from: {
+        currency: entry.currency,
+        fxRate: entry.fxRate,
+        fundPool: entry.fundPool,
+        amountBase: entry.amountBase,
+      },
+      to: {
+        currency: fx.currency,
+        fxRate: fx.fxRate,
+        fundPool,
+        amountBase,
+      },
+    },
+  })
+
+  revalidateFinancePaths(entry.projectId)
+}
+
 export async function deleteLedgerAttachment(ledgerEntryId: string, attachmentId: string) {
   const session = await requireSession()
   await requireModule('finance')

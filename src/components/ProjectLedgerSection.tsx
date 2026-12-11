@@ -13,6 +13,7 @@ import LedgerEntryUpdatesPanel, {
   type LedgerEntryUpdateView,
 } from '@/components/LedgerEntryUpdatesPanel'
 import LedgerPaymentMethodField from '@/components/LedgerPaymentMethodField'
+import LedgerCurrencyMetaField from '@/components/LedgerCurrencyMetaField'
 import LedgerVoidButton from '@/components/LedgerVoidButton'
 import { applyLedgerOcrFields } from '@/app/actions/finance'
 import type { LedgerCategoryNode } from '@/lib/ledger-categories'
@@ -24,6 +25,7 @@ export type ProjectLedgerRow = {
   dateLabel: string
   amount: number
   currency?: string | null
+  fxRate?: number | null
   category: string | null
   content: string | null
   note: string | null
@@ -151,6 +153,17 @@ export default function ProjectLedgerSection({
                     value={e.paymentMethod}
                     options={paymentMethodOptions}
                     canManage={canManage && !voided}
+                  />
+                  <LedgerCurrencyMetaField
+                    ledgerEntryId={e.id}
+                    currency={e.currency}
+                    fxRate={e.fxRate}
+                    fundPool={e.fundPool}
+                    currencyOptions={currencyOptions}
+                    fundPoolOptions={fundPoolOptions}
+                    baseCurrency={baseCurrency}
+                    canManage={canManage && !voided}
+                    multiCurrencyOn={multiCurrencyOn}
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

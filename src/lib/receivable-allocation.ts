@@ -40,6 +40,9 @@ export async function applyCollectionToReceivablesFifo(
     content?: string | null
     recordedById?: string | null
     batchId?: string | null
+    currency?: string
+    fxRate?: number | null
+    fundPool?: string | null
     /** Ledger「應收收款」入帳：Payments 回指同一筆 Ledger，勿再鏡射新帳。 */
     existingLedgerEntryId?: string | null
   }
@@ -57,6 +60,9 @@ export async function applyCollectionToReceivablesFifo(
       content: opts.content,
       method: opts.method,
       recordedById: opts.recordedById,
+      currency: opts.currency,
+      fxRate: opts.fxRate,
+      fundPool: opts.fundPool,
     })
   }
 
@@ -84,6 +90,9 @@ export async function applyCollectionToReceivablesFifo(
       batchId: opts.batchId ?? null,
       existingLedgerEntryId: sharedLedgerId,
       receivableLabel: row.label,
+      currency: opts.currency,
+      fxRate: opts.fxRate,
+      fundPool: opts.fundPool,
     })
     await tx.receivable.update({
       where: { id: row.id },
@@ -114,6 +123,9 @@ export async function applyCollectionAcrossProjects(
     content?: string | null
     recordedById?: string | null
     batchId?: string | null
+    currency?: string
+    fxRate?: number | null
+    fundPool?: string | null
     /** Manual splits: receivableId → amount */
     manual?: Array<{ receivableId: string; amount: number }>
     /** After manual, put leftover on remaining open installments FIFO */
@@ -141,6 +153,9 @@ export async function applyCollectionAcrossProjects(
     content: opts.content,
     method: opts.method,
     recordedById: opts.recordedById,
+    currency: opts.currency,
+    fxRate: opts.fxRate,
+    fundPool: opts.fundPool,
   })
 
   const lines: Array<{ receivableId: string; amount: number }> = []
@@ -168,6 +183,9 @@ export async function applyCollectionAcrossProjects(
       batchId: opts.batchId ?? null,
       existingLedgerEntryId: sharedLedgerId,
       receivableLabel: row.label,
+      currency: opts.currency,
+      fxRate: opts.fxRate,
+      fundPool: opts.fundPool,
     })
     await tx.receivable.update({
       where: { id: row.id },

@@ -23,6 +23,7 @@ export function mapProjectLedgerRow(e: {
   date: Date
   amount: number
   currency?: string | null
+  fxRate?: number | null
   category: string | null
   content: string | null
   note: string | null
@@ -41,6 +42,7 @@ export function mapProjectLedgerRow(e: {
     dateLabel: formatHkDate(e.date),
     amount: e.amount,
     currency: e.currency || 'HKD',
+    fxRate: e.fxRate ?? null,
     category: e.category,
     content: e.content,
     note: e.note,

@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPaymentBatch } from '@/app/actions/finance'
 import { PaymentMethodSelect } from '@/components/LedgerPaymentMethodField'
+import LedgerCurrencyFields from '@/components/LedgerCurrencyFields'
 import { formatHkd, roundMoney } from '@/lib/money'
 
 export type PaymentBatchProjectOption = {
@@ -28,11 +29,19 @@ export default function PaymentBatchForm({
   payerCustomerId,
   payerCompanyName,
   paymentMethodOptions = [],
+  fundPoolOptions = [],
+  multiCurrencyOn = false,
+  currencyOptions = ['HKD'],
+  baseCurrency = 'HKD',
 }: {
   projects: PaymentBatchProjectOption[]
   payerCustomerId?: string | null
   payerCompanyName?: string | null
   paymentMethodOptions?: string[]
+  fundPoolOptions?: string[]
+  multiCurrencyOn?: boolean
+  currencyOptions?: string[]
+  baseCurrency?: string
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
@@ -136,7 +145,9 @@ export default function PaymentBatchForm({
     <form onSubmit={(e) => void onSubmit(e)} className="space-y-4 text-sm">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-xs text-zinc-500">實收金額（HKD）</span>
+          <span className="mb-1 block text-xs text-zinc-500">
+            實收金額{multiCurrencyOn ? '' : '（HKD）'}
+          </span>
           <input
             type="number"
             min="0.01"
@@ -157,6 +168,13 @@ export default function PaymentBatchForm({
             className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
           />
         </label>
+        <LedgerCurrencyFields
+          multiCurrencyOn={multiCurrencyOn}
+          currencyOptions={currencyOptions}
+          baseCurrency={baseCurrency}
+          fundPoolOptions={fundPoolOptions}
+          defaultCurrency={baseCurrency}
+        />
         <PaymentMethodSelect
           name="method"
           options={paymentMethodOptions}
