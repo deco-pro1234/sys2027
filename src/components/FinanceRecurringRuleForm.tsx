@@ -12,6 +12,7 @@ import {
   type LedgerCategoryNode,
 } from '@/lib/ledger-categories'
 import { todayHkInput } from '@/components/finance-recurring-dates'
+import FxRateField from '@/components/FxRateField'
 
 export default function FinanceRecurringRuleForm({
   projects,
@@ -132,19 +133,12 @@ export default function FinanceRecurringRuleForm({
       </div>
 
       {multiCurrencyOn && currency !== baseCurrency ? (
-        <label className="block">
-          <span className="mb-1 block text-xs text-zinc-500">
-            匯率（1 {currency} = ? {baseCurrency}）
-          </span>
-          <input
-            name="fxRate"
-            type="number"
-            min="0.000001"
-            step="any"
-            placeholder="1"
-            className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
-          />
-        </label>
+        <FxRateField
+          currency={currency}
+          baseCurrency={baseCurrency}
+          className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+          labelClassName="block"
+        />
       ) : null}
 
       <label className="block">

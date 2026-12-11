@@ -19,6 +19,7 @@ import {
   type LedgerCategoryNode,
 } from '@/lib/ledger-categories'
 import { runLedgerReceiptOcr } from '@/lib/finance/ledger-receipt-ocr'
+import FxRateField from '@/components/FxRateField'
 
 export type LedgerProjectOption = { id: string; code: string; title: string }
 export type LedgerEntityOption = { id: string; label: string; depth: number }
@@ -271,19 +272,12 @@ export default function LedgerEntryForm({
           <input type="hidden" name="currency" value={baseCurrency || 'HKD'} />
         )}
         {multiCurrencyOn && currency !== baseCurrency ? (
-          <label className="block">
-            <span className="mb-1 block text-xs text-zinc-500">
-              匯率（1 {currency} = ? {baseCurrency}）
-            </span>
-            <input
-              name="fxRate"
-              type="number"
-              min="0.000001"
-              step="any"
-              placeholder="1"
-              className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
-            />
-          </label>
+          <FxRateField
+            currency={currency}
+            baseCurrency={baseCurrency}
+            className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+            labelClassName="block"
+          />
         ) : null}
         <label className="block">
           <span className="mb-1 flex items-center gap-2 text-xs text-zinc-500">

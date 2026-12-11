@@ -18,6 +18,7 @@ import {
 import PersonalTabNav from '@/components/PersonalTabNav'
 import PersonalNoteList from '@/components/PersonalNoteList'
 import PersonalLedgerList from '@/components/PersonalLedgerList'
+import PersonalLedgerCurrencyFields from '@/components/PersonalLedgerCurrencyFields'
 import LedgerCsvImportForm from '@/components/LedgerCsvImportForm'
 import {
   createPersonalLedgerEntry,
@@ -254,21 +255,12 @@ export default async function PersonalPage({
               placeholder="金額"
               className="rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
             />
-            {multiCurrencyOn ? (
-              <select
-                name="currency"
-                defaultValue={baseCurrency}
-                className="rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
-              >
-                {currencyOptions.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input type="hidden" name="currency" value="HKD" />
-            )}
+            <PersonalLedgerCurrencyFields
+              multiCurrencyOn={multiCurrencyOn}
+              currencyOptions={currencyOptions}
+              baseCurrency={baseCurrency}
+              defaultCurrency={baseCurrency}
+            />
             <input
               name="category"
               placeholder="分類（可選）"
@@ -314,6 +306,7 @@ export default async function PersonalPage({
               type: e.type,
               amount: e.amount,
               currency: e.currency || 'HKD',
+              fxRate: e.fxRate,
               category: e.category,
               note: e.note,
               fundPool: e.fundPool,

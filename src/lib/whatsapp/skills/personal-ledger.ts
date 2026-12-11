@@ -302,8 +302,8 @@ export const personalLedgerSkill: WhatsAppSkill = {
           input.note ? `備註：${input.note}` : null,
           `日期：${formatHkDate(input.date)}`,
           '',
-          '回「確認」入帳，回「取消」作廢。',
-          `若匯率不對：取消後加上「匯率 x.xx」重發（1 ${fx.currency} = ? ${baseCurrency}）。`,
+          '回「確認」入帳（不改匯率＝採用上方參考匯率），回「取消」作廢。',
+          `若要改匯率：取消後加上「匯率 x.xx」重發（1 ${fx.currency} = ? ${baseCurrency}）。`,
         ]
           .filter(Boolean)
           .join('\n'),

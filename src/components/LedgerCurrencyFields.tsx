@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import FxRateField from '@/components/FxRateField'
 
 /** Compact currency + optional FX + fund pool fields for payment / meta forms. */
 export default function LedgerCurrencyFields({
@@ -10,6 +11,7 @@ export default function LedgerCurrencyFields({
   fundPoolOptions = [],
   defaultCurrency,
   defaultFundPool = '',
+  defaultFxRate,
 }: {
   multiCurrencyOn?: boolean
   currencyOptions?: string[]
@@ -17,6 +19,7 @@ export default function LedgerCurrencyFields({
   fundPoolOptions?: string[]
   defaultCurrency?: string
   defaultFundPool?: string
+  defaultFxRate?: number | null
 }) {
   const [currency, setCurrency] = useState(defaultCurrency || baseCurrency)
 
@@ -45,19 +48,11 @@ export default function LedgerCurrencyFields({
         <input type="hidden" name="currency" value={baseCurrency || 'HKD'} />
       )}
       {multiCurrencyOn && currency !== baseCurrency ? (
-        <label className="block text-xs">
-          <span className="mb-1 block text-zinc-500">
-            匯率（1 {currency} = ? {baseCurrency}）
-          </span>
-          <input
-            name="fxRate"
-            type="number"
-            min="0.000001"
-            step="any"
-            placeholder="1"
-            className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
-          />
-        </label>
+        <FxRateField
+          currency={currency}
+          baseCurrency={baseCurrency}
+          initialRate={defaultFxRate}
+        />
       ) : null}
       {fundPoolOptions.length > 0 ? (
         <label className="block text-xs">
