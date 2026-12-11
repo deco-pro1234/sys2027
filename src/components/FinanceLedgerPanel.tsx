@@ -15,7 +15,8 @@ import LedgerEntryUpdatesPanel, {
 } from '@/components/LedgerEntryUpdatesPanel'
 import LedgerPaymentMethodField from '@/components/LedgerPaymentMethodField'
 import LedgerVoidButton from '@/components/LedgerVoidButton'
-import { applyLedgerOcrFields } from '@/app/actions/finance'
+import { applyLedgerOcrFields, importCompanyLedgerCsv } from '@/app/actions/finance'
+import LedgerCsvImportForm from '@/components/LedgerCsvImportForm'
 import type { LedgerCategoryNode } from '@/lib/ledger-categories'
 import { formatHkd } from '@/lib/money'
 
@@ -129,7 +130,8 @@ export default function FinanceLedgerPanel({
         </div>
 
         {canManage ? (
-          <div className="mt-3">
+          <div className="mt-3 space-y-3">
+            <LedgerCsvImportForm kind="company" action={importCompanyLedgerCsv} />
             <CollapsibleCreatePanel buttonLabel={buttonLabel}>
               <LedgerEntryForm
                 projects={projects}
