@@ -15,6 +15,7 @@ import {
 import PersonalTabNav from '@/components/PersonalTabNav'
 import PersonalNoteList from '@/components/PersonalNoteList'
 import PersonalLedgerList from '@/components/PersonalLedgerList'
+import PersonalLedgerExportButtons from '@/components/PersonalLedgerExportButtons'
 import LedgerCsvImportForm from '@/components/LedgerCsvImportForm'
 import {
   createPersonalLedgerEntry,
@@ -215,17 +216,20 @@ export default async function PersonalPage({
                 不入公司財務報表。列表先按「編輯」才可刪除。
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-start">
               <p className="text-xs text-zinc-500">
                 收入 {formatHkd(income)} · 支出 {formatHkd(expense)} · 淨額{' '}
                 {formatHkd(income - expense)}
               </p>
-              <Link
-                href="/personal/ledger/print"
-                className="rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-semibold text-zinc-800"
-              >
-                產生報表
-              </Link>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Link
+                  href="/personal/ledger/print"
+                  className="rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-semibold text-zinc-800"
+                >
+                  產生報表
+                </Link>
+                <PersonalLedgerExportButtons />
+              </div>
             </div>
           </div>
           <LedgerCsvImportForm kind="personal" action={importLedger} />

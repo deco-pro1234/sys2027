@@ -6,6 +6,8 @@ import { listEntitySubtreeIds } from '@/lib/entity-tree'
 import { getEntityOrThrow, ledgerWhereForL1Names } from '@/lib/entities'
 import type { CompanyFinancePeriod } from '@/lib/company-finance-report'
 import type { Prisma } from '@prisma/client'
+import { resolveAttachmentBytes } from '@/lib/attachment-bytes'
+import { buildXlsxBuffer } from '@/lib/xlsx-minimal'
 
 export type AuditPackScope = 'company' | 'entity' | 'project' | 'my'
 
@@ -15,7 +17,12 @@ export type AuditPackAttachmentMeta = {
   sourceName: string | null
   fileName: string | null
   mimeType: string | null
+  /** Absolute path inside the ZIP once packed. */
+  zipPath: string
+  /** Raw storage URL used only while packing; omitted from CSV/HTML. */
+  fileUrl?: string
   included: boolean
+  skipReason?: string
 }
 
 export type AuditPackLine = {
@@ -68,6 +75,7 @@ const LEDGER_INCLUDE = {
   attachments: {
     select: {
       id: true,
+      fileUrl: true,
       fileName: true,
       sourceName: true,
       mimeType: true,
@@ -150,6 +158,7 @@ function mapLines(
     createdBy: { name: string } | null
     attachments: Array<{
       id: string
+      fileUrl: string
       fileName: string | null
       sourceName: string | null
       mimeType: string | null
@@ -168,12 +177,15 @@ function mapLines(
           .replace(/\.[^.]+$/, '')
           .replace(/[^\w\u4e00-\u9fff\-]+/g, '_')
           .slice(0, 40) || 'file'
+      const exportName = `${seq}_${base}.${ext}`
       return {
         id: a.id,
-        exportName: `${seq}_${base}.${ext}`,
+        exportName,
         sourceName: a.sourceName,
         fileName: a.fileName,
         mimeType: a.mimeType,
+        zipPath: `attachments/${folderName}/${exportName}`,
+        fileUrl: a.fileUrl,
         included: false,
       }
     })
@@ -321,7 +333,7 @@ export async function buildAuditPackPayload(opts: {
     lines,
     zipFileName,
     attachmentsNote:
-      '本版 ZIP 含摘要／明細／MANIFEST；附件檔本體於下一版打包。MANIFEST 已列出建議路徑與檔名（行號_日期_短ID）。',
+      'ZIP 含摘要／明細（HTML＋CSV＋Excel）／MANIFEST，以及 attachments/ 內按「行號_日期_短ID」對照之完整附件本體。明細「#」欄＝資料夾前綴，便於用帳單編號找回附件。',
   }
 }
 
@@ -367,7 +379,7 @@ function buildSummaryHtml(p: AuditPackPayload) {
     <thead><tr><th>分類</th><th class="r">收入</th><th class="r">支出</th></tr></thead>
     <tbody>${cats || '<tr><td colspan="3">無資料</td></tr>'}</tbody>
   </table>
-  <p class="note">請用瀏覽器「列印 → 另存為 PDF」產出正式 PDF。明細見 01_ledger_detail.html／.csv。</p>
+  <p class="note">請用瀏覽器「列印 → 另存為 PDF」產出正式 PDF。明細見 01_ledger_detail.html／.csv／.xlsx；附件見 attachments/ 與 MANIFEST.csv。</p>
 </body>
 </html>`
 }
@@ -424,8 +436,8 @@ function buildLedgerHtml(p: AuditPackPayload) {
 </html>`
 }
 
-function buildLedgerCsv(p: AuditPackPayload) {
-  const header = csvRow([
+function ledgerDetailHeader() {
+  return [
     '#',
     '日期',
     '收/支',
@@ -444,33 +456,107 @@ function buildLedgerCsv(p: AuditPackPayload) {
     '建立人',
     '附件數',
     '附件夾',
+    '附件檔名',
     'LedgerEntryId',
-  ])
-  const body = p.lines.map((e) =>
-    csvRow([
-      e.lineKey,
-      e.dateLabel,
-      e.typeLabel,
-      e.category,
-      e.content,
-      e.note,
-      e.paymentMethod,
-      e.amount,
-      e.projectCode,
-      e.projectTitle,
-      e.entityName,
-      e.entityCode,
-      e.reducesReceivable ? 'Y' : '',
-      e.isPayable ? 'Y' : '',
-      e.payableOpen ? 'Y' : '',
-      e.createdByName,
-      e.attachmentCount,
-      e.folderName,
-      e.id,
-    ])
-  )
+  ]
+}
+
+function ledgerDetailCells(e: AuditPackLine) {
+  const attachmentNames = e.attachments.map((a) => a.exportName).join('; ')
+  return [
+    e.lineKey,
+    e.dateLabel,
+    e.typeLabel,
+    e.category,
+    e.content,
+    e.note,
+    e.paymentMethod,
+    e.amount,
+    e.projectCode,
+    e.projectTitle,
+    e.entityName,
+    e.entityCode,
+    e.reducesReceivable ? 'Y' : '',
+    e.isPayable ? 'Y' : '',
+    e.payableOpen ? 'Y' : '',
+    e.createdByName,
+    e.attachmentCount,
+    e.folderName,
+    attachmentNames,
+    e.id,
+  ]
+}
+
+export function buildLedgerCsv(p: AuditPackPayload) {
+  const header = csvRow(ledgerDetailHeader())
+  const body = p.lines.map((e) => csvRow(ledgerDetailCells(e)))
   // UTF-8 BOM so Excel opens Chinese correctly
   return `\uFEFF${[header, ...body].join('\n')}\n`
+}
+
+export async function buildLedgerXlsx(p: AuditPackPayload): Promise<Buffer> {
+  const detailRows = [ledgerDetailHeader(), ...p.lines.map((e) => ledgerDetailCells(e))]
+  const manifestRows: Array<Array<string | number | boolean | null | undefined>> = [
+    [
+      'lineKey',
+      'ledgerEntryId',
+      'date',
+      'amount',
+      'folder',
+      'attachmentExportName',
+      'attachmentId',
+      'includedInZip',
+      'zipPath',
+    ],
+  ]
+  for (const e of p.lines) {
+    if (!e.attachments.length) {
+      manifestRows.push([
+        e.lineKey,
+        e.id,
+        e.dateLabel,
+        e.amount,
+        `attachments/${e.folderName}/`,
+        '',
+        '',
+        '',
+        '',
+      ])
+      continue
+    }
+    for (const a of e.attachments) {
+      manifestRows.push([
+        e.lineKey,
+        e.id,
+        e.dateLabel,
+        e.amount,
+        `attachments/${e.folderName}/`,
+        a.exportName,
+        a.id,
+        a.included ? 'Y' : 'N',
+        a.zipPath,
+      ])
+    }
+  }
+  const summaryRows: Array<Array<string | number | boolean | null | undefined>> = [
+    ['範圍', p.scopeLabel],
+    ['期間', p.periodLabel],
+    ['由', p.periodFromLabel],
+    ['至', p.periodToLabel],
+    ['匯出日', p.issuedAtLabel],
+    ['筆數', p.lineCount],
+    ['收入', p.incomeTotal],
+    ['支出', p.expenseTotal],
+    ['結餘', p.balance],
+    [],
+    ['分類', '收入', '支出'],
+    ...p.categories.map((c) => [c.category, c.income, c.expense]),
+  ]
+  return buildXlsxBuffer([
+    { name: '明細', rows: detailRows },
+    { name: '附件對照', rows: manifestRows },
+    { name: '摘要', rows: summaryRows },
+  ])
 }
 
 function buildManifestCsv(p: AuditPackPayload) {
@@ -483,12 +569,25 @@ function buildManifestCsv(p: AuditPackPayload) {
     'attachmentExportName',
     'attachmentId',
     'includedInZip',
+    'zipPath',
+    'skipReason',
   ])
   const rows: string[] = []
   for (const e of p.lines) {
     if (!e.attachments.length) {
       rows.push(
-        csvRow([e.lineKey, e.id, e.dateLabel, e.amount, `attachments/${e.folderName}/`, '', '', ''])
+        csvRow([
+          e.lineKey,
+          e.id,
+          e.dateLabel,
+          e.amount,
+          `attachments/${e.folderName}/`,
+          '',
+          '',
+          '',
+          '',
+          '',
+        ])
       )
       continue
     }
@@ -503,6 +602,8 @@ function buildManifestCsv(p: AuditPackPayload) {
           a.exportName,
           a.id,
           a.included ? 'Y' : 'N',
+          a.zipPath,
+          a.skipReason || '',
         ])
       )
     }
@@ -511,6 +612,14 @@ function buildManifestCsv(p: AuditPackPayload) {
 }
 
 function buildReadme(p: AuditPackPayload) {
+  const includedCount = p.lines.reduce(
+    (n, line) => n + line.attachments.filter((a) => a.included).length,
+    0
+  )
+  const missingCount = p.lines.reduce(
+    (n, line) => n + line.attachments.filter((a) => !a.included).length,
+    0
+  )
   return [
     '審計完整記錄包',
     '==============',
@@ -519,42 +628,115 @@ function buildReadme(p: AuditPackPayload) {
     `期間：${p.periodLabel}（${p.periodFromLabel} ～ ${p.periodToLabel}）`,
     `匯出：${p.issuedAtLabel}`,
     `筆數：${p.lineCount}`,
+    `附件已打包：${includedCount}；未能打包：${missingCount}`,
     '',
     '檔案說明',
     '--------',
     '00_summary.html          財務總結（瀏覽器開啟 → 列印 → 另存為 PDF）',
     '01_ledger_detail.html    逐筆明細（同上可另存 PDF）',
     '01_ledger_detail.csv     Excel 可開啟（UTF-8 BOM）',
-    'MANIFEST.csv             行號 ↔ LedgerEntryId ↔ 附件建議路徑',
-    'attachments/             預留；本版未打包附件本體（見 MANIFEST includedInZip=N）',
+    '01_ledger_detail.xlsx    Excel 工作簿（明細／附件對照／摘要）',
+    'MANIFEST.csv             行號 ↔ LedgerEntryId ↔ 附件路徑（includedInZip）',
+    'attachments/             完整附件本體（按帳單行號／短 ID 分夾）',
     '',
-    '附件命名規約（下版打包時沿用）',
-    '------------------------------',
-    'attachments/{行號4位}_{YYYY-MM-DD}_{id前8位}/{序號2位}_{可讀名}.{ext}',
-    '例：attachments/0042_2026-03-15_a1b2c3d4/01_receipt.webp',
-    '明細表／CSV 的 # 欄與資料夾前綴相同，便於審計對照。',
+    '如何用帳單編號找回附件',
+    '----------------------',
+    '1. 打開 01_ledger_detail.csv 或 .xlsx「明細」工作表，看「#」欄（例如 0042）與 LedgerEntryId。',
+    '2. 附件夾名：attachments/{行號4位}_{YYYY-MM-DD}_{id前8位}/',
+    '   例：attachments/0042_2026-03-15_a1b2c3d4/01_receipt.webp',
+    '3. MANIFEST.csv 的 zipPath 欄可直接對照 ZIP 內路徑。',
     '',
     p.attachmentsNote,
     '',
   ].join('\n')
 }
 
-/** Build audit ZIP (summary HTML + ledger HTML/CSV + MANIFEST; attachments reserved). */
+/** Resolve attachment bytes into the ZIP; mutates `included` / `skipReason` on each meta. */
+export async function packAuditAttachments(payload: AuditPackPayload, zip: JSZip) {
+  const root = zip.folder('attachments')
+  if (!root) return
+
+  let packed = 0
+  for (const line of payload.lines) {
+    if (!line.attachments.length) continue
+    const folder = root.folder(line.folderName)
+    for (const att of line.attachments) {
+      const resolved = await resolveAttachmentBytes(att.fileUrl)
+      if (!resolved.ok) {
+        att.included = false
+        att.skipReason = resolved.reason
+        continue
+      }
+      let exportName = att.exportName
+      if (resolved.extHint && !/\.[a-z0-9]+$/i.test(exportName)) {
+        exportName = `${exportName}.${resolved.extHint}`
+        att.exportName = exportName
+        att.zipPath = `attachments/${line.folderName}/${exportName}`
+      }
+      folder?.file(exportName, resolved.bytes)
+      att.included = true
+      att.skipReason = undefined
+      packed += 1
+    }
+  }
+
+  if (packed === 0) {
+    root.file(
+      'README.txt',
+      '此期間沒有可打包的附件，或附件無法解碼。請對照 MANIFEST.csv 的 skipReason。\n'
+    )
+  }
+}
+
+/** Build audit ZIP (summary + ledger HTML/CSV/XLSX + MANIFEST + attachment bodies). */
 export async function buildAuditPackZip(payload: AuditPackPayload): Promise<Buffer> {
   const zip = new JSZip()
+  await packAuditAttachments(payload, zip)
+  // Strip fileUrl before serializing text artifacts (avoid leaking data URLs into CSV/HTML).
+  for (const line of payload.lines) {
+    for (const att of line.attachments) {
+      delete att.fileUrl
+    }
+  }
   zip.file('README.txt', buildReadme(payload))
   zip.file('00_summary.html', buildSummaryHtml(payload))
   zip.file('01_ledger_detail.html', buildLedgerHtml(payload))
   zip.file('01_ledger_detail.csv', buildLedgerCsv(payload))
+  zip.file('01_ledger_detail.xlsx', await buildLedgerXlsx(payload))
   zip.file('MANIFEST.csv', buildManifestCsv(payload))
-  zip.folder('attachments')?.file(
-    'README.txt',
-    '附件本體將於下一版按 MANIFEST 路徑打包。目前僅保留資料夾結構與命名規約。\n'
-  )
   const buf = await zip.generateAsync({
     type: 'nodebuffer',
     compression: 'DEFLATE',
     compressionOptions: { level: 6 },
   })
   return Buffer.from(buf)
+}
+
+export type AuditExportFormat = 'zip' | 'csv' | 'xlsx'
+
+export async function buildAuditExportBytes(
+  payload: AuditPackPayload,
+  format: AuditExportFormat
+): Promise<{ bytes: Buffer; contentType: string; fileName: string }> {
+  const base = payload.zipFileName.replace(/\.zip$/i, '')
+  if (format === 'csv') {
+    return {
+      bytes: Buffer.from(buildLedgerCsv(payload), 'utf8'),
+      contentType: 'text/csv; charset=utf-8',
+      fileName: `${base}.csv`,
+    }
+  }
+  if (format === 'xlsx') {
+    // Still pack attachment status into xlsx manifest sheet (included=N until zip packs).
+    return {
+      bytes: await buildLedgerXlsx(payload),
+      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      fileName: `${base}.xlsx`,
+    }
+  }
+  return {
+    bytes: await buildAuditPackZip(payload),
+    contentType: 'application/zip',
+    fileName: payload.zipFileName,
+  }
 }

@@ -5,8 +5,9 @@ import { isModuleActive, requireModule, ModuleDisabledError } from '@/lib/module
 import { parseCompanyFinancePeriod } from '@/lib/company-finance-report'
 import { assertEntityAccess } from '@/lib/entities'
 import {
+  buildAuditExportBytes,
   buildAuditPackPayload,
-  buildAuditPackZip,
+  type AuditExportFormat,
   type AuditPackScope,
 } from '@/lib/finance-audit-pack'
 import { attachmentContentDisposition } from '@/lib/content-disposition'
@@ -20,9 +21,15 @@ function parseScope(raw: string | null): AuditPackScope | null {
   return null
 }
 
+function parseFormat(raw: string | null): AuditExportFormat {
+  const s = String(raw || 'zip').trim().toLowerCase()
+  if (s === 'csv' || s === 'xlsx' || s === 'zip') return s
+  return 'zip'
+}
+
 /**
- * GET /api/finance/audit-export?scope=company|entity|project|my&mode=&year=&month=&from=&to=&entityId=&projectId=
- * Returns application/zip audit pack for the selected period／scope.
+ * GET /api/finance/audit-export?scope=company|entity|project|my&mode=&year=&month=&from=&to=&entityId=&projectId=&format=zip|csv|xlsx
+ * Default format=zip includes Excel/CSV + complete attachments keyed by line# / entry id.
  */
 export async function GET(request: Request) {
   const session = await getSession().catch(() => null)
@@ -35,6 +42,7 @@ export async function GET(request: Request) {
   if (!scope) {
     return NextResponse.json({ error: 'invalid_scope' }, { status: 400 })
   }
+  const format = parseFormat(url.searchParams.get('format'))
 
   try {
     if (scope === 'company' || scope === 'project') {
@@ -83,13 +91,13 @@ export async function GET(request: Request) {
       projectId,
       userId: session.userId,
     })
-    const zip = await buildAuditPackZip(payload)
+    const { bytes, contentType, fileName } = await buildAuditExportBytes(payload, format)
 
-    return new NextResponse(new Uint8Array(zip), {
+    return new NextResponse(new Uint8Array(bytes), {
       status: 200,
       headers: {
-        'Content-Type': 'application/zip',
-        'Content-Disposition': attachmentContentDisposition(payload.zipFileName),
+        'Content-Type': contentType,
+        'Content-Disposition': attachmentContentDisposition(fileName),
         'Cache-Control': 'no-store',
       },
     })
