@@ -16,8 +16,13 @@ import FinancePayablesPanel from '@/components/FinancePayablesPanel'
 import FinanceTabNav from '@/components/FinanceTabNav'
 import FinanceCategorySettingsForm from '@/components/FinanceCategorySettingsForm'
 import FinancePaymentMethodSettingsForm from '@/components/FinancePaymentMethodSettingsForm'
+import FinanceFundPoolSettingsForm from '@/components/FinanceFundPoolSettingsForm'
+import FinanceCurrencySettingsForm from '@/components/FinanceCurrencySettingsForm'
 import FinanceRecurringPanel from '@/components/FinanceRecurringPanel'
+import FinanceSettlePanel, { buildSettleBuckets } from '@/components/FinanceSettlePanel'
 import { resolveLedgerPaymentMethods } from '@/lib/ledger-payment-methods'
+import { resolveLedgerFundPools } from '@/lib/ledger-fund-pools'
+import { resolveCompanyCurrencies } from '@/lib/currency'
 import {
   formatRecurringCadence,
   listDueRecurringOccurrences,
@@ -48,7 +53,7 @@ export const dynamic = 'force-dynamic'
 export default async function FinancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; tab?: string }>
+  searchParams: Promise<{ month?: string; tab?: string; currency?: string }>
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
@@ -58,6 +63,7 @@ export default async function FinancePage({
   if (!canViewFinance && !canLedger) redirect('/')
 
   const aiModuleActive = await isModuleActive('ai')
+  const multiCurrencyOn = await isModuleActive('multi-currency')
 
   const sp = await searchParams
   const { year, month } = parseMonthParam(sp.month)
@@ -76,9 +82,13 @@ export default async function FinancePage({
   if (canLedger || canViewFinance) allowedTabs.push('recurring')
   if (canLedger) allowedTabs.push('my-entries')
   if (canViewFinance || canLedger) allowedTabs.push('reports')
+  if (multiCurrencyOn && (canViewFinance || canLedger)) allowedTabs.push('settle')
   if (canManageFinance) allowedTabs.push('categories')
 
   const activeTab = parseFinanceTab(sp.tab, allowedTabs)
+  const currencyFilter = multiCurrencyOn
+    ? String(sp.currency || '').trim().toUpperCase() || null
+    : null
 
   /** Header summary cards always need totals; heavy lists only for the active tab. */
   const needsLedgerList = activeTab === 'income' || activeTab === 'expense'
@@ -89,6 +99,7 @@ export default async function FinancePage({
   const needsReceivables = activeTab === 'receivables' && canViewFinance
   const needsRecurring = activeTab === 'recurring' && (canLedger || canViewFinance)
   const needsCategories = activeTab === 'categories' && canManageFinance
+  const needsSettle = activeTab === 'settle' && multiCurrencyOn
   const needsEntityLedgerOpts = needsFormExtras
   const needsEntityBindOpts = needsCategories
   const needsOverviewSplit = activeTab === 'overview' && canViewFinance
@@ -117,6 +128,8 @@ export default async function FinancePage({
     content: string | null
     note: string | null
     paymentMethod: string | null
+    fundPool: string | null
+    currency: string | null
     project: { id: string; code: string; title: string } | null
     voidedAtLabel: string | null
     voidReason: string | null
@@ -144,6 +157,11 @@ export default async function FinancePage({
   let categorySettings = resolveInitialCategoryLists(null, null)
   let paymentMethodOptions = resolveLedgerPaymentMethods(null)
   let paymentMethodSettings = paymentMethodOptions
+  let fundPoolOptions = resolveLedgerFundPools(null)
+  let fundPoolSettings = fundPoolOptions
+  let baseCurrency = 'HKD'
+  let currencyOptions = ['HKD']
+  let settleBuckets: ReturnType<typeof buildSettleBuckets> = []
   let recurringDue: Awaited<ReturnType<typeof listDueRecurringOccurrences>> = []
   let recurringRules: Array<{
     id: string
@@ -193,6 +211,8 @@ export default async function FinancePage({
     content: string | null
     note: string | null
     paymentMethod: string | null
+    fundPool?: string | null
+    currency?: string | null
     projectId: string | null
     voidedAt: Date | null
     voidReason: string | null
@@ -220,6 +240,8 @@ export default async function FinancePage({
       content: e.content,
       note: e.note,
       paymentMethod: e.paymentMethod,
+      fundPool: e.fundPool ?? null,
+      currency: e.currency ?? 'HKD',
       project: e.project,
       voidedAtLabel: e.voidedAt ? formatHkDate(e.voidedAt) : null,
       voidReason: e.voidReason,
@@ -253,6 +275,13 @@ export default async function FinancePage({
     paymentMethodSettings = company?.ledgerPaymentMethods?.trim()
       ? paymentMethodOptions
       : [...paymentMethodOptions]
+    fundPoolOptions = resolveLedgerFundPools(company)
+    fundPoolSettings = company?.ledgerFundPools?.trim()
+      ? fundPoolOptions
+      : [...fundPoolOptions]
+    const currencies = resolveCompanyCurrencies(company)
+    baseCurrency = currencies.baseCurrency
+    currencyOptions = currencies.allowed
 
     // Header cards + tab badge counts (cheap aggregates／counts — every tab).
     if (canViewFinance) {
@@ -463,12 +492,35 @@ export default async function FinancePage({
 
     if (needsLedgerList) {
       const entries = await prisma.ledgerEntry.findMany({
-        where: canViewFinance ? undefined : { createdById: session.userId },
+        where: {
+          ...(canViewFinance ? {} : { createdById: session.userId }),
+          ...(currencyFilter ? { currency: currencyFilter } : {}),
+          ...(activeTab === 'income' || activeTab === 'expense'
+            ? { type: activeTab === 'income' ? 'INCOME' : 'EXPENSE' }
+            : {}),
+        },
         orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         take: 80,
         include: ledgerInclude,
       })
       ledgerRows = entries.map(mapEntry)
+    }
+
+    if (needsSettle) {
+      const settleRows = await prisma.ledgerEntry.findMany({
+        where: {
+          ...LEDGER_NOT_VOIDED,
+          ...(canViewFinance ? {} : { createdById: session.userId }),
+        },
+        select: {
+          type: true,
+          amount: true,
+          amountBase: true,
+          currency: true,
+        },
+        take: 5000,
+      })
+      settleBuckets = buildSettleBuckets(settleRows)
     }
 
     if (needsMyEntries) {
@@ -679,7 +731,12 @@ export default async function FinancePage({
               entryType="INCOME"
               aiModuleActive={aiModuleActive}
               paymentMethodOptions={paymentMethodOptions}
+              fundPoolOptions={fundPoolOptions}
               entityOptions={entityLedgerOptions}
+              multiCurrencyOn={multiCurrencyOn}
+              currencyOptions={currencyOptions}
+              baseCurrency={baseCurrency}
+              defaultCurrency={currencyFilter || baseCurrency}
             />
           ) : null}
 
@@ -698,7 +755,12 @@ export default async function FinancePage({
               entryType="EXPENSE"
               aiModuleActive={aiModuleActive}
               paymentMethodOptions={paymentMethodOptions}
+              fundPoolOptions={fundPoolOptions}
               entityOptions={entityLedgerOptions}
+              multiCurrencyOn={multiCurrencyOn}
+              currencyOptions={currencyOptions}
+              baseCurrency={baseCurrency}
+              defaultCurrency={currencyFilter || baseCurrency}
             />
           ) : null}
 
@@ -795,10 +857,19 @@ export default async function FinancePage({
                 title="我建立的帳目"
                 description="完整日期篩選與 PDF／列印請用「篩選／產生列表」。"
                 paymentMethodOptions={paymentMethodOptions}
+                fundPoolOptions={fundPoolOptions}
                 aiModuleActive={aiModuleActive}
                 entityOptions={entityLedgerOptions}
+                multiCurrencyOn={multiCurrencyOn}
+                currencyOptions={currencyOptions}
+                baseCurrency={baseCurrency}
+                defaultCurrency={baseCurrency}
               />
             </div>
+          ) : null}
+
+          {activeTab === 'settle' && multiCurrencyOn ? (
+            <FinanceSettlePanel baseCurrency={baseCurrency} buckets={settleBuckets} />
           ) : null}
 
           {activeTab === 'reports' ? (
@@ -845,6 +916,13 @@ export default async function FinancePage({
                 canBindEntity={canBindEntities}
               />
               <FinancePaymentMethodSettingsForm initialMethods={paymentMethodSettings} />
+              <FinanceFundPoolSettingsForm initialPools={fundPoolSettings} />
+              {multiCurrencyOn ? (
+                <FinanceCurrencySettingsForm
+                  initialBase={baseCurrency}
+                  initialAllowed={currencyOptions}
+                />
+              ) : null}
             </div>
           ) : null}
         </>

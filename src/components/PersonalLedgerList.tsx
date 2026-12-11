@@ -12,13 +12,31 @@ export type PersonalLedgerListItem = {
   id: string
   type: 'INCOME' | 'EXPENSE'
   amount: number
+  currency: string
   category: string | null
   note: string | null
+  fundPool: string | null
   dateInput: string
   dateLabel: string
+  fundPoolOptions?: string[]
+  multiCurrencyOn?: boolean
+  currencyOptions?: string[]
+  baseCurrency?: string
 }
 
-function LedgerRow({ entry }: { entry: PersonalLedgerListItem }) {
+function LedgerRow({
+  entry,
+  fundPoolOptions = [],
+  multiCurrencyOn = false,
+  currencyOptions = ['HKD'],
+  baseCurrency = 'HKD',
+}: {
+  entry: PersonalLedgerListItem
+  fundPoolOptions?: string[]
+  multiCurrencyOn?: boolean
+  currencyOptions?: string[]
+  baseCurrency?: string
+}) {
   const router = useRouter()
   const [editing, setEditing] = useState(false)
   const [pending, startTransition] = useTransition()
@@ -31,9 +49,13 @@ function LedgerRow({ entry }: { entry: PersonalLedgerListItem }) {
           <div>
             <div className="font-medium text-zinc-900">
               {entry.type === 'INCOME' ? '收入' : '支出'} {formatHkd(entry.amount)}
+              <span className="ml-1 text-xs font-semibold text-zinc-500">
+                {entry.currency || 'HKD'}
+              </span>
             </div>
             <div className="text-xs text-zinc-500">
               {entry.dateLabel}
+              {entry.fundPool ? ` · 資金池 ${entry.fundPool}` : ''}
               {entry.category ? ` · ${entry.category}` : ''}
               {entry.note ? ` · ${entry.note}` : ''}
             </div>
@@ -80,6 +102,21 @@ function LedgerRow({ entry }: { entry: PersonalLedgerListItem }) {
             defaultValue={entry.amount}
             className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm"
           />
+          {multiCurrencyOn ? (
+            <select
+              name="currency"
+              defaultValue={entry.currency || baseCurrency}
+              className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm"
+            >
+              {currencyOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input type="hidden" name="currency" value={entry.currency || 'HKD'} />
+          )}
           <input
             name="category"
             defaultValue={entry.category || ''}
@@ -93,6 +130,20 @@ function LedgerRow({ entry }: { entry: PersonalLedgerListItem }) {
             defaultValue={entry.dateInput}
             className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm"
           />
+          {fundPoolOptions.length > 0 ? (
+            <select
+              name="fundPool"
+              defaultValue={entry.fundPool || ''}
+              className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm"
+            >
+              <option value="">資金池（可選）</option>
+              {fundPoolOptions.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          ) : null}
           <input
             name="note"
             defaultValue={entry.note || ''}
@@ -145,14 +196,29 @@ function LedgerRow({ entry }: { entry: PersonalLedgerListItem }) {
 
 export default function PersonalLedgerList({
   entries,
+  fundPoolOptions = [],
+  multiCurrencyOn = false,
+  currencyOptions = ['HKD'],
+  baseCurrency = 'HKD',
 }: {
   entries: PersonalLedgerListItem[]
+  fundPoolOptions?: string[]
+  multiCurrencyOn?: boolean
+  currencyOptions?: string[]
+  baseCurrency?: string
 }) {
   if (!entries.length) return <p className="text-sm text-zinc-500">尚無私帳</p>
   return (
     <ul className="divide-y divide-zinc-100">
       {entries.map((e) => (
-        <LedgerRow key={e.id} entry={e} />
+        <LedgerRow
+          key={e.id}
+          entry={e}
+          fundPoolOptions={fundPoolOptions}
+          multiCurrencyOn={multiCurrencyOn}
+          currencyOptions={currencyOptions}
+          baseCurrency={baseCurrency}
+        />
       ))}
     </ul>
   )

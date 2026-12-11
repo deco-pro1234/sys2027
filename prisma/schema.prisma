@@ -246,6 +246,18 @@ model CompanyProfile {
    */
   ledgerPaymentMethods String?
   /**
+   * 資金池選單（每行一項）：紀錄款項來自／進入哪個資金池（與付款方式不同）。
+   * 留空則用系統預設。
+   */
+  ledgerFundPools String?
+  /** 報表／合計本位幣（ISO 4217；預設 HKD） */
+  baseCurrency String @default("HKD")
+  /**
+   * 允許多幣種清單（每行一個 ISO 代碼）。多幣板塊關閉時入帳仍強制 HKD。
+   * 留空＝僅 HKD。
+   */
+  ledgerAllowedCurrencies String?
+  /**
    * WhatsApp 大眾群組 JID（…@g.us）。項目未綁專屬群時，營運提醒 fallback 至此。
    */
   whatsappDefaultGroupJid String?
@@ -306,8 +318,16 @@ model PersonalLedgerEntry {
   userId    String
   type      LedgerType
   amount    Float
+  /** ISO 4217；舊資料預設 HKD */
+  currency  String     @default("HKD")
+  /** 換算至使用者／公司本位幣之金額；null 時報表視同 amount */
+  amountBase Float?
+  /** 入帳時匯率（原幣 → 本位）；HKD 或未開多幣時為 1 */
+  fxRate    Float?
   category  String?
   note      String?
+  /** 資金池（收付來源／去向；與付款方式不同） */
+  fundPool  String?
   date      DateTime
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
@@ -315,6 +335,7 @@ model PersonalLedgerEntry {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, date])
+  @@index([userId, currency, date])
 }
 
 model Quote {
@@ -610,6 +631,12 @@ model LedgerEntry {
   type        LedgerType
   date        DateTime
   amount      Float
+  /** ISO 4217；舊資料預設 HKD */
+  currency    String     @default("HKD")
+  /** 換算至公司本位幣之金額；合計／報表用；null 時視同 amount（舊列） */
+  amountBase  Float?
+  /** 入帳時匯率（原幣 → 本位）；未開多幣或同本位時為 1 */
+  fxRate      Float?
   category    String?
   /** 簡述款項來歷／名目（與備註分開；AI 建議約 15 字內） */
   content     String?
@@ -618,6 +645,10 @@ model LedgerEntry {
    * 付款／收款方式（結算資料）。入帳後可補填或修改；不計入盈虧鎖定欄。
    */
   paymentMethod String?
+  /**
+   * 資金池：款項來自／進入哪個池（現金庫、銀行戶口等）。與 paymentMethod 不同。
+   */
+  fundPool    String?
   projectId   String?
   /** 可選：關聯實體樹節點（entities 板塊開通時；報表向上彙總） */
   entityId    String?
@@ -662,6 +693,7 @@ model LedgerEntry {
   @@index([isPayable, payablePaidAt])
   @@index([voidedAt])
   @@index([entityId, date])
+  @@index([currency, date])
 }
 
 /** 收支入帳後可追加的狀況備註（不可改原欄，只能新增） */
