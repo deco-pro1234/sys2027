@@ -720,6 +720,11 @@ model LedgerRecurringRule {
   content          String?
   note             String?
   amount           Float
+  /** ISO currency of `amount`; copied to LedgerEntry on post. */
+  currency         String                @default("HKD")
+  /** 1 foreign = fxRate base; null/1 when currency is base. */
+  fxRate           Float?
+  fundPool         String?
   projectId        String?
   entityId         String?
   /** 支出規則：確認入帳時預設勾應付款 */

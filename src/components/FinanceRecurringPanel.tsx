@@ -13,7 +13,7 @@ import {
   toggleLedgerRecurringRule,
 } from '@/app/actions/ledger-recurring'
 import type { LedgerCategoryNode } from '@/lib/ledger-categories'
-import { formatHkd } from '@/lib/money'
+import { formatMoney } from '@/lib/money'
 import type { DueRecurringRow } from '@/lib/ledger-recurring'
 import { addDaysYmd, todayHkInput } from '@/components/finance-recurring-dates'
 
@@ -23,6 +23,8 @@ export type RecurringRuleView = {
   category: string
   content: string | null
   amount: number
+  currency: string
+  fundPool: string | null
   active: boolean
   cadence: string
   nextDueLabel: string
@@ -40,9 +42,13 @@ export default function FinanceRecurringPanel({
   incomeCategoryTree,
   expenseCategoryTree,
   paymentMethodOptions,
+  fundPoolOptions = [],
   dueItems,
   rules,
   entityOptions = [],
+  multiCurrencyOn = false,
+  currencyOptions = ['HKD'],
+  baseCurrency = 'HKD',
 }: {
   canManage: boolean
   canManageFinance: boolean
@@ -50,9 +56,13 @@ export default function FinanceRecurringPanel({
   incomeCategoryTree: LedgerCategoryNode[]
   expenseCategoryTree: LedgerCategoryNode[]
   paymentMethodOptions: string[]
+  fundPoolOptions?: string[]
   dueItems: DueRecurringRow[]
   rules: RecurringRuleView[]
   entityOptions?: Array<{ id: string; label: string; depth: number }>
+  multiCurrencyOn?: boolean
+  currencyOptions?: string[]
+  baseCurrency?: string
 }) {
   const router = useRouter()
   const [error, setError] = useState('')
@@ -96,6 +106,11 @@ export default function FinanceRecurringPanel({
                     <div>
                       <div className="font-medium text-zinc-900">
                         {item.type === 'INCOME' ? '收入' : '支出'} · {item.category}
+                        {item.currency ? (
+                          <span className="ml-1 text-xs font-semibold text-zinc-500">
+                            · {item.currency}
+                          </span>
+                        ) : null}
                         {item.overdue ? (
                           <span className="ml-2 text-xs font-semibold text-red-700">逾期</span>
                         ) : null}
@@ -118,11 +133,14 @@ export default function FinanceRecurringPanel({
                         ) : (
                           ' · 公司恆常'
                         )}
+                        {item.fundPool ? ` · 資金池 ${item.fundPool}` : ''}
                         {item.paymentMethod ? ` · ${item.paymentMethod}` : ''}
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="font-semibold text-zinc-900">{formatHkd(item.amount)}</div>
+                      <div className="font-semibold text-zinc-900">
+                        {formatMoney(item.amount, item.currency || 'HKD')}
+                      </div>
                       {canManage ? (
                         <>
                           <button
@@ -218,7 +236,9 @@ export default function FinanceRecurringPanel({
                           />
                         </label>
                         <label className="block text-xs">
-                          <span className="mb-1 block text-zinc-500">金額</span>
+                          <span className="mb-1 block text-zinc-500">
+                            金額（{item.currency || 'HKD'}）
+                          </span>
                           <input
                             name="amount"
                             type="number"
@@ -291,7 +311,11 @@ export default function FinanceRecurringPanel({
                 incomeCategoryTree={incomeCategoryTree}
                 expenseCategoryTree={expenseCategoryTree}
                 paymentMethodOptions={paymentMethodOptions}
+                fundPoolOptions={fundPoolOptions}
                 entityOptions={entityOptions}
+                multiCurrencyOn={multiCurrencyOn}
+                currencyOptions={currencyOptions}
+                baseCurrency={baseCurrency}
                 onCreated={() => void refresh()}
               />
             </CollapsibleCreatePanel>
@@ -308,6 +332,11 @@ export default function FinanceRecurringPanel({
                   <div>
                     <div className="font-medium text-zinc-900">
                       {r.type === 'INCOME' ? '收入' : '支出'} · {r.category}
+                      {r.currency ? (
+                        <span className="ml-1 text-xs font-semibold text-zinc-500">
+                          · {r.currency}
+                        </span>
+                      ) : null}
                       {!r.active ? (
                         <span className="ml-2 text-xs font-semibold text-zinc-500">已暫停</span>
                       ) : null}
@@ -331,12 +360,15 @@ export default function FinanceRecurringPanel({
                       ) : (
                         ' · 公司恆常'
                       )}
+                      {r.fundPool ? ` · 資金池 ${r.fundPool}` : ''}
                       {r.paymentMethod ? ` · ${r.paymentMethod}` : ''}
                       {` · 已產生 ${r.occurrenceCount} 期`}
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="font-semibold text-zinc-900">{formatHkd(r.amount)}</div>
+                    <div className="font-semibold text-zinc-900">
+                      {formatMoney(r.amount, r.currency || 'HKD')}
+                    </div>
                     {canManage ? (
                       <button
                         type="button"

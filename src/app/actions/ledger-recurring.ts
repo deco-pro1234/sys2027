@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/auth'
 import { requireCanCreateLedger, requireCapability, can } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
-import { formatHkd, roundMoney } from '@/lib/money'
+import { formatMoney, roundMoney } from '@/lib/money'
 import { parseLedgerCategoryForType } from '@/lib/ledger-categories'
 import { normalizePaymentMethodInput } from '@/lib/ledger-payment-methods'
 import { parseHkDateInput, requireHkDateInput } from '@/lib/hk-date-input'
@@ -38,8 +38,8 @@ export async function createLedgerRecurringRule(formData: FormData) {
   const category = parseLedgerCategoryForType(formData.get('category'), type, company)
   const amount = roundMoney(Number(formData.get('amount')))
   const unitRaw = String(formData.get('intervalUnit') || 'MONTH').trim().toUpperCase()
-  const allowed: RecurringIntervalUnitValue[] = ['DAY', 'WEEK', 'MONTH', 'YEAR']
-  if (!allowed.includes(unitRaw as RecurringIntervalUnitValue)) {
+  const allowedUnits: RecurringIntervalUnitValue[] = ['DAY', 'WEEK', 'MONTH', 'YEAR']
+  if (!allowedUnits.includes(unitRaw as RecurringIntervalUnitValue)) {
     throw new Error('週期單位無效')
   }
   const intervalUnit = unitRaw as RecurringIntervalUnitValue
@@ -68,12 +68,29 @@ export async function createLedgerRecurringRule(formData: FormData) {
   const { resolveOptionalEntityId } = await import('@/lib/entities')
   const entityId = await resolveOptionalEntityId(formData.get('entityId'))
 
+  const { isModuleActive } = await import('@/lib/modules')
+  const multiCurrencyOn = await isModuleActive('multi-currency')
+  const { resolveCompanyCurrencies, resolveEntryFx } = await import('@/lib/currency')
+  const { normalizeFundPoolInput } = await import('@/lib/ledger-fund-pools')
+  const { baseCurrency, allowed } = resolveCompanyCurrencies(company)
+  const fx = resolveEntryFx({
+    multiCurrencyOn,
+    rawCurrency: formData.get('currency'),
+    rawFxRate: formData.get('fxRate'),
+    allowed,
+    baseCurrency,
+  })
+  const fundPool = normalizeFundPoolInput(formData.get('fundPool'))
+
   const rule = await createRecurringRule({
     type,
     category,
     content: String(formData.get('content') || '').trim() || null,
     note: String(formData.get('note') || '').trim() || null,
     amount,
+    currency: fx.currency,
+    fxRate: fx.fxRate,
+    fundPool,
     projectId,
     entityId,
     isPayable,
@@ -91,7 +108,7 @@ export async function createLedgerRecurringRule(formData: FormData) {
     entityId: rule.id,
     projectId,
     action: 'CREATE',
-    summary: `新增重複${type === 'INCOME' ? '收入' : '支出'}：${category} $${amount.toFixed(2)}`,
+    summary: `新增重複${type === 'INCOME' ? '收入' : '支出'}：${category} ${fx.currency} ${amount.toFixed(2)}`,
     actorId: session.userId,
   })
 
@@ -159,12 +176,18 @@ export async function confirmRecurringOccurrence(occurrenceId: string, formData:
         : undefined,
   })
 
+  const occMeta = await prisma.ledgerRecurringOccurrence.findUnique({
+    where: { id: occurrenceId },
+    include: { rule: { select: { currency: true } } },
+  })
+  const postCurrency = occMeta?.rule.currency || 'HKD'
+
   await writeAudit({
     entityType: 'LedgerEntry',
     entityId: result.ledgerEntryId,
     projectId: result.projectId,
     action: 'CREATE',
-    summary: `重複收支確認入帳：$${result.amount.toFixed(2)}`,
+    summary: `重複收支確認入帳：${postCurrency} ${result.amount.toFixed(2)}`,
     actorId: session.userId,
     payload: { occurrenceId, recurring: true },
   })
@@ -172,7 +195,7 @@ export async function confirmRecurringOccurrence(occurrenceId: string, formData:
   enqueueNotify(() =>
     notifyFinanceStaff({
       eventKey: `ledger:recurring-post:${result.ledgerEntryId}`,
-      headline: `【重複${result.type === 'INCOME' ? '收入' : '支出'}入帳】${formatHkd(result.amount)}`,
+      headline: `【重複${result.type === 'INCOME' ? '收入' : '支出'}入帳】${formatMoney(result.amount, postCurrency)}`,
       lines: ['由恆常／重複收支確認'],
       linkPath: result.projectId ? `/projects/${result.projectId}` : '/finance?tab=recurring',
       actorName: session.name,

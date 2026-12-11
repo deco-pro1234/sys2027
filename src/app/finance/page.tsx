@@ -177,6 +177,8 @@ export default async function FinancePage({
     category: string
     content: string | null
     amount: number
+    currency: string
+    fundPool: string | null
     active: boolean
     cadence: string
     nextDueLabel: string
@@ -462,6 +464,8 @@ export default async function FinancePage({
           category: r.category,
           content: r.content,
           amount: r.amount,
+          currency: r.currency || 'HKD',
+          fundPool: r.fundPool ?? null,
           active: r.active,
           cadence: formatRecurringCadence(r.intervalUnit, r.intervalCount),
           nextDueLabel: formatHkDate(r.nextDueDate),
@@ -846,6 +850,7 @@ export default async function FinancePage({
                 overdueTotal={overdueTotal}
                 prevMonth={monthInputValue(prev.year, prev.month)}
                 nextMonth={monthInputValue(next.year, next.month)}
+                currency={currencyFilter}
               />
               <p className="text-xs text-zinc-500">
                 按項目看餘款。登記收款或 Ledger「應收收款」都會入現金帳並沖期數。
@@ -871,9 +876,13 @@ export default async function FinancePage({
               incomeCategoryTree={incomeCategoryTree}
               expenseCategoryTree={expenseCategoryTree}
               paymentMethodOptions={paymentMethodOptions}
+              fundPoolOptions={fundPoolOptions}
               dueItems={recurringDue}
               rules={recurringRules}
               entityOptions={entityLedgerOptions}
+              multiCurrencyOn={multiCurrencyOn}
+              currencyOptions={currencyOptions}
+              baseCurrency={baseCurrency}
             />
           ) : null}
 
