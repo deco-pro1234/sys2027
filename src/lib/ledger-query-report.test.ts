@@ -49,4 +49,14 @@ describe('ledger-query-report filters', () => {
     expect(JSON.stringify(where)).toContain('paymentMethod')
     expect(JSON.stringify(where)).toContain('fundPool')
   })
+
+  it('AND-merges entity scope extraAnd', () => {
+    const f = normalizeLedgerQueryFilters({ paymentMethod: 'FPS' })
+    const where = buildLedgerQueryWhere(f, {
+      extraAnd: [{ OR: [{ entityId: { in: ['e1', 'e2'] } }] }],
+    })
+    const s = JSON.stringify(where)
+    expect(s).toContain('e1')
+    expect(s).toContain('FPS')
+  })
 })

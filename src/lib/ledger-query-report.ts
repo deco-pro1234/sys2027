@@ -46,6 +46,8 @@ export type LedgerQueryReport = {
   periodLabel: string
   filterLabel: string
   baseCurrency: string
+  /** Present when scoped to an entity subtree. */
+  entity?: { id: string; name: string; code: string | null }
   incomeTotal: number
   expenseTotal: number
   balance: number
@@ -102,11 +104,17 @@ export function ledgerQuerySearchParams(
 
 export function buildLedgerQueryWhere(
   filters: ReturnType<typeof normalizeLedgerQueryFilters>,
-  opts?: { createdById?: string | null }
+  opts?: {
+    createdById?: string | null
+    /** Extra AND clauses (e.g. entity subtree scope). */
+    extraAnd?: Prisma.LedgerEntryWhereInput[]
+  }
 ): Prisma.LedgerEntryWhereInput {
   const fromDate = parseDateInput(filters.from || undefined, false)
   const toDate = parseDateInput(filters.to || undefined, true)
   const and: Prisma.LedgerEntryWhereInput[] = [{ ...LEDGER_NOT_VOIDED }]
+
+  if (opts?.extraAnd?.length) and.push(...opts.extraAnd)
 
   if (opts?.createdById) {
     and.push({ createdById: opts.createdById })
@@ -184,13 +192,34 @@ function topBuckets(map: Map<string, LedgerQueryBucket>, limit = 12): LedgerQuer
 
 export async function buildLedgerQueryReport(
   filtersInput: Record<string, string | undefined>,
-  opts?: { createdById?: string | null; scopeLabel?: string }
+  opts?: {
+    createdById?: string | null
+    scopeLabel?: string
+    /** Restrict to entity subtree (+ legacy L1 unbound rows). */
+    entityId?: string | null
+  }
 ): Promise<LedgerQueryReport> {
   const filters = normalizeLedgerQueryFilters(filtersInput)
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
   const { baseCurrency } = resolveCompanyCurrencies(company)
 
-  const where = buildLedgerQueryWhere(filters, { createdById: opts?.createdById })
+  let entityMeta: LedgerQueryReport['entity']
+  const extraAnd: Prisma.LedgerEntryWhereInput[] = []
+  if (opts?.entityId) {
+    const { buildEntityLedgerScopeWhere } = await import('@/lib/entities')
+    const scope = await buildEntityLedgerScopeWhere(opts.entityId)
+    extraAnd.push(scope.where)
+    entityMeta = {
+      id: scope.entity.id,
+      name: scope.entity.name,
+      code: scope.entity.code,
+    }
+  }
+
+  const where = buildLedgerQueryWhere(filters, {
+    createdById: opts?.createdById,
+    extraAnd,
+  })
   const take = filters.take
 
   const entries = await prisma.ledgerEntry.findMany({
@@ -257,6 +286,11 @@ export async function buildLedgerQueryReport(
   if (filters.category) bits.push(`分類：${filters.category}`)
   if (filters.q) bits.push(`搜尋：${filters.q}`)
   if (opts?.scopeLabel) bits.unshift(opts.scopeLabel)
+  else if (entityMeta) {
+    bits.unshift(
+      `實體：${entityMeta.name}${entityMeta.code ? `（${entityMeta.code}）` : ''}`
+    )
+  }
 
   return {
     filters: {
@@ -271,6 +305,7 @@ export async function buildLedgerQueryReport(
     periodLabel,
     filterLabel: bits.length ? bits.join(' · ') : '無額外篩選',
     baseCurrency,
+    entity: entityMeta,
     incomeTotal,
     expenseTotal,
     balance: roundMoney(incomeTotal - expenseTotal),

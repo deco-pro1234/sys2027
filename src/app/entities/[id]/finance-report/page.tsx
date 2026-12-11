@@ -44,15 +44,30 @@ export default async function EntityFinanceReportFilterPage({
           <p className="mt-1 text-sm text-zinc-500">
             {entity.name}
             {entity.code ? ` · ${entity.code}` : ''} — 彙總本節點與子孫直接關聯的
-            Ledger（舊 L1 掛鉤未遷移帳仍計入）。
+            Ledger（舊 L1 掛鉤未遷移帳仍計入）。若要按支付方式／資金池／分類／關鍵字篩選，請用
+            <Link
+              href={`/entities/${id}/ledger-query`}
+              className="mx-1 font-semibold underline"
+            >
+              實體帳目篩選查詢
+            </Link>
+            。
           </p>
         </div>
-        <Link
-          href={`/entities/${id}`}
-          className="rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-700"
-        >
-          ← 返回實體
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/entities/${id}/ledger-query`}
+            className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+          >
+            帳目篩選查詢
+          </Link>
+          <Link
+            href={`/entities/${id}`}
+            className="rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-700"
+          >
+            ← 返回實體
+          </Link>
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">

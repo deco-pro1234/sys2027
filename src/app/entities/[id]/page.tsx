@@ -314,15 +314,23 @@ export default async function EntityDetailPage({
               <div>
                 <h2 className="text-sm font-semibold text-zinc-900">實體財務報告</h2>
                 <p className="mt-1 text-xs text-zinc-500">
-                  彙總本節點與子孫帳目，下載／列印期間報表。
+                  彙總本節點與子孫帳目；期間報表或按支付方式／資金池／分類／關鍵字篩選匯出。
                 </p>
               </div>
-              <Link
-                href={`/entities/${id}/finance-report`}
-                className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
-              >
-                產生財務報告
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href={`/entities/${id}/ledger-query`}
+                  className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-800"
+                >
+                  帳目篩選查詢
+                </Link>
+                <Link
+                  href={`/entities/${id}/finance-report`}
+                  className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+                >
+                  產生財務報告
+                </Link>
+              </div>
             </div>
           </section>
 
@@ -455,15 +463,23 @@ export default async function EntityDetailPage({
               <div>
                 <h2 className="text-sm font-semibold text-zinc-900">實體財務報告</h2>
                 <p className="mt-1 text-xs text-zinc-500">
-                  彙總本節點與子孫帳目，下載／列印期間報表。
+                  彙總本節點與子孫帳目；期間報表或按支付方式／資金池／分類／關鍵字篩選匯出。
                 </p>
               </div>
-              <Link
-                href={`/entities/${id}/finance-report`}
-                className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
-              >
-                產生財務報告
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href={`/entities/${id}/ledger-query`}
+                  className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-800"
+                >
+                  帳目篩選查詢
+                </Link>
+                <Link
+                  href={`/entities/${id}/finance-report`}
+                  className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+                >
+                  產生財務報告
+                </Link>
+              </div>
             </div>
           </section>
 
