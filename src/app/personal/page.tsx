@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
 import { formatHkDate, formatHkDateTime } from '@/lib/working-days'
 import { toHkDateInputValue } from '@/lib/hk-date-input'
+import { toHkDatetimeLocal } from '@/lib/schedule'
 import { REMIND_BEFORE_PRESETS } from '@/lib/whatsapp/personal-fields'
 import {
   PERSONAL_TABS,
@@ -12,12 +13,13 @@ import {
   type PersonalTab,
 } from '@/lib/personal-tabs'
 import PersonalTabNav from '@/components/PersonalTabNav'
+import PersonalNoteList from '@/components/PersonalNoteList'
+import PersonalLedgerList from '@/components/PersonalLedgerList'
+import LedgerCsvImportForm from '@/components/LedgerCsvImportForm'
 import {
-  completePersonalNote,
   createPersonalLedgerEntry,
   createPersonalNote,
-  deletePersonalLedgerEntry,
-  deletePersonalNote,
+  importPersonalLedgerCsv,
   updatePersonalDigestDays,
 } from '@/app/actions/personal'
 
@@ -92,6 +94,10 @@ export default async function PersonalPage({
     'use server'
     await updatePersonalDigestDays(formData)
   }
+  async function importLedger(formData: FormData) {
+    'use server'
+    return importPersonalLedgerCsv(formData)
+  }
 
   return (
     <div className="space-y-4">
@@ -138,6 +144,7 @@ export default async function PersonalPage({
 
           <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4">
             <h2 className="text-sm font-semibold text-zinc-900">記事</h2>
+            <p className="text-xs text-zinc-500">列表預設只顯示「編輯」；進入編輯後才可刪除。</p>
             <form action={addNote} className="space-y-2">
               <input
                 name="title"
@@ -182,50 +189,19 @@ export default async function PersonalPage({
                 </button>
               </div>
             </form>
-            {notes.length === 0 ? (
-              <p className="text-sm text-zinc-500">尚無記事</p>
-            ) : (
-              <ul className="divide-y divide-zinc-100">
-                {notes.map((n) => (
-                  <li
-                    key={n.id}
-                    className="flex flex-wrap items-start justify-between gap-2 py-3"
-                  >
-                    <div className={n.completedAt ? 'opacity-50 line-through' : ''}>
-                      <div className="font-medium text-zinc-900">{n.title}</div>
-                      {n.body ? (
-                        <p className="mt-0.5 text-sm text-zinc-600">{n.body}</p>
-                      ) : null}
-                      <p className="mt-1 text-xs text-zinc-500">
-                        {n.dueAt ? `到期 ${formatHkDateTime(n.dueAt)}` : '無到期'}
-                        {remindLabel(n.remindBeforeMinutes)
-                          ? ` · ${remindLabel(n.remindBeforeMinutes)}`
-                          : ''}
-                        {n.completedAt ? ` · 完成於 ${formatHkDate(n.completedAt)}` : ''}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <form action={completePersonalNote.bind(null, n.id)}>
-                        <button
-                          type="submit"
-                          className="rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-semibold"
-                        >
-                          {n.completedAt ? '取消完成' : '完成'}
-                        </button>
-                      </form>
-                      <form action={deletePersonalNote.bind(null, n.id)}>
-                        <button
-                          type="submit"
-                          className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700"
-                        >
-                          刪除
-                        </button>
-                      </form>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <PersonalNoteList
+              notes={notes.map((n) => ({
+                id: n.id,
+                title: n.title,
+                body: n.body,
+                dueAtLocal: n.dueAt ? toHkDatetimeLocal(n.dueAt) : '',
+                dueAtLabel: n.dueAt ? formatHkDateTime(n.dueAt) : null,
+                remindBeforeMinutes: n.remindBeforeMinutes,
+                remindLabel: remindLabel(n.remindBeforeMinutes),
+                completedAtLabel: n.completedAt ? formatHkDate(n.completedAt) : null,
+                completed: Boolean(n.completedAt),
+              }))}
+            />
           </section>
         </div>
       ) : null}
@@ -235,7 +211,9 @@ export default async function PersonalPage({
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-zinc-900">私帳</h2>
-              <p className="mt-0.5 text-xs text-zinc-500">不入公司財務報表</p>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                不入公司財務報表。列表先按「編輯」才可刪除。
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-xs text-zinc-500">
@@ -250,6 +228,7 @@ export default async function PersonalPage({
               </Link>
             </div>
           </div>
+          <LedgerCsvImportForm kind="personal" action={importLedger} />
           <form action={addLedger} className="grid gap-2 sm:grid-cols-2">
             <select
               name="type"
@@ -289,37 +268,17 @@ export default async function PersonalPage({
               新增私帳
             </button>
           </form>
-          {entries.length === 0 ? (
-            <p className="text-sm text-zinc-500">尚無私帳</p>
-          ) : (
-            <ul className="divide-y divide-zinc-100">
-              {entries.map((e) => (
-                <li
-                  key={e.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-                >
-                  <div>
-                    <div className="font-medium text-zinc-900">
-                      {e.type === 'INCOME' ? '收入' : '支出'} {formatHkd(e.amount)}
-                    </div>
-                    <div className="text-xs text-zinc-500">
-                      {formatHkDate(e.date)}
-                      {e.category ? ` · ${e.category}` : ''}
-                      {e.note ? ` · ${e.note}` : ''}
-                    </div>
-                  </div>
-                  <form action={deletePersonalLedgerEntry.bind(null, e.id)}>
-                    <button
-                      type="submit"
-                      className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700"
-                    >
-                      刪除
-                    </button>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          )}
+          <PersonalLedgerList
+            entries={entries.map((e) => ({
+              id: e.id,
+              type: e.type,
+              amount: e.amount,
+              category: e.category,
+              note: e.note,
+              dateInput: toHkDateInputValue(e.date),
+              dateLabel: formatHkDate(e.date),
+            }))}
+          />
         </section>
       ) : null}
     </div>

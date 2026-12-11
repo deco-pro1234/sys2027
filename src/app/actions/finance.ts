@@ -18,6 +18,7 @@ import {
   deleteLedgerAttachment as deleteLedgerAttachmentImpl,
   addLedgerEntryUpdate as addLedgerEntryUpdateImpl,
   applyLedgerOcrFields as applyLedgerOcrFieldsImpl,
+  importCompanyLedgerCsv as importCompanyLedgerCsvImpl,
 } from './finance/ledger'
 
 export async function updateReceivableDueDate(
@@ -76,4 +77,10 @@ export async function applyLedgerOcrFields(
   ...args: Parameters<typeof applyLedgerOcrFieldsImpl>
 ) {
   return applyLedgerOcrFieldsImpl(...args)
+}
+
+export async function importCompanyLedgerCsv(
+  ...args: Parameters<typeof importCompanyLedgerCsvImpl>
+) {
+  return importCompanyLedgerCsvImpl(...args)
 }

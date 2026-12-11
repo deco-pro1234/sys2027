@@ -486,3 +486,98 @@ export async function applyLedgerOcrFields(
   })
   revalidateFinancePaths(entry.projectId)
 }
+
+/**
+ * Bulk CSV import for company ledger. Does not auto-reduce AR or mark AP
+ * (set those on the web form after import if needed).
+ */
+export async function importCompanyLedgerCsv(formData: FormData) {
+  const session = await requireSession()
+  await requireModule('finance')
+  requireCanCreateLedger(session)
+
+  const file = formData.get('file')
+  if (!(file instanceof File) || file.size <= 0) {
+    throw new Error('請選擇 CSV 檔')
+  }
+  if (file.size > 2_000_000) throw new Error('檔案過大（上限約 2MB）')
+  const name = (file.name || '').toLowerCase()
+  if (name && !name.endsWith('.csv')) {
+    throw new Error('請上傳 .csv（Excel 請另存為 CSV UTF-8）')
+  }
+
+  const { parseLedgerCsvText } = await import('@/lib/ledger-csv-import')
+  const text = await file.text()
+  const { rows, errors } = parseLedgerCsvText(text, { requireCategory: true })
+  if (!rows.length && errors.length) {
+    return { imported: 0, skipped: errors.length, errors }
+  }
+
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const projectCodes = [
+    ...new Set(rows.map((r) => r.projectCode).filter((c): c is string => Boolean(c))),
+  ]
+  const projects = projectCodes.length
+    ? await prisma.project.findMany({
+        where: { code: { in: projectCodes } },
+        select: { id: true, code: true },
+      })
+    : []
+  const projectByCode = new Map(projects.map((p) => [p.code, p.id]))
+
+  let imported = 0
+  const rowErrors = [...errors]
+  const createdIds: string[] = []
+
+  for (const row of rows) {
+    try {
+      const category = parseLedgerCategoryForType(row.category, row.type, company)
+      let projectId: string | null = null
+      if (row.projectCode) {
+        projectId = projectByCode.get(row.projectCode) || null
+        if (!projectId) {
+          throw new Error(`找不到項目編號 ${row.projectCode}`)
+        }
+      }
+      const entry = await prisma.ledgerEntry.create({
+        data: {
+          type: row.type,
+          date: row.date,
+          amount: row.amount,
+          category,
+          content: row.content,
+          note: row.note,
+          projectId,
+          reducesReceivable: false,
+          isPayable: false,
+          createdById: session.userId,
+        },
+      })
+      createdIds.push(entry.id)
+      imported++
+    } catch (e) {
+      rowErrors.push({
+        lineNo: row.lineNo,
+        message: e instanceof Error ? e.message : '寫入失敗',
+      })
+    }
+  }
+
+  if (createdIds.length) {
+    await writeAudit({
+      entityType: 'LedgerEntry',
+      entityId: createdIds[0],
+      projectId: null,
+      action: 'CREATE',
+      summary: `CSV 匯入公司帳目 ${imported} 筆`,
+      actorId: session.userId,
+    })
+  }
+
+  revalidateFinancePaths(null)
+  return {
+    imported,
+    skipped: rowErrors.length,
+    errors: rowErrors,
+  }
+}
