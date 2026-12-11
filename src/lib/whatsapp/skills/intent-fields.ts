@@ -72,6 +72,9 @@ export type IntentFieldsMap = {
     method?: string
     note?: string
     remark?: string
+    currency?: string
+    fxRate?: number | string
+    fundPool?: string
   }
   add_project_update: ProjectCodeFields & {
     body?: string
@@ -117,6 +120,9 @@ export type IntentFieldsMap = {
     body?: string
     query?: string
     date?: string
+    currency?: string
+    fxRate?: number | string
+    fundPool?: string
   }
   list_personal_ledger: Record<string, never>
   pull_menu: Record<string, never>

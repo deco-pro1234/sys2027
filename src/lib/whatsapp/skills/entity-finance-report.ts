@@ -134,7 +134,7 @@ export const entityFinanceReportSkill: WhatsAppSkill = {
           },
         ],
         summaryLines: [
-          `收入 ${formatHkd(data.incomeTotal)} · 支出 ${formatHkd(data.expenseTotal)} · 結餘 ${formatHkd(data.balance)}`,
+          `收入 ${formatHkd(data.incomeTotal)} · 支出 ${formatHkd(data.expenseTotal)} · 結餘 ${formatHkd(data.balance)}（本位）`,
           `未付應付 ${formatHkd(data.openPayableTotal)} · 明細 ${data.entries.length} 筆`,
         ],
       }),

@@ -14,7 +14,7 @@ import { appPath } from '@/lib/app-url'
 const MENU_EXAMPLES: Partial<Record<WhatsAppIntent, string[]>> = {
   personal_note: ['M1 明天交租', '記事 買禮物'],
   list_personal_notes: ['M2', '記事清單'],
-  personal_ledger: ['M3 支出 88 午餐', '私帳 收入 5000'],
+  personal_ledger: ['M3 支出 88 午餐', 'M3 支出 100 USD 午餐', '私帳 收入 5000'],
   list_personal_ledger: ['M4', '私帳清單'],
 }
 

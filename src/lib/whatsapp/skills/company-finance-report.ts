@@ -61,7 +61,7 @@ export const companyFinanceReportSkill: WhatsAppSkill = {
           { label: '重選期間', path: '/finance/report' },
         ],
         summaryLines: [
-          `收入 ${formatHkd(data.incomeTotal)} · 支出 ${formatHkd(data.expenseTotal)} · 結餘 ${formatHkd(data.balance)}`,
+          `收入 ${formatHkd(data.incomeTotal)} · 支出 ${formatHkd(data.expenseTotal)} · 結餘 ${formatHkd(data.balance)}（本位）`,
           `應收尚欠 ${formatHkd(data.arOutstanding)} · 未付應付 ${formatHkd(data.openPayableTotal)}`,
         ],
       }),
