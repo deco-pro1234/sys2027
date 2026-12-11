@@ -172,11 +172,12 @@ export default function LedgerEntryForm({
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const form = e.currentTarget
     setPending(true)
     setError('')
     setStatus('')
     try {
-      const fd = new FormData(e.currentTarget)
+      const fd = new FormData(form)
       fd.set('type', type)
       if (!atLeaf) throw new Error('請選至末端分類（或新增子分類後再入帳）')
       fd.set('category', category)
@@ -194,7 +195,7 @@ export default function LedgerEntryForm({
       if (attachments.length > 0) {
         await uploadLedgerAttachments(entryId, attachments, setStatus)
       }
-      e.currentTarget.reset()
+      form.reset()
       setType(defaultType)
       setPathParts([])
       setAmount('')
