@@ -992,6 +992,11 @@ export default async function FinancePage({
                 {canViewFinance ? (
                   <>
                     <li>
+                      <Link href="/finance/ledger-query" className="font-semibold underline">
+                        帳目篩選查詢（支付方式／資金池／分類／搜尋 → 總結＋PDF／Excel）
+                      </Link>
+                    </li>
+                    <li>
                       <Link href="/finance/report" className="font-semibold underline">
                         公司財務報表（按月／年／自訂期 PDF）
                       </Link>
