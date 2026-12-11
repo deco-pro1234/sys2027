@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { recordPayment, updateReceivableDueDate } from '@/app/actions/finance'
 import { PaymentMethodSelect } from '@/components/LedgerPaymentMethodField'
+import LedgerCurrencyFields from '@/components/LedgerCurrencyFields'
 import { formatHkd } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
 
@@ -40,6 +41,10 @@ export default function ProjectReceivablesSection({
   canManage,
   showFinanceReport = false,
   paymentMethodOptions = [],
+  fundPoolOptions = [],
+  multiCurrencyOn = false,
+  currencyOptions = ['HKD'],
+  baseCurrency = 'HKD',
 }: {
   projectId: string
   items: ReceivableRow[]
@@ -48,6 +53,10 @@ export default function ProjectReceivablesSection({
   /** 項目盈虧報告僅財務員／管理員 */
   showFinanceReport?: boolean
   paymentMethodOptions?: string[]
+  fundPoolOptions?: string[]
+  multiCurrencyOn?: boolean
+  currencyOptions?: string[]
+  baseCurrency?: string
 }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -191,6 +200,13 @@ export default function ProjectReceivablesSection({
                         className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
                       />
                     </label>
+                    <LedgerCurrencyFields
+                      multiCurrencyOn={multiCurrencyOn}
+                      currencyOptions={currencyOptions}
+                      baseCurrency={baseCurrency}
+                      fundPoolOptions={fundPoolOptions}
+                      defaultCurrency={baseCurrency}
+                    />
                     <PaymentMethodSelect
                       name="method"
                       options={paymentMethodOptions}

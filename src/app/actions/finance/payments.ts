@@ -55,6 +55,7 @@ export async function recordPayment(projectId: string, receivableId: string, for
   const session = await requireSession()
   await requireModule('finance')
   const amount = Number(formData.get('amount'))
+  const currency = String(formData.get('currency') || '').trim() || null
   await recordPaymentForActor(session, {
     projectId,
     receivableId,
@@ -62,19 +63,23 @@ export async function recordPayment(projectId: string, receivableId: string, for
     paidAt: String(formData.get('paidAt') || ''),
     method: String(formData.get('method') || '').trim() || null,
     note: String(formData.get('note') || '').trim() || null,
+    currency,
+    fxRate: String(formData.get('fxRate') || '').trim() || null,
+    fundPool: String(formData.get('fundPool') || '').trim() || null,
   })
 
   const project = await prisma.project.findUnique({
     where: { id: projectId },
     select: { code: true, title: true },
   })
+  const { formatMoney } = await import('@/lib/money')
   enqueueNotify(() =>
     notifyFinanceStaff({
       eventKey: `payment:${projectId}:${receivableId}:${Date.now()}`,
       headline: `【登記收款】${project?.code || projectId}`,
       lines: [
         project?.title || '',
-        `金額 ${formatHkd(roundMoney(amount))}`,
+        `金額 ${formatMoney(roundMoney(amount), currency || 'HKD')}`,
       ].filter(Boolean),
       linkPath: `/projects/${projectId}?tab=receivables`,
       actorName: session.name,
@@ -151,6 +156,21 @@ export async function createPaymentBatch(formData: FormData) {
     }
   }
 
+  const { isModuleActive } = await import('@/lib/modules')
+  const multiCurrencyOn = await isModuleActive('multi-currency')
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const { resolveCompanyCurrencies, resolveEntryFx } = await import('@/lib/currency')
+  const { normalizeFundPoolInput } = await import('@/lib/ledger-fund-pools')
+  const { baseCurrency, allowed } = resolveCompanyCurrencies(company)
+  const fx = resolveEntryFx({
+    multiCurrencyOn,
+    rawCurrency: formData.get('currency'),
+    rawFxRate: formData.get('fxRate'),
+    allowed,
+    baseCurrency,
+  })
+  const fundPool = normalizeFundPoolInput(formData.get('fundPool'))
+
   const batchId = await prisma.$transaction(async (tx) => {
     const batch = await tx.paymentBatch.create({
       data: {
@@ -172,6 +192,9 @@ export async function createPaymentBatch(formData: FormData) {
       note,
       recordedById: session.userId,
       batchId: batch.id,
+      currency: fx.currency,
+      fxRate: fx.fxRate,
+      fundPool,
       manual: mode === 'manual' ? manual : undefined,
       applyRemainderFifo: mode !== 'manual',
     })

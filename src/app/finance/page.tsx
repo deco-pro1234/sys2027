@@ -137,6 +137,7 @@ export default async function FinancePage({
     paymentMethod: string | null
     fundPool: string | null
     currency: string | null
+    fxRate: number | null
     project: { id: string; code: string; title: string } | null
     voidedAtLabel: string | null
     voidReason: string | null
@@ -223,6 +224,7 @@ export default async function FinancePage({
     paymentMethod: string | null
     fundPool?: string | null
     currency?: string | null
+    fxRate?: number | null
     projectId: string | null
     voidedAt: Date | null
     voidReason: string | null
@@ -252,6 +254,7 @@ export default async function FinancePage({
       paymentMethod: e.paymentMethod,
       fundPool: e.fundPool ?? null,
       currency: e.currency ?? 'HKD',
+      fxRate: e.fxRate ?? null,
       project: e.project,
       voidedAtLabel: e.voidedAt ? formatHkDate(e.voidedAt) : null,
       voidReason: e.voidReason,

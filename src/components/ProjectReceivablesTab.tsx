@@ -95,6 +95,10 @@ export default function ProjectReceivablesTab({
         canManage={canManageFinance}
         payments={payments}
         paymentMethodOptions={paymentMethodOptions}
+        fundPoolOptions={fundPoolOptions}
+        multiCurrencyOn={multiCurrencyOn}
+        currencyOptions={currencyOptions}
+        baseCurrency={baseCurrency}
         showFinanceReport={canSeePnl}
         items={receivables}
       />

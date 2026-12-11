@@ -14,6 +14,9 @@ export type RecordPaymentInput = {
   paidAt: string
   method?: string | null
   note?: string | null
+  currency?: string | null
+  fxRate?: string | number | null
+  fundPool?: string | null
 }
 
 function receivableStatusAfterPaid(amount: number, paidAmount: number): ReceivableStatus {
@@ -44,6 +47,21 @@ export async function recordPaymentForActor(actor: SessionUser, input: RecordPay
   const method = String(input.method || '').trim() || null
   const note = String(input.note || '').trim() || null
 
+  const { isModuleActive } = await import('@/lib/modules')
+  const multiCurrencyOn = await isModuleActive('multi-currency')
+  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const { resolveCompanyCurrencies, resolveEntryFx } = await import('@/lib/currency')
+  const { normalizeFundPoolInput } = await import('@/lib/ledger-fund-pools')
+  const { baseCurrency, allowed } = resolveCompanyCurrencies(company)
+  const fx = resolveEntryFx({
+    multiCurrencyOn,
+    rawCurrency: input.currency,
+    rawFxRate: input.fxRate,
+    allowed,
+    baseCurrency,
+  })
+  const fundPool = normalizeFundPoolInput(input.fundPool)
+
   const nextPaid = roundMoney(existing.paidAmount + amount)
   const nextStatus = receivableStatusAfterPaid(existing.amount, nextPaid)
 
@@ -57,6 +75,9 @@ export async function recordPaymentForActor(actor: SessionUser, input: RecordPay
       note,
       recordedById: actor.userId,
       receivableLabel: existing.label,
+      currency: fx.currency,
+      fxRate: fx.fxRate,
+      fundPool,
     })
     await tx.receivable.update({
       where: { id: input.receivableId },
@@ -70,11 +91,14 @@ export async function recordPaymentForActor(actor: SessionUser, input: RecordPay
     entityId: payment.id,
     projectId: input.projectId,
     action: 'CREATE',
-    summary: `登記收款：${existing.label} +$${amount.toFixed(2)}（累計已付 $${nextPaid.toFixed(2)}／已入 Ledger）`,
+    summary: `登記收款：${existing.label} +${fx.currency} ${amount.toFixed(2)}（累計已付 ${nextPaid.toFixed(2)}／已入 Ledger）`,
     actorId: actor.userId,
     payload: {
       receivableId: input.receivableId,
       amount,
+      currency: fx.currency,
+      fxRate: fx.fxRate,
+      fundPool,
       paidAt: paidAt.toISOString(),
       method,
       note,
