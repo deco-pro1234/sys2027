@@ -40,6 +40,7 @@ import {
   type FinanceTab,
 } from '@/lib/finance-tabs'
 import {
+  LEDGER_LIST_RECENT_TAKE,
   LEDGER_LIST_TABS,
   ledgerListVoidWhere,
   parseLedgerListTab,
@@ -558,8 +559,8 @@ export default async function FinancePage({
             ...listScope,
             ...ledgerVoidWhere,
           },
-          orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-          take: 80,
+          orderBy: [{ createdAt: 'desc' }, { date: 'desc' }],
+          take: LEDGER_LIST_RECENT_TAKE,
           include: ledgerInclude,
         }),
         prisma.ledgerEntry.count({
@@ -608,8 +609,8 @@ export default async function FinancePage({
       const [mine, activeCnt, voidedCnt] = await Promise.all([
         prisma.ledgerEntry.findMany({
           where: { ...myScope, ...ledgerVoidWhere },
-          orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-          take: 100,
+          orderBy: [{ createdAt: 'desc' }, { date: 'desc' }],
+          take: LEDGER_LIST_RECENT_TAKE,
           include: ledgerInclude,
         }),
         prisma.ledgerEntry.count({
@@ -841,9 +842,10 @@ export default async function FinancePage({
                 title={ledgerListTab === 'voided' ? '已撤銷收入' : undefined}
                 description={
                   ledgerListTab === 'voided'
-                    ? '僅供稽核查閱；已撤銷帳目不計入盈虧與報表。'
-                    : undefined
+                    ? `僅供稽核查閱（最近 ${LEDGER_LIST_RECENT_TAKE} 筆）；已撤銷帳目不計入盈虧與報表。`
+                    : `列表只顯示最近 ${LEDGER_LIST_RECENT_TAKE} 筆輸入。查全部請用帳目篩選查詢。`
                 }
+                queryAllHref="/finance/ledger-query?type=INCOME"
                 aiModuleActive={aiModuleActive}
                 paymentMethodOptions={paymentMethodOptions}
                 fundPoolOptions={fundPoolOptions}
@@ -890,9 +892,10 @@ export default async function FinancePage({
                 title={ledgerListTab === 'voided' ? '已撤銷支出' : undefined}
                 description={
                   ledgerListTab === 'voided'
-                    ? '僅供稽核查閱；已撤銷帳目不計入盈虧與報表。'
-                    : undefined
+                    ? `僅供稽核查閱（最近 ${LEDGER_LIST_RECENT_TAKE} 筆）；已撤銷帳目不計入盈虧與報表。`
+                    : `列表只顯示最近 ${LEDGER_LIST_RECENT_TAKE} 筆輸入。查全部請用帳目篩選查詢。`
                 }
+                queryAllHref="/finance/ledger-query?type=EXPENSE"
                 aiModuleActive={aiModuleActive}
                 paymentMethodOptions={paymentMethodOptions}
                 fundPoolOptions={fundPoolOptions}
@@ -960,13 +963,23 @@ export default async function FinancePage({
           {activeTab === 'my-entries' && canLedger ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-zinc-500">只顯示你建立的最近帳目。</p>
-                <Link
-                  href="/finance/my-entries"
-                  className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
-                >
-                  篩選／產生列表
-                </Link>
+                <p className="text-sm text-zinc-500">
+                  只顯示你建立的最近 {LEDGER_LIST_RECENT_TAKE} 筆；查全部請用篩選列表或帳目篩選查詢。
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href="/finance/ledger-query"
+                    className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold text-zinc-800"
+                  >
+                    帳目篩選查詢
+                  </Link>
+                  <Link
+                    href="/finance/my-entries"
+                    className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+                  >
+                    篩選／產生列表
+                  </Link>
+                </div>
               </div>
               <LedgerListTabNav
                 financeTab="my-entries"
@@ -1013,9 +1026,10 @@ export default async function FinancePage({
                 title={ledgerListTab === 'voided' ? '我已撤銷的帳目' : '我建立的帳目'}
                 description={
                   ledgerListTab === 'voided'
-                    ? '僅供稽核查閱；已撤銷帳目不計入盈虧與報表。'
-                    : '完整日期篩選與 PDF／列印請用「篩選／產生列表」。'
+                    ? `僅供稽核查閱（最近 ${LEDGER_LIST_RECENT_TAKE} 筆）；已撤銷帳目不計入盈虧與報表。`
+                    : `最近 ${LEDGER_LIST_RECENT_TAKE} 筆輸入。完整日期篩選與 PDF／列印請用「篩選／產生列表」或帳目篩選查詢。`
                 }
+                queryAllHref="/finance/my-entries"
                 paymentMethodOptions={paymentMethodOptions}
                 fundPoolOptions={fundPoolOptions}
                 aiModuleActive={aiModuleActive}

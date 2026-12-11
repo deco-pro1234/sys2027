@@ -63,6 +63,7 @@ export default function FinanceLedgerPanel({
   currencyOptions = ['HKD'],
   baseCurrency = 'HKD',
   defaultCurrency = 'HKD',
+  queryAllHref,
 }: {
   canManage: boolean
   projects: LedgerProjectOption[]
@@ -88,6 +89,8 @@ export default function FinanceLedgerPanel({
   currencyOptions?: string[]
   baseCurrency?: string
   defaultCurrency?: string
+  /** Link to full history (帳目篩選查詢／我的帳目). */
+  queryAllHref?: string
 }) {
   const filtered =
     entryType === 'ALL' ? entries : entries.filter((e) => e.type === entryType)
@@ -137,10 +140,18 @@ export default function FinanceLedgerPanel({
 
       <div className="rounded-2xl border border-zinc-200 bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold text-zinc-900">{heading}</h2>
             <p className="mt-1 text-xs text-zinc-500">{blurb}</p>
           </div>
+          {queryAllHref ? (
+            <Link
+              href={queryAllHref}
+              className="shrink-0 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800"
+            >
+              檢視全部／篩選
+            </Link>
+          ) : null}
         </div>
 
         {canManage ? (
@@ -272,6 +283,21 @@ export default function FinanceLedgerPanel({
             })}
           </ul>
         )}
+        {filtered.length > 0 ? (
+          <p className="mt-3 text-xs text-zinc-500">
+            只顯示最近 {filtered.length} 筆輸入
+            {queryAllHref ? (
+              <>
+                。要查全部請用
+                <Link href={queryAllHref} className="mx-1 font-semibold underline">
+                  帳目篩選查詢
+                </Link>
+              </>
+            ) : (
+              '。'
+            )}
+          </p>
+        ) : null}
       </div>
     </section>
   )

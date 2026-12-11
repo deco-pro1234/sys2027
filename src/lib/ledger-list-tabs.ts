@@ -1,6 +1,9 @@
 /** Sub-tabs under finance income / expense / my-entries lists. */
 export const LEDGER_LIST_TABS = ['active', 'voided'] as const
 
+/** Recent rows shown on finance list tabs; full history uses 帳目篩選查詢. */
+export const LEDGER_LIST_RECENT_TAKE = 20
+
 export type LedgerListTab = (typeof LEDGER_LIST_TABS)[number]
 
 export const LEDGER_LIST_TAB_LABELS: Record<LedgerListTab, string> = {
