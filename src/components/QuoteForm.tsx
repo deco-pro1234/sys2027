@@ -209,7 +209,7 @@ export default function QuoteForm({
             onChange={(e) => setTitle(e.target.value)}
             className={inputClass}
             required
-            placeholder="地點+內容簡述（如 中環海濱-舞台搭建）"
+            placeholder="如：16/12 / AWE Hall / AT - 威哥 / Pipe & Darpe 工程"
           />
         </div>
 
@@ -338,6 +338,7 @@ export default function QuoteForm({
         title={title}
         workDate={workDate}
         location={location}
+        contactName={customerName}
         hasLineDescriptions={lines.some((l) => l.description.trim())}
         onError={setError}
         onApplyMeta={(meta) => {
@@ -352,6 +353,9 @@ export default function QuoteForm({
           }
           if (meta.workDate) setWorkDate(meta.workDate)
           if (meta.location) setLocation(meta.location)
+          if (meta.contactName && !customerName.trim()) {
+            setCustomerName(meta.contactName)
+          }
         }}
         onApplyLines={(drafted, mode) => {
           setLines((prev) => {

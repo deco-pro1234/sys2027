@@ -30,13 +30,14 @@ export default function EntityCreateForm({
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const form = e.currentTarget
     setPending(true)
     setError('')
     try {
-      const fd = new FormData(e.currentTarget)
+      const fd = new FormData(form)
       if (parentId) fd.set('parentId', parentId)
       const id = await createEntity(fd)
-      e.currentTarget.reset()
+      form.reset()
       router.push(`/entities/${id}`)
       router.refresh()
     } catch (err) {

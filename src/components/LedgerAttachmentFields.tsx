@@ -90,7 +90,7 @@ export function LedgerPendingAttachments({
   pending: PendingFile[]
   onChange: (next: PendingFile[]) => void
   disabled?: boolean
-  /** Manual AI OCR for one pending file (not auto on pick). */
+  /** Manual AI OCR for one pending file (create form only — before save). */
   onAiRecognize?: (file: File, key: string) => void
   aiBusyKey?: string | null
   aiModuleActive?: boolean
@@ -128,7 +128,10 @@ export function LedgerPendingAttachments({
         </label>
       </div>
       <p className="text-[11px] text-zinc-500">
-        可為每個附件輸入名稱（例如「供應商發票」「支付憑證」）。上傳後按該附件的「AI 辨識」才會填入內容／金額／日期／備註。
+        可為每個附件輸入名稱（例如「供應商發票」「支付憑證」）。
+        {onAiRecognize
+          ? '上傳後、儲存前按「AI 辨識」可填入內容／金額／日期／備註；入帳後金額與日期不可再改。'
+          : '點縮圖可放大檢視；入帳後金額／日期不可更改。'}
       </p>
       {pending.length === 0 ? (
         <p className="text-xs text-zinc-400">尚未加入附件</p>
@@ -181,25 +184,69 @@ export function LedgerPendingAttachments({
   )
 }
 
+function AttachmentPreviewLightbox({
+  att,
+  onClose,
+}: {
+  att: LedgerAttachmentView
+  onClose: () => void
+}) {
+  const label = att.sourceName || att.fileName || 'attachment'
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col bg-black/80"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`檢視 ${label}`}
+    >
+      <div className="flex items-center justify-between gap-2 px-3 py-2 text-white">
+        <div className="min-w-0 truncate text-sm font-semibold">{label}</div>
+        <div className="flex shrink-0 gap-2">
+          <a
+            href={att.fileUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold"
+          >
+            開新分頁
+          </a>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold"
+          >
+            關閉
+          </button>
+        </div>
+      </div>
+      <div
+        className="flex min-h-0 flex-1 items-center justify-center p-3"
+        onClick={onClose}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={att.fileUrl}
+          alt={label}
+          className="max-h-full max-w-full object-contain"
+          onClick={(e) => e.stopPropagation()}
+        />
+      </div>
+    </div>
+  )
+}
+
 /** Existing attachments on a ledger row + optional add-more. */
 export function LedgerAttachmentPanel({
   ledgerEntryId,
   attachments,
   canManage,
   aiModuleActive = true,
-  onAiFill,
 }: {
   ledgerEntryId: string
   attachments: LedgerAttachmentView[]
   canManage: boolean
+  /** Kept for callers; AI OCR belongs on the create form before save. */
   aiModuleActive?: boolean
-  /** Apply OCR result from a saved attachment into parent fields / server update. */
-  onAiFill?: (result: {
-    amount: number | null
-    date: string | null
-    content: string | null
-    note: string | null
-  }) => void | Promise<void>
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
@@ -207,7 +254,7 @@ export function LedgerAttachmentPanel({
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [draft, setDraft] = useState<PendingFile[]>([])
-  const [aiBusyId, setAiBusyId] = useState<string | null>(null)
+  const [preview, setPreview] = useState<LedgerAttachmentView | null>(null)
 
   async function onUploadDraft() {
     if (draft.length === 0) return
@@ -240,82 +287,31 @@ export function LedgerAttachmentPanel({
     }
   }
 
-  async function runAiOnSaved(att: LedgerAttachmentView) {
-    if (!aiModuleActive) {
-      setError('「AI」板塊尚未開通，無法辨識收據')
-      return
-    }
-    setAiBusyId(att.id)
-    setError('')
-    setStatus('AI 辨識中…')
-    try {
-      const imgRes = await fetch(att.fileUrl, { credentials: 'same-origin' })
-      if (!imgRes.ok) throw new Error('無法讀取附件')
-      const blob = await imgRes.blob()
-      const file = new File([blob], att.fileName || att.sourceName || 'attachment.webp', {
-        type: blob.type || 'image/webp',
-      })
-      const prepared = await prepareScheduleUploads([file], (msg) => setStatus(`AI 辨識：${msg}`))
-      const first = prepared[0]
-      if (!first?.dataBase64) throw new Error('轉檔失敗')
-
-      const controller = new AbortController()
-      const timer = window.setTimeout(() => controller.abort(), 30000)
-      let res: Response
-      try {
-        res = await fetch('/api/finance/ledger-ocr', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            dataBase64: first.dataBase64,
-            mimeType: first.mimeType,
-          }),
-          signal: controller.signal,
-        })
-      } finally {
-        window.clearTimeout(timer)
-      }
-      const json = (await res.json()) as {
-        ok?: boolean
-        error?: string
-        amount?: number | null
-        date?: string | null
-        content?: string | null
-        note?: string | null
-      }
-      if (!res.ok || !json.ok) throw new Error(json.error || 'AI 辨識失敗')
-      await onAiFill?.({
-        amount: json.amount ?? null,
-        date: json.date ?? null,
-        content: json.content?.trim() || null,
-        note: json.note?.trim() || null,
-      })
-      setStatus('已套用 AI 辨識結果')
-      router.refresh()
-    } catch (err) {
-      setStatus('')
-      setError(err instanceof Error ? err.message : 'AI 辨識失敗')
-    } finally {
-      setAiBusyId(null)
-    }
-  }
-
   return (
     <div className="mt-2 space-y-2 border-t border-zinc-100 pt-2">
       <div className="text-[11px] font-semibold text-zinc-500">
         附件 · {attachments.length}
+        {attachments.length > 0 ? (
+          <span className="ml-1 font-normal text-zinc-400">（點縮圖檢視）</span>
+        ) : null}
       </div>
       {attachments.length > 0 ? (
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {attachments.map((att) => (
             <li key={att.id} className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={att.fileUrl}
-                alt={att.sourceName || att.fileName || 'attachment'}
-                className="aspect-[4/3] w-full object-cover"
-              />
+              <button
+                type="button"
+                className="block w-full text-left"
+                onClick={() => setPreview(att)}
+                aria-label={`檢視 ${att.sourceName || att.fileName || '附件'}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={att.fileUrl}
+                  alt={att.sourceName || att.fileName || 'attachment'}
+                  className="aspect-[4/3] w-full object-cover"
+                />
+              </button>
               <div className="flex items-start justify-between gap-1 px-2 py-1.5">
                 <div className="min-w-0">
                   <div className="truncate text-[10px] font-medium text-zinc-700">
@@ -323,30 +319,18 @@ export function LedgerAttachmentPanel({
                   </div>
                   <div className="text-[10px] text-zinc-400">{formatBytes(att.size)}</div>
                 </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  {canManage && onAiFill ? (
-                    <button
-                      type="button"
-                      disabled={pending || aiBusyId === att.id || !aiModuleActive}
-                      className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 disabled:opacity-50"
-                      onClick={() => void runAiOnSaved(att)}
-                    >
-                      {aiBusyId === att.id ? '…' : 'AI'}
-                    </button>
-                  ) : null}
-                  {canManage ? (
-                    <button
-                      type="button"
-                      disabled={pending}
-                      className="btn-danger-ghost inline-flex shrink-0 items-center justify-center"
-                      onClick={() => void onDelete(att.id)}
-                      aria-label="刪除附件"
-                      title="刪除附件"
-                    >
-                      <IconTrash className="h-3.5 w-3.5" />
-                    </button>
-                  ) : null}
-                </div>
+                {canManage ? (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    className="btn-danger-ghost inline-flex shrink-0 items-center justify-center"
+                    onClick={() => void onDelete(att.id)}
+                    aria-label="刪除附件"
+                    title="刪除附件"
+                  >
+                    <IconTrash className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
               </div>
             </li>
           ))}
@@ -377,6 +361,9 @@ export function LedgerAttachmentPanel({
         </div>
       ) : null}
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
+      {preview ? (
+        <AttachmentPreviewLightbox att={preview} onClose={() => setPreview(null)} />
+      ) : null}
     </div>
   )
 }

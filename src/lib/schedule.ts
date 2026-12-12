@@ -12,12 +12,49 @@ export function scheduleKindLabel(kind: string) {
   return SCHEDULE_KINDS.find((k) => k.value === kind)?.label || kind || '其他工作'
 }
 
-/** Parse datetime-local as Asia/Hong_Kong wall time. */
+/**
+ * Parse datetime-local as Asia/Hong_Kong wall time.
+ * Accepts `YYYY-MM-DDTHH:mm` and iOS/Safari variants with seconds / fractional seconds.
+ */
 export function parseHkDatetimeLocal(raw: string): Date {
   const value = String(raw || '').trim()
-  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/)
+  const m = value.match(
+    /^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/
+  )
   if (!m) throw new Error('請填寫有效的日期時間')
-  return new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00+08:00`)
+  const sec = m[6] || '00'
+  return new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${sec}+08:00`)
+}
+
+/** Rule: 開始時間不能晚於結束時間（可相等；結束可留空）. */
+export const SCHEDULE_START_AFTER_END_MESSAGE = '開始時間不能晚於結束時間'
+
+export function assertScheduleStartsNotAfterEnds(
+  startsAt: Date,
+  endsAt: Date | null | undefined
+) {
+  if (endsAt && startsAt.getTime() > endsAt.getTime()) {
+    throw new Error(SCHEDULE_START_AFTER_END_MESSAGE)
+  }
+}
+
+/** Client-side check for datetime-local string values (YYYY-MM-DDTHH:mm…). */
+export function scheduleDatetimeOrderError(
+  startsRaw: string,
+  endsRaw: string
+): string | null {
+  const starts = String(startsRaw || '').trim()
+  const ends = String(endsRaw || '').trim()
+  if (!starts || !ends) return null
+  try {
+    assertScheduleStartsNotAfterEnds(
+      parseHkDatetimeLocal(starts),
+      parseHkDatetimeLocal(ends)
+    )
+    return null
+  } catch (err) {
+    return err instanceof Error ? err.message : SCHEDULE_START_AFTER_END_MESSAGE
+  }
 }
 
 export function toHkDatetimeLocal(date: Date): string {

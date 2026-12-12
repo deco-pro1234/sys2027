@@ -68,17 +68,18 @@ export default function FinanceRecurringRuleForm({
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const form = e.currentTarget
     setPending(true)
     setError('')
     try {
       if (!atLeaf) throw new Error('請選至末端分類')
-      const fd = new FormData(e.currentTarget)
+      const fd = new FormData(form)
       fd.set('type', type)
       fd.set('category', category)
       fd.set('linkProject', linkProject ? '1' : '0')
       fd.set('isPayable', type === 'EXPENSE' && isPayable ? '1' : '0')
       await createLedgerRecurringRule(fd)
-      e.currentTarget.reset()
+      form.reset()
       setType('EXPENSE')
       setPathParts([])
       setLinkProject(false)

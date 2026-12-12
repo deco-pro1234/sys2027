@@ -4,7 +4,19 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatHkRange, scheduleKindLabel } from '@/lib/schedule'
-import { calendarCellsForMonth, type ScheduleHubItem } from '@/lib/schedule-hub'
+import {
+  calendarCellsForMonth,
+  groupScheduleByHkDay,
+  hkMonthRange,
+  type ScheduleHubItem,
+} from '@/lib/schedule-hub'
+import {
+  SCHEDULE_STATUS_TAB_LABELS,
+  classifyScheduleItemStatus,
+  scheduleStatusLabel,
+  scheduleTodayStart,
+  type ScheduleStatusTab,
+} from '@/lib/schedule-tabs'
 
 type Props = {
   items: Array<
@@ -17,6 +29,7 @@ type Props = {
   >
   mode: 'month' | 'range' | 'ahead'
   view: 'list' | 'calendar'
+  status: ScheduleStatusTab
   label: string
   year: number
   month: number
@@ -35,6 +48,7 @@ export default function ScheduleHubClient({
   items: rawItems,
   mode,
   view,
+  status,
   label,
   year,
   month,
@@ -47,6 +61,7 @@ export default function ScheduleHubClient({
 }: Props) {
   const router = useRouter()
   const [selectedDay, setSelectedDay] = useState<string | null>(null)
+  const todayStart = useMemo(() => scheduleTodayStart(), [])
 
   const items = useMemo(
     () =>
@@ -55,20 +70,22 @@ export default function ScheduleHubClient({
         startsAt: new Date(item.startsAt),
         endsAt: item.endsAt ? new Date(item.endsAt) : null,
         completedAt: item.completedAt ? new Date(item.completedAt) : null,
+        statusKey: classifyScheduleItemStatus(
+          {
+            completedAt: item.completedAt,
+            startsAt: item.startsAt,
+            endsAt: item.endsAt,
+          },
+          todayStart
+        ),
       })),
-    [rawItems]
+    [rawItems, todayStart]
   )
 
   const byDay = useMemo(() => {
-    const map = new Map<string, typeof items>()
-    for (const item of items) {
-      const key = item.startsAt.toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' })
-      const list = map.get(key) || []
-      list.push(item)
-      map.set(key, list)
-    }
-    return map
-  }, [items])
+    const monthRange = hkMonthRange(year, month)
+    return groupScheduleByHkDay(items, monthRange)
+  }, [items, year, month])
 
   const cells = useMemo(() => calendarCellsForMonth(year, month), [year, month])
 
@@ -85,6 +102,7 @@ export default function ScheduleHubClient({
       q.set('to', String(fd.get('to') || toParam))
     }
     if (nextMode === 'ahead') q.set('months', String(fd.get('months') || monthsAhead))
+    if (status !== 'open') q.set('status', status)
     router.push(`/schedule?${q.toString()}`)
   }
 
@@ -164,15 +182,20 @@ export default function ScheduleHubClient({
           </a>
         </div>
         <p className="text-xs text-zinc-500">
-          目前：{label} · 共 {items.length} 項 · 提醒可接 WhatsApp／Resend（渠道已預留）
+          目前：{label} · {SCHEDULE_STATUS_TAB_LABELS[status]} · 共 {items.length} 項 ·
+          提醒可接 WhatsApp／Resend（渠道已預留）
         </p>
       </form>
 
       {view === 'list' ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4">
-          <h2 className="text-sm font-semibold text-zinc-900">工作列表</h2>
+          <h2 className="text-sm font-semibold text-zinc-900">
+            工作列表 · {SCHEDULE_STATUS_TAB_LABELS[status]}
+          </h2>
           {items.length === 0 ? (
-            <p className="mt-3 text-sm text-zinc-500">此範圍沒有工作排程。</p>
+            <p className="mt-3 text-sm text-zinc-500">
+              此範圍沒有「{SCHEDULE_STATUS_TAB_LABELS[status]}」工作排程。
+            </p>
           ) : (
             <ul className="mt-3 divide-y divide-zinc-100">
               {items.map((item) => (
@@ -181,7 +204,18 @@ export default function ScheduleHubClient({
                     <div>
                       <div className="text-xs font-semibold text-zinc-500">
                         {scheduleKindLabel(item.kind)}
-                        {item.completedAt ? ' · 已完成' : ''}
+                        {' · '}
+                        <span
+                          className={
+                            item.statusKey === 'overdue'
+                              ? 'text-red-700'
+                              : item.statusKey === 'completed'
+                                ? 'text-emerald-700'
+                                : 'text-zinc-700'
+                          }
+                        >
+                          {scheduleStatusLabel(item.statusKey)}
+                        </span>
                         {item.attachmentCount > 0 ? ` · 附件 ${item.attachmentCount}` : ''}
                       </div>
                       <div className="font-medium text-zinc-900">{item.title}</div>
@@ -290,6 +324,17 @@ export default function ScheduleHubClient({
                     <div>
                       <div className="font-medium text-zinc-900">
                         {scheduleKindLabel(item.kind)} · {item.title}
+                        <span
+                          className={`ml-1 text-xs font-semibold ${
+                            item.statusKey === 'overdue'
+                              ? 'text-red-700'
+                              : item.statusKey === 'completed'
+                                ? 'text-emerald-700'
+                                : 'text-zinc-600'
+                          }`}
+                        >
+                          · {scheduleStatusLabel(item.statusKey)}
+                        </span>
                       </div>
                       <div className="text-zinc-600">{formatHkRange(item.startsAt, item.endsAt)}</div>
                       {item.project ? (

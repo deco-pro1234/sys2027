@@ -1,37 +1,90 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { QuoteStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/roles'
 import { prisma } from '@/lib/prisma'
 import { formatHkd } from '@/lib/money'
+import {
+  QUOTE_TABS,
+  QUOTE_TAB_LABELS,
+  QUOTE_TAB_STATUSES,
+  parseQuoteTab,
+  type QuoteTab,
+} from '@/lib/quote-tabs'
+import QuoteTabNav from '@/components/QuoteTabNav'
+import { QUOTE_STATUS_ZH } from '@/app/actions/quotes/quotes-shared'
 
 export const dynamic = 'force-dynamic'
 
-export default async function QuotesPage() {
+function emptyTabCounts(): Record<QuoteTab, number> {
+  return {
+    open: 0,
+    accepted: 0,
+    rejected: 0,
+    void: 0,
+    all: 0,
+  }
+}
+
+export default async function QuotesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>
+}) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
   if (!can(session, 'manageQuotes')) redirect('/')
+
+  const sp = await searchParams
+  const allowedTabs: QuoteTab[] = [...QUOTE_TABS]
+  const activeTab = parseQuoteTab(sp.tab, allowedTabs)
+  const statusFilter = QUOTE_TAB_STATUSES[activeTab]
 
   let quotes: Array<{
     id: string
     number: string
     title: string
-    status: string
+    status: QuoteStatus
     createdAt: Date
     customer: { name: string; companyName: string | null } | null
     lines: Array<{ amount: number }>
   }> = []
+  let tabCounts = emptyTabCounts()
   let dbError = ''
 
   try {
-    quotes = await prisma.quote.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-      include: {
-        lines: { select: { amount: true } },
-        customer: { select: { name: true, companyName: true } },
-      },
-    })
+    const [rows, grouped] = await Promise.all([
+      prisma.quote.findMany({
+        where: statusFilter ? { status: { in: statusFilter } } : undefined,
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+        include: {
+          lines: { select: { amount: true } },
+          customer: { select: { name: true, companyName: true } },
+        },
+      }),
+      prisma.quote.groupBy({
+        by: ['status'],
+        _count: { _all: true },
+      }),
+    ])
+    quotes = rows
+
+    const byStatus: Partial<Record<QuoteStatus, number>> = {}
+    let all = 0
+    for (const row of grouped) {
+      const n = row._count._all
+      byStatus[row.status] = n
+      all += n
+    }
+    tabCounts = {
+      open: (byStatus.DRAFT || 0) + (byStatus.SENT || 0),
+      accepted: byStatus.ACCEPTED || 0,
+      rejected: byStatus.REJECTED || 0,
+      void: byStatus.VOID || 0,
+      all,
+    }
   } catch (error) {
     dbError = error instanceof Error ? error.message : 'database_unavailable'
   }
@@ -51,18 +104,22 @@ export default async function QuotesPage() {
         </Link>
       </div>
 
+      <QuoteTabNav active={activeTab} tabs={allowedTabs} counts={tabCounts} />
+
       {dbError ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           資料庫尚未就緒：{dbError}
         </div>
       ) : quotes.length === 0 ? (
         <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
-          暫無報價。
-          <div className="mt-3">
-            <Link href="/quotes/new" className="font-semibold text-zinc-900 underline">
-              建立第一張
-            </Link>
-          </div>
+          {activeTab === 'all' ? '暫無報價。' : `「${QUOTE_TAB_LABELS[activeTab]}」暫無報價。`}
+          {activeTab === 'open' || activeTab === 'all' ? (
+            <div className="mt-3">
+              <Link href="/quotes/new" className="font-semibold text-zinc-900 underline">
+                建立第一張
+              </Link>
+            </div>
+          ) : null}
         </div>
       ) : (
         <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
@@ -82,7 +139,7 @@ export default async function QuotesPage() {
                             : q.customer.name
                           : '未指定客戶'}
                         <span className="mx-1">·</span>
-                        {q.status}
+                        {QUOTE_STATUS_ZH[q.status] || q.status}
                       </div>
                     </div>
                     <div className="shrink-0 text-sm font-semibold text-zinc-900">{formatHkd(total)}</div>

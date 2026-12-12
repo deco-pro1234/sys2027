@@ -7,6 +7,11 @@ import {
   resolveScheduleHubRange,
   type ScheduleHubMode,
 } from '@/lib/schedule-hub'
+import {
+  SCHEDULE_STATUS_TAB_LABELS,
+  filterScheduleItemsByStatus,
+  parseScheduleStatusTab,
+} from '@/lib/schedule-tabs'
 import { ScheduleListPrintDocument } from '@/components/ScheduleHubPrintDocuments'
 import QuoteDomPdfButton from '@/components/QuoteDomPdfButton'
 import AutoDownloadPdf from '@/components/AutoDownloadPdf'
@@ -24,6 +29,7 @@ export default async function ScheduleListPrintPage({
     from?: string
     to?: string
     months?: string
+    status?: string
     autodownload?: string
   }>
 }) {
@@ -35,6 +41,7 @@ export default async function ScheduleListPrintPage({
   const mode = (['month', 'range', 'ahead'].includes(String(sp.mode))
     ? sp.mode
     : 'month') as ScheduleHubMode
+  const status = parseScheduleStatusTab(sp.status)
   const range = resolveScheduleHubRange({
     mode,
     month: sp.month,
@@ -42,12 +49,16 @@ export default async function ScheduleListPrintPage({
     to: sp.to,
     monthsAhead: Number(sp.months) || 3,
   })
-  const items = await listScheduleHubItems(range.from, range.to)
-  const fileName = `schedule-list-${range.label}`.replace(/\s+/g, '-')
+  const items = filterScheduleItemsByStatus(
+    await listScheduleHubItems(range.from, range.to),
+    status
+  )
+  const statusLabel = SCHEDULE_STATUS_TAB_LABELS[status]
+  const fileName = `schedule-list-${statusLabel}-${range.label}`.replace(/\s+/g, '-')
 
   return (
     <div className="space-y-4">
-      <PrintTitle title={`工作列表 · ${range.label}`} />
+      <PrintTitle title={`工作列表 · ${statusLabel} · ${range.label}`} />
       <AutoDownloadPdf
         enabled={sp.autodownload === '1'}
         quoteNumber={fileName}

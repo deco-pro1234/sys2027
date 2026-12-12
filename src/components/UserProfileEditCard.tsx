@@ -65,13 +65,14 @@ export default function UserProfileEditCard({
 
   async function onResetPassword(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const form = e.currentTarget
     setPwdPending(true)
     setPwdError('')
     setPwdOk('')
     try {
-      const fd = new FormData(e.currentTarget)
+      const fd = new FormData(form)
       await resetUserPassword(user.id, fd)
-      e.currentTarget.reset()
+      form.reset()
       setPwdOk('已重設密碼')
       router.refresh()
     } catch (err) {

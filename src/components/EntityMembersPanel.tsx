@@ -63,10 +63,11 @@ export default function EntityMembersPanel({
           className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end"
           onSubmit={(e) => {
             e.preventDefault()
-            const fd = new FormData(e.currentTarget)
+            const form = e.currentTarget
+            const fd = new FormData(form)
             run(async () => {
               await upsertEntityMember(entityId, fd)
-              e.currentTarget.reset()
+              form.reset()
             })
           }}
         >

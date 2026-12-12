@@ -71,6 +71,7 @@ export default function ProjectScheduleFields({
           />
         </label>
       </div>
+      <p className="text-[11px] text-zinc-500">規則：開始時間不能晚於結束時間（結束可留空）。</p>
       <label className="block text-sm">
         <span className="mb-1 block text-xs font-medium text-zinc-500">詳情／內容</span>
         <textarea

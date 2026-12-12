@@ -134,7 +134,11 @@ export function moduleForPath(pathname: string): ModuleId | null {
   if (pathname === '/entities' || pathname.startsWith('/entities/')) {
     return 'entities'
   }
-  if (pathname === '/personal' || pathname.startsWith('/personal/')) {
+  if (
+    pathname === '/personal' ||
+    pathname.startsWith('/personal/') ||
+    pathname.startsWith('/api/personal/')
+  ) {
     return 'personal'
   }
   return null

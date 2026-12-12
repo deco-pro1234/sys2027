@@ -22,6 +22,11 @@ export default async function CompanyFinanceReportFilterPage() {
           <h1 className="text-xl font-semibold text-zinc-900">公司財務報表</h1>
           <p className="mt-1 text-sm text-zinc-500">
             按月／年／自訂期間彙總全部 Ledger（項目＋公司恆常）；可列印 PDF，或匯出審計用完整記錄 ZIP。
+            若要按支付方式／資金池／分類／關鍵字篩選，請用
+            <Link href="/finance/ledger-query" className="mx-1 font-semibold underline">
+              帳目篩選查詢
+            </Link>
+            。
           </p>
         </div>
         <Link

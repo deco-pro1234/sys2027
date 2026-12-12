@@ -173,11 +173,12 @@ export default function LedgerEntryForm({
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const form = e.currentTarget
     setPending(true)
     setError('')
     setStatus('')
     try {
-      const fd = new FormData(e.currentTarget)
+      const fd = new FormData(form)
       fd.set('type', type)
       if (!atLeaf) throw new Error('請選至末端分類（或新增子分類後再入帳）')
       fd.set('category', category)
@@ -195,7 +196,7 @@ export default function LedgerEntryForm({
       if (attachments.length > 0) {
         await uploadLedgerAttachments(entryId, attachments, setStatus)
       }
-      e.currentTarget.reset()
+      form.reset()
       setType(defaultType)
       setPathParts([])
       setAmount('')
@@ -489,7 +490,7 @@ export default function LedgerEntryForm({
           : '勾選關聯項目＝納入該項目結算；沖減應收會按到期日由早到晚扣期數，收入帳仍記一整筆。'}{' '}
         附件同工作施工圖（PDF／圖→WebP）
         {aiModuleActive
-          ? '；每個附件需按「AI 辨識」才會填欄，琥珀色為建議值。'
+          ? '；儲存前按「AI 辨識」可填欄（琥珀色為建議值）。入帳後只能檢視／補傳附件，金額與日期不可改。'
           : '。「AI」板塊未開通時請人手填寫。'}
       </p>
 

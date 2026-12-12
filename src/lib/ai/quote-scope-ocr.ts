@@ -13,6 +13,7 @@ import {
   textModelFallbackChain,
   TOS_PASTE_HINT,
 } from '@/lib/ai/models'
+import { buildQuoteTitle, inferProjectBrief } from '@/lib/quote-title'
 
 export type QuoteScopeLineDraft = {
   description: string
@@ -27,6 +28,10 @@ export type QuoteScopeOcrResult = {
   workDate: string | null
   /** Quote-level venue / location */
   location: string | null
+  /** Short engineering summary for title, e.g. Pipe & Darpe 工程 */
+  projectBrief: string | null
+  /** Contact person if visible in source (WhatsApp / doc). */
+  contactName: string | null
   lines: QuoteScopeLineDraft[]
   warnings: string[]
   /** Plain text recovered from images (two-step path). */
@@ -53,10 +58,12 @@ const DOMAIN_SYSTEM = `你是香港活動製作／舞台／展覽／裝修工程
 輸入可能是：正式清單、PDF、WhatsApp 截圖、口語短訊（中英夾雜、粵語）、多則訊息合併文字。
 
 輸出欄位：
-- title: string|null 建議報價標題（客戶／場地＋工程簡述，如「APA concert 舞台／枱／raisers」）
+- projectBrief: string|null 工程簡述（短，如「Pipe & Darpe 工程」「舞台／枱／raisers」），不要含日期／場地／聯絡人全名
+- contactName: string|null 文件／對話中的客戶聯絡人短稱（如「AT - 威哥」「Rocky」）；沒有就 null
+- title: string|null 建議報價標題，必須盡量用此格式：「施工日期簡寫D/M / 施工地點 / 聯絡人 / 工程簡述」（例：「16/12 / AWE Hall / AT - 威哥 / Pipe & Darpe 工程」）；缺項就省略該段，仍用「 / 」連接有的部分
 - notes: string|null 非明細內容（setup／move-out 時段、注意事項、「帶定多 D 腳」等）繁中，可數句
 - workDate: string|null 整張報價的施工／進場日期，格式 YYYY-MM-DD（如 Set up 7/12、文件主日期）；年份不明可推今年／下年並 warnings
-- location: string|null 整張報價的施工地點／場地／Venue
+- location: string|null 整張報價的施工地點／場地／Venue（短名即可，如 AWE Hall）
 - warnings: string[] 模糊、日期歧義、價錢合計式、可能漏項等提醒
 - lines: array，每項：
   - description: string 工程項目說明（繁中為主；保留關鍵英文術語如 pipe & drape、panel 台、band raiser、marquee；尺寸／顏色寫入描述）
@@ -75,11 +82,13 @@ const DOMAIN_SYSTEM = `你是香港活動製作／舞台／展覽／裝修工程
 8. 粵語口語（既、多 D、唔同、改位、拆場、返 set、反 set）要理解成工程內容，唔好當噪音丟掉。
 9. 看不清／歧義就 warnings，不要猜價錢。
 10. Set up／Move out：Set up 日寫入 workDate；場地寫入 location（整單欄位，不要放在 lines）。
+11. title 與 projectBrief／location／contactName／workDate 保持一致；title 用日／月簡寫（如 16/12），不要寫成 YYYY-MM-DD。
 
 例子（風格參考）：
 - 「1. Band raiser x 2 pcs, 紅色地毯 + 黑圍邊 size 12'x8'x8\\"H」→ 一行，qty=2，unitPrice=0
 - 「7/11 後加 pipe drape x10 ($3600)」→ description 含日期與後加，qty=10，unitPrice=360（或 qty=1 unitPrice=3600；擇一並在 description 寫清）
-- 「20/11 返 set panel 台 + 後加圓台 +marquee (25000+21000)」→ 可兩行或一行+warning`
+- 「20/11 返 set panel 台 + 後加圓台 +marquee (25000+21000)」→ 可兩行或一行+warning
+- 場地 AWE Hall、聯絡 AT-威哥、Set up 16/12、工程 pipe & drape → projectBrief「Pipe & Darpe 工程」，title「16/12 / AWE Hall / AT-威哥 / Pipe & Darpe 工程」`
 
 function normalizeQty(raw: unknown): number {
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
@@ -146,6 +155,8 @@ function parseLinesPayload(parsed: Record<string, unknown>): {
   notes: string | null
   workDate: string | null
   location: string | null
+  projectBrief: string | null
+  contactName: string | null
 } {
   const linesRaw = Array.isArray(parsed.lines) ? parsed.lines : []
   const lines: QuoteScopeLineDraft[] = []
@@ -185,12 +196,29 @@ function parseLinesPayload(parsed: Record<string, unknown>): {
     normalizeWorkDate(noteText.match(/Set\s*up[^:：\n]*[:：]?\s*([^\n]+)/i)?.[1]) ||
     normalizeWorkDate(noteText.match(/日期\s*[:：]\s*([^\n]+)/i)?.[1]) ||
     firstLineDate
+  const contactName = String(parsed.contactName || '').trim().slice(0, 80) || null
+  const rawTitle = parsed.title ? String(parsed.title).trim().slice(0, 120) || null : null
+  const projectBrief =
+    inferProjectBrief({
+      projectBrief: String(parsed.projectBrief || '').trim() || null,
+      title: rawTitle,
+      location,
+      contactName,
+    }) || null
+  const composed = buildQuoteTitle({
+    workDate,
+    location,
+    contactName,
+    projectBrief,
+  })
 
   return {
-    title: parsed.title ? String(parsed.title).trim().slice(0, 120) || null : null,
+    title: composed || rawTitle,
     notes: parsed.notes ? String(parsed.notes).trim().slice(0, 800) || null : null,
     workDate,
     location,
+    projectBrief,
+    contactName,
     lines,
     warnings,
   }
@@ -470,11 +498,24 @@ function heuristicStructureFromText(text: string): Record<string, unknown> {
     if (first) title = first.slice(0, 120)
   }
 
+  const contactName =
+    raw.match(/(?:聯絡|負責|Contact)\s*[:：]?\s*([^\n]{2,40})/i)?.[1]?.trim()?.slice(0, 80) ||
+    null
+  const projectBrief = title
+  const composed = buildQuoteTitle({
+    workDate,
+    location,
+    contactName,
+    projectBrief,
+  })
+
   return {
-    title,
+    title: composed || title,
     notes: noteParts.join('\n').slice(0, 800) || null,
     workDate,
     location,
+    projectBrief,
+    contactName,
     lines,
     warnings,
   }
@@ -598,11 +639,7 @@ export async function extractQuoteScope(input: {
   // Partial success is OK — return lines even if some warnings.
   return {
     ok: true,
-    title: built.title,
-    notes: built.notes,
-    workDate: built.workDate,
-    location: built.location,
-    lines: built.lines,
+    ...built,
     warnings: [...warnings, ...viaWarn, ...built.warnings].slice(0, 12),
     transcribedText: transcribed,
   }

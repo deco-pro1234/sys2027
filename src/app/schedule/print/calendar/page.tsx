@@ -7,6 +7,11 @@ import {
   resolveScheduleHubRange,
   type ScheduleHubMode,
 } from '@/lib/schedule-hub'
+import {
+  SCHEDULE_STATUS_TAB_LABELS,
+  filterScheduleItemsByStatus,
+  parseScheduleStatusTab,
+} from '@/lib/schedule-tabs'
 import { ScheduleCalendarPrintDocument } from '@/components/ScheduleHubPrintDocuments'
 import QuoteDomPdfButton from '@/components/QuoteDomPdfButton'
 import AutoDownloadPdf from '@/components/AutoDownloadPdf'
@@ -24,6 +29,7 @@ export default async function ScheduleCalendarPrintPage({
     from?: string
     to?: string
     months?: string
+    status?: string
     autodownload?: string
   }>
 }) {
@@ -35,6 +41,7 @@ export default async function ScheduleCalendarPrintPage({
   const mode = (['month', 'range', 'ahead'].includes(String(sp.mode))
     ? sp.mode
     : 'month') as ScheduleHubMode
+  const status = parseScheduleStatusTab(sp.status)
   const range = resolveScheduleHubRange({
     mode,
     month: sp.month,
@@ -44,12 +51,16 @@ export default async function ScheduleCalendarPrintPage({
   })
 
   // Calendar PDF always uses the resolved year/month grid; still load items in filter range.
-  const items = await listScheduleHubItems(range.from, range.to)
-  const fileName = `schedule-calendar-${range.year}-${String(range.month).padStart(2, '0')}`
+  const items = filterScheduleItemsByStatus(
+    await listScheduleHubItems(range.from, range.to),
+    status
+  )
+  const statusLabel = SCHEDULE_STATUS_TAB_LABELS[status]
+  const fileName = `schedule-calendar-${statusLabel}-${range.year}-${String(range.month).padStart(2, '0')}`
 
   return (
     <div className="space-y-4">
-      <PrintTitle title={`工作月曆 · ${range.label}`} />
+      <PrintTitle title={`工作月曆 · ${statusLabel} · ${range.label}`} />
       <AutoDownloadPdf
         enabled={sp.autodownload === '1'}
         quoteNumber={fileName}
