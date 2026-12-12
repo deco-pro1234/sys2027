@@ -58,6 +58,17 @@ const BASE = `
   border-radius: 2px;
   overflow: hidden;
 }
+/* Preserve author line breaks in title / notes (HTML collapses \\n by default). */
+.sched-print-root .work-title,
+.sched-print-root .work-notes {
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.sched-print-root .work-notes {
+  color: #52525b;
+  margin-top: 2px;
+}
 @media print {
   .sched-print-root { width: 100%; min-width: 0; max-width: none; }
 }
@@ -97,11 +108,11 @@ export function ScheduleListPrintDocument({
                   <td>{formatHkRange(item.startsAt, item.endsAt)}</td>
                   <td>{item.kindLabel}</td>
                   <td>
-                    {item.title}
-                    {item.completedAt ? '（已完成）' : ''}
-                    {item.notes ? (
-                      <div style={{ color: '#52525b', marginTop: 2 }}>{item.notes}</div>
-                    ) : null}
+                    <div className="work-title">
+                      {item.title}
+                      {item.completedAt ? '（已完成）' : ''}
+                    </div>
+                    {item.notes ? <div className="work-notes">{item.notes}</div> : null}
                   </td>
                   <td>{item.project ? `${item.project.code} ${item.project.title}` : '—'}</td>
                   <td>{item.location || '—'}</td>

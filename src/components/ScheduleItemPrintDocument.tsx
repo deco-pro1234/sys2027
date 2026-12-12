@@ -26,10 +26,12 @@ const BASE = `
 .si-print-root .row { display: flex; gap: 8px; margin-top: 6px; }
 .si-print-root .row:first-child { margin-top: 0; }
 .si-print-root .k { width: 56px; flex-shrink: 0; color: #71717a; font-size: 11px; }
-.si-print-root .v { flex: 1; font-weight: 600; }
+.si-print-root .v { flex: 1; font-weight: 600; white-space: pre-wrap; word-break: break-word; }
 .si-print-root .notes {
   margin-top: 12px;
   white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   border-top: 1px solid #e4e4e7;
   padding-top: 10px;
 }
