@@ -17,6 +17,13 @@ import {
   scheduleTodayStart,
   type ScheduleStatusTab,
 } from '@/lib/schedule-tabs'
+import {
+  classifyDueUrgency,
+  dueUrgencyLabel,
+  dueUrgencyMetaClass,
+  dueUrgencyRowClass,
+  dueUrgencyTitleClass,
+} from '@/lib/due-urgency'
 
 type Props = {
   items: Array<
@@ -78,6 +85,9 @@ export default function ScheduleHubClient({
           },
           todayStart
         ),
+        urgency: classifyDueUrgency(item.endsAt || item.startsAt, {
+          skip: Boolean(item.completedAt),
+        }),
       })),
     [rawItems, todayStart]
   )
@@ -197,54 +207,81 @@ export default function ScheduleHubClient({
               此範圍沒有「{SCHEDULE_STATUS_TAB_LABELS[status]}」工作排程。
             </p>
           ) : (
-            <ul className="mt-3 divide-y divide-zinc-100">
-              {items.map((item) => (
-                <li key={item.id} className="py-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-semibold text-zinc-500">
-                        {scheduleKindLabel(item.kind)}
-                        {' · '}
-                        <span
-                          className={
-                            item.statusKey === 'overdue'
-                              ? 'text-red-700'
-                              : item.statusKey === 'completed'
-                                ? 'text-emerald-700'
-                                : 'text-zinc-700'
-                          }
+            <ul className="mt-3 divide-y divide-zinc-100 overflow-hidden rounded-xl">
+              {items.map((item) => {
+                const rowTone = dueUrgencyRowClass(item.urgency)
+                const titleTone = dueUrgencyTitleClass(item.urgency)
+                const metaTone = dueUrgencyMetaClass(item.urgency)
+                const band = dueUrgencyLabel(item.urgency)
+                return (
+                  <li key={item.id} className={`px-3 py-3 ${rowTone}`.trim()}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div
+                          className={`text-xs font-semibold ${
+                            item.urgency ? metaTone : 'text-zinc-500'
+                          }`}
                         >
-                          {scheduleStatusLabel(item.statusKey)}
-                        </span>
-                        {item.attachmentCount > 0 ? ` · 附件 ${item.attachmentCount}` : ''}
+                          {scheduleKindLabel(item.kind)}
+                          {' · '}
+                          <span
+                            className={
+                              item.urgency
+                                ? titleTone
+                                : item.statusKey === 'overdue'
+                                  ? 'text-red-700'
+                                  : item.statusKey === 'completed'
+                                    ? 'text-emerald-700'
+                                    : 'text-zinc-700'
+                            }
+                          >
+                            {scheduleStatusLabel(item.statusKey)}
+                          </span>
+                          {band ? ` · ${band}` : ''}
+                          {item.attachmentCount > 0 ? ` · 附件 ${item.attachmentCount}` : ''}
+                        </div>
+                        <div className={`font-medium ${titleTone}`}>{item.title}</div>
+                        <div className={`mt-1 text-sm ${item.urgency ? metaTone : 'text-zinc-600'}`}>
+                          {formatHkRange(item.startsAt, item.endsAt)}
+                        </div>
+                        {item.location ? (
+                          <div
+                            className={`text-sm ${item.urgency ? metaTone : 'text-zinc-600'}`}
+                          >
+                            地點：{item.location}
+                          </div>
+                        ) : null}
+                        {item.project ? (
+                          <Link
+                            href={`/projects/${item.project.id}`}
+                            className={`mt-1 inline-block text-sm font-medium underline ${
+                              item.urgency === 'overdue' ? 'text-white' : titleTone
+                            }`}
+                          >
+                            {item.project.code} · {item.project.title}
+                          </Link>
+                        ) : (
+                          <div
+                            className={`mt-1 text-sm ${item.urgency ? metaTone : 'text-zinc-400'}`}
+                          >
+                            （未掛項目）
+                          </div>
+                        )}
                       </div>
-                      <div className="font-medium text-zinc-900">{item.title}</div>
-                      <div className="mt-1 text-sm text-zinc-600">
-                        {formatHkRange(item.startsAt, item.endsAt)}
-                      </div>
-                      {item.location ? (
-                        <div className="text-sm text-zinc-600">地點：{item.location}</div>
-                      ) : null}
-                      {item.project ? (
-                        <Link
-                          href={`/projects/${item.project.id}`}
-                          className="mt-1 inline-block text-sm font-medium text-zinc-800 underline"
-                        >
-                          {item.project.code} · {item.project.title}
-                        </Link>
-                      ) : (
-                        <div className="mt-1 text-sm text-zinc-400">（未掛項目）</div>
-                      )}
+                      <Link
+                        href={`/schedule/items/${item.id}/print`}
+                        className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                          item.urgency === 'overdue'
+                            ? 'bg-white text-zinc-900'
+                            : 'bg-zinc-900 text-white'
+                        }`}
+                      >
+                        生成 PDF
+                      </Link>
                     </div>
-                    <Link
-                      href={`/schedule/items/${item.id}/print`}
-                      className="rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white"
-                    >
-                      生成 PDF
-                    </Link>
-                  </div>
-                </li>
-              ))}
+                  </li>
+                )
+              })}
             </ul>
           )}
         </section>

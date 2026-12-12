@@ -205,6 +205,7 @@ export default async function PersonalPage({
                 id: n.id,
                 title: n.title,
                 body: n.body,
+                dueAt: n.dueAt ? n.dueAt.toISOString() : null,
                 dueAtLocal: n.dueAt ? toHkDatetimeLocal(n.dueAt) : '',
                 dueAtLabel: n.dueAt ? formatHkDateTime(n.dueAt) : null,
                 remindBeforeMinutes: n.remindBeforeMinutes,

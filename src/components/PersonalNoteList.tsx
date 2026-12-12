@@ -8,11 +8,19 @@ import {
   updatePersonalNote,
 } from '@/app/actions/personal'
 import { REMIND_BEFORE_PRESETS } from '@/lib/whatsapp/personal-fields'
+import {
+  classifyDueUrgency,
+  dueUrgencyLabel,
+  dueUrgencyMetaClass,
+  dueUrgencyRowClass,
+  dueUrgencyTitleClass,
+} from '@/lib/due-urgency'
 
 export type PersonalNoteListItem = {
   id: string
   title: string
   body: string | null
+  dueAt: string | null
   dueAtLocal: string
   dueAtLabel: string | null
   remindBeforeMinutes: number | null
@@ -26,20 +34,30 @@ function NoteRow({ note }: { note: PersonalNoteListItem }) {
   const [editing, setEditing] = useState(false)
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState('')
+  const urgency = classifyDueUrgency(note.dueAt, { skip: note.completed })
+  const rowTone = dueUrgencyRowClass(urgency)
+  const titleTone = dueUrgencyTitleClass(urgency)
+  const metaTone = dueUrgencyMetaClass(urgency)
+  const band = dueUrgencyLabel(urgency)
 
   function refresh() {
     router.refresh()
   }
 
   return (
-    <li className="py-3">
+    <li className={`px-3 py-3 ${rowTone}`.trim()}>
       {!editing ? (
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className={note.completed ? 'opacity-50 line-through' : ''}>
-            <div className="font-medium text-zinc-900">{note.title}</div>
-            {note.body ? <p className="mt-0.5 text-sm text-zinc-600">{note.body}</p> : null}
-            <p className="mt-1 text-xs text-zinc-500">
+            <div className={`font-medium ${titleTone}`}>{note.title}</div>
+            {note.body ? (
+              <p className={`mt-0.5 text-sm ${urgency ? metaTone : 'text-zinc-600'}`}>
+                {note.body}
+              </p>
+            ) : null}
+            <p className={`mt-1 text-xs ${metaTone}`}>
               {note.dueAtLabel ? `到期 ${note.dueAtLabel}` : '無到期'}
+              {band ? ` · ${band}` : ''}
               {note.remindLabel ? ` · ${note.remindLabel}` : ''}
               {note.completedAtLabel ? ` · 完成於 ${note.completedAtLabel}` : ''}
             </p>
@@ -56,7 +74,11 @@ function NoteRow({ note }: { note: PersonalNoteListItem }) {
               <button
                 type="submit"
                 disabled={pending}
-                className="rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-semibold disabled:opacity-50"
+                className={`rounded-lg border px-2.5 py-1 text-xs font-semibold disabled:opacity-50 ${
+                  urgency === 'overdue'
+                    ? 'border-zinc-500 bg-white text-zinc-900'
+                    : 'border-zinc-200 text-zinc-800'
+                }`}
               >
                 {note.completed ? '取消完成' : '完成'}
               </button>
@@ -67,7 +89,11 @@ function NoteRow({ note }: { note: PersonalNoteListItem }) {
                 setError('')
                 setEditing(true)
               }}
-              className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-800"
+              className={`rounded-lg border bg-white px-2.5 py-1 text-xs font-semibold ${
+                urgency === 'overdue'
+                  ? 'border-zinc-500 text-zinc-900'
+                  : 'border-zinc-200 text-zinc-800'
+              }`}
             >
               編輯
             </button>
@@ -164,7 +190,7 @@ function NoteRow({ note }: { note: PersonalNoteListItem }) {
 export default function PersonalNoteList({ notes }: { notes: PersonalNoteListItem[] }) {
   if (!notes.length) return <p className="text-sm text-zinc-500">尚無記事</p>
   return (
-    <ul className="divide-y divide-zinc-100">
+    <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl">
       {notes.map((n) => (
         <NoteRow key={n.id} note={n} />
       ))}

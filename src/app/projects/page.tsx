@@ -18,6 +18,7 @@ import {
   earliestSetupStartsAt,
   resolveProjectCardDate,
 } from '@/lib/project-card'
+import { isArchivedStatus } from '@/lib/project-status'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,6 +42,7 @@ export default async function ProjectsPage({
     title: string
     status: ProjectStatus
     startDate: Date | null
+    endDate: Date | null
     createdAt: Date
     customer: { name: string; companyName: string | null } | null
     owner: { name: string } | null
@@ -62,6 +64,7 @@ export default async function ProjectsPage({
           title: true,
           status: true,
           startDate: true,
+          endDate: true,
           createdAt: true,
           customer: { select: { name: true, companyName: true } },
           owner: { select: { name: true } },
@@ -140,29 +143,36 @@ export default async function ProjectsPage({
         </div>
       ) : (
         <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
-          {projects.map((p) => (
-            <li key={p.id}>
-              <ProjectListCard
-                id={p.id}
-                code={p.code}
-                title={p.title}
-                date={resolveProjectCardDate({
-                  setupStartsAt: earliestSetupStartsAt(p.scheduleItems),
-                  startDate: p.startDate,
-                  createdAt: p.createdAt,
-                })}
-                companyName={p.customer?.companyName}
-                customerName={p.customer?.name}
-                ownerName={p.owner?.name}
-                href={`/projects/${p.id}`}
-                metaExtra={
-                  <div className="mt-0.5 text-xs text-zinc-400">
-                    {PROJECT_STATUS_LABELS[p.status]}
-                  </div>
-                }
-              />
-            </li>
-          ))}
+          {projects.map((p) => {
+            const cardDate = resolveProjectCardDate({
+              setupStartsAt: earliestSetupStartsAt(p.scheduleItems),
+              startDate: p.startDate,
+              createdAt: p.createdAt,
+            })
+            const dueAt =
+              p.endDate ||
+              resolveProjectCardDate({
+                setupStartsAt: earliestSetupStartsAt(p.scheduleItems),
+                startDate: p.startDate,
+              })
+            return (
+              <li key={p.id}>
+                <ProjectListCard
+                  id={p.id}
+                  code={p.code}
+                  title={p.title}
+                  date={cardDate}
+                  dueAt={dueAt}
+                  urgencySkip={isArchivedStatus(p.status)}
+                  companyName={p.customer?.companyName}
+                  customerName={p.customer?.name}
+                  ownerName={p.owner?.name}
+                  href={`/projects/${p.id}`}
+                  metaExtra={PROJECT_STATUS_LABELS[p.status]}
+                />
+              </li>
+            )
+          })}
         </ul>
       )}
     </div>

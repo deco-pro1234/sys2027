@@ -20,6 +20,13 @@ import {
   scheduleKindLabel,
   toHkDatetimeLocal,
 } from '@/lib/schedule'
+import {
+  classifyDueUrgency,
+  dueUrgencyLabel,
+  dueUrgencyMetaClass,
+  dueUrgencyRowClass,
+  dueUrgencyTitleClass,
+} from '@/lib/due-urgency'
 import type { ScheduleItemView } from '@/components/project-schedule-types'
 
 export type { ScheduleAttachmentView, ScheduleItemView } from '@/components/project-schedule-types'
@@ -200,12 +207,21 @@ export default function ProjectScheduleSection({
             const isEditing = editingId === item.id
             const uploading = uploadingId === item.id
             const statusForItem = uploading ? uploadStatus : ''
+            const urgency = classifyDueUrgency(item.endsAt || item.startsAt, { skip: done })
+            const rowTone = dueUrgencyRowClass(urgency)
+            const titleTone = dueUrgencyTitleClass(urgency)
+            const metaTone = dueUrgencyMetaClass(urgency)
+            const band = dueUrgencyLabel(urgency)
 
             return (
               <li
                 key={item.id}
                 className={`rounded-xl border px-3 py-3 ${
-                  done ? 'border-emerald-100 bg-emerald-50/60' : 'border-zinc-100 bg-zinc-50'
+                  done
+                    ? 'border-emerald-100 bg-emerald-50/60'
+                    : urgency
+                      ? `border-transparent ${rowTone}`
+                      : 'border-zinc-100 bg-zinc-50'
                 }`}
               >
                 {isEditing && canEdit ? (
@@ -273,12 +289,19 @@ export default function ProjectScheduleSection({
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <div className="text-xs font-semibold text-zinc-500">
+                        <div
+                          className={`text-xs font-semibold ${
+                            urgency ? metaTone : 'text-zinc-500'
+                          }`}
+                        >
                           {scheduleKindLabel(item.kind)}
                           {done ? ' · 已完成' : ''}
+                          {band ? ` · ${band}` : ''}
                         </div>
                         <div
-                          className={`mt-0.5 font-medium ${done ? 'text-zinc-500 line-through' : 'text-zinc-900'}`}
+                          className={`mt-0.5 font-medium ${
+                            done ? 'text-zinc-500 line-through' : titleTone
+                          }`}
                         >
                           {item.title}
                         </div>
@@ -286,7 +309,11 @@ export default function ProjectScheduleSection({
                       <div className="flex flex-wrap gap-1">
                         <Link
                           href={`/schedule/items/${item.id}/print`}
-                          className="rounded-lg bg-zinc-900 px-2 py-1 text-xs font-semibold text-white"
+                          className={`rounded-lg px-2 py-1 text-xs font-semibold ${
+                            urgency === 'overdue'
+                              ? 'bg-white text-zinc-900'
+                              : 'bg-zinc-900 text-white'
+                          }`}
                         >
                           生成 PDF
                         </Link>
@@ -325,11 +352,21 @@ export default function ProjectScheduleSection({
                         ) : null}
                       </div>
                     </div>
-                    <div className="mt-2 space-y-1 text-sm text-zinc-600">
+                    <div
+                      className={`mt-2 space-y-1 text-sm ${
+                        urgency ? metaTone : 'text-zinc-600'
+                      }`}
+                    >
                       <div>{formatHkRange(startsAt, endsAt)}</div>
                       {item.location ? <div>地點：{item.location}</div> : null}
                       {item.notes ? (
-                        <div className="whitespace-pre-wrap text-zinc-700">{item.notes}</div>
+                        <div
+                          className={`whitespace-pre-wrap ${
+                            urgency ? titleTone : 'text-zinc-700'
+                          }`}
+                        >
+                          {item.notes}
+                        </div>
                       ) : null}
                     </div>
 
