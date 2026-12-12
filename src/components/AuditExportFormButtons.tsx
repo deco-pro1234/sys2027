@@ -32,7 +32,8 @@ export default function AuditExportFormButtons({
       {entityId ? <input type="hidden" name="entityId" value={entityId} /> : null}
       {projectId ? <input type="hidden" name="projectId" value={projectId} /> : null}
       <p className="text-[11px] leading-snug text-zinc-500">
-        完整記錄＝期間 ZIP（總結／明細 HTML＋Excel CSV＋MANIFEST；附件本體下一版）。HTML
+        完整記錄＝期間 ZIP（總結／明細 HTML＋CSV＋Excel＋MANIFEST＋attachments/
+        完整附件）。明細「#」與資料夾前綴對應，可按帳單編號找回憑證。HTML
         可用瀏覽器另存為 PDF。
       </p>
     </div>

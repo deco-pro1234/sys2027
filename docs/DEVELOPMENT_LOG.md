@@ -7,6 +7,18 @@
 
 ---
 
+## 2026-12-11
+
+### 公帳／私帳匯出 Excel・CSV・完整附件
+
+- **公帳（財務審計包）**：`buildAuditPackZip` 現會按「行號_日期_短ID」打包 `attachments/` 本體；新增 `01_ledger_detail.xlsx`；API `format=zip|csv|xlsx`
+- 對照：明細 `#`／`LedgerEntryId`／`MANIFEST.csv` zipPath ↔ 附件夾
+- **私帳**：`GET /api/personal/ledger-export`（CSV／Excel／ZIP）；個人頁匯出按鈕；現行私帳 schema 無附件欄
+- 關鍵路徑：`src/lib/finance-audit-pack.ts`、`attachment-bytes.ts`、`xlsx-minimal.ts`、`personal-ledger-export.ts`、`AuditExportButton`、`PersonalLedgerExportButtons`
+- 測試：`attachment-bytes`／`xlsx-minimal`／`packAuditAttachments`
+
+---
+
 ## 2026-12-10
 
 ### 可維護性 Wave 10
@@ -77,12 +89,12 @@
 - 慣例：`docs/CONVENTIONS.md`；加 `npm test`（vitest）覆蓋短碼／期間解析／heuristic 抽樣
 - 接手優先：勿重寫架構；先測意圖路由＋抽共用 loader
 
-### 審計「匯出完整記錄」MVP
+### 審計「匯出完整記錄」MVP → 完整附件＋Excel（2026-12-11 補齊）
 
-- API：`GET /api/finance/audit-export?scope=company|entity|project|my&…期間`
-- ZIP：`00_summary.html`、`01_ledger_detail.html`／`.csv`、`MANIFEST.csv`、`attachments/` 預留
-- 行號命名：`attachments/{####}_{YYYY-MM-DD}_{id8}/`；本版未打包附件本體（HTML 可列印另存 PDF）
-- 出口：公司／實體報表篩選與列印頁、項目財務、我的帳目
+- API：`GET /api/finance/audit-export?scope=company|entity|project|my&…期間&format=zip|csv|xlsx`
+- ZIP：`00_summary.html`、`01_ledger_detail.html`／`.csv`／`.xlsx`、`MANIFEST.csv`、`attachments/` **含本體**
+- 行號命名：`attachments/{####}_{YYYY-MM-DD}_{id8}/`；明細 `#` 與資料夾前綴對應
+- 出口：公司／實體報表篩選與列印頁、項目財務、我的帳目；另有私帳 `/api/personal/ledger-export`
 
 ### WhatsApp 實體財報自然句（P9）
 
