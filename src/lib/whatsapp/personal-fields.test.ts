@@ -31,4 +31,23 @@ describe('personal-fields', () => {
     expect(income.type).toBe('INCOME')
     expect(income.amount).toBe(5000)
   })
+
+  it('parses personal ledger currency fx and fund pool', () => {
+    const usd = extractPersonalLedgerFields('支出 100 USD 午餐')
+    expect(usd.amount).toBe(100)
+    expect(usd.currency).toBe('USD')
+    expect(usd.category).toMatch(/午餐/)
+    expect(usd.category).not.toMatch(/USD|美金/i)
+
+    const cny = extractPersonalLedgerFields('支 500 人民幣 交通 匯率 1.08')
+    expect(cny.amount).toBe(500)
+    expect(cny.currency).toBe('CNY')
+    expect(cny.fxRate).toBe(1.08)
+
+    const income = extractPersonalLedgerFields('收咗 2000 美金入私人銀行')
+    expect(income.type).toBe('INCOME')
+    expect(income.amount).toBe(2000)
+    expect(income.currency).toBe('USD')
+    expect(income.fundPool).toBe('私人銀行')
+  })
 })

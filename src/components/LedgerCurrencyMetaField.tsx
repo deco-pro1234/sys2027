@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { updateLedgerCurrencyMeta } from '@/app/actions/finance'
+import FxRateField from '@/components/FxRateField'
 
 /** Post-save correction of currency / FX / fund pool. */
 export default function LedgerCurrencyMetaField({
@@ -104,17 +105,13 @@ export default function LedgerCurrencyMetaField({
           <input type="hidden" name="currency" value={currency || 'HKD'} />
         )}
         {multiCurrencyOn && draftCurrency !== baseCurrency ? (
-          <label className="text-xs">
-            <span className="mb-1 block text-zinc-500">匯率</span>
-            <input
-              name="fxRate"
-              type="number"
-              min="0.000001"
-              step="any"
-              defaultValue={fxRate ?? 1}
-              className="w-full rounded-lg border border-zinc-200 px-2 py-1.5 text-sm"
-            />
-          </label>
+          <FxRateField
+            currency={draftCurrency}
+            baseCurrency={baseCurrency}
+            initialRate={fxRate}
+            className="w-full rounded-lg border border-zinc-200 px-2 py-1.5 text-sm"
+            labelClassName="text-xs"
+          />
         ) : null}
         {fundPoolOptions.length > 0 ? (
           <label className="text-xs sm:col-span-2">

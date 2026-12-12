@@ -41,5 +41,14 @@ describe('matchShortCodeIntent', () => {
     expect(ledger?.intent).toBe('personal_ledger')
     expect(Number(ledger?.fields.amount)).toBe(88)
     expect(matchShortCodeIntent('M4')?.intent).toBe('list_personal_ledger')
+
+    const usd = matchShortCodeIntent('M3 支出 100 USD 午餐')
+    expect(usd?.fields.currency).toBe('USD')
+    expect(Number(usd?.fields.amount)).toBe(100)
+
+    const pay = matchShortCodeIntent('U3 P-2026-001 訂金 金額 7800 幣種 USD 匯率 7.8')
+    expect(pay?.intent).toBe('record_payment')
+    expect(pay?.fields.currency).toBe('USD')
+    expect(String(pay?.fields.fxRate)).toBe('7.8')
   })
 })

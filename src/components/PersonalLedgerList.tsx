@@ -7,12 +7,14 @@ import {
   updatePersonalLedgerEntry,
 } from '@/app/actions/personal'
 import { formatMoney } from '@/lib/money'
+import PersonalLedgerCurrencyFields from '@/components/PersonalLedgerCurrencyFields'
 
 export type PersonalLedgerListItem = {
   id: string
   type: 'INCOME' | 'EXPENSE'
   amount: number
   currency: string
+  fxRate?: number | null
   category: string | null
   note: string | null
   fundPool: string | null
@@ -103,21 +105,14 @@ function LedgerRow({
             defaultValue={entry.amount}
             className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm"
           />
-          {multiCurrencyOn ? (
-            <select
-              name="currency"
-              defaultValue={entry.currency || baseCurrency}
-              className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm"
-            >
-              {currencyOptions.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input type="hidden" name="currency" value={entry.currency || 'HKD'} />
-          )}
+          <PersonalLedgerCurrencyFields
+            multiCurrencyOn={multiCurrencyOn}
+            currencyOptions={currencyOptions}
+            baseCurrency={baseCurrency}
+            defaultCurrency={entry.currency || baseCurrency}
+            defaultFxRate={entry.fxRate}
+            compact
+          />
           <input
             name="category"
             defaultValue={entry.category || ''}

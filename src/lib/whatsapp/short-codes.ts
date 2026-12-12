@@ -9,6 +9,7 @@ import {
   extractMonthFields,
 } from '@/lib/whatsapp/period-fields'
 import { extractEntityQuery } from '@/lib/whatsapp/resolve-entity'
+import { extractCurrencyFields } from '@/lib/whatsapp/currency-fields'
 import {
   extractPersonalDueAt,
   extractPersonalLedgerFields,
@@ -150,6 +151,9 @@ function fieldsForIntent(intent: WhatsAppIntent, rest: string): {
           ...(parsed.amount != null ? { amount: parsed.amount } : {}),
           ...(parsed.category ? { category: parsed.category } : {}),
           ...(parsed.note ? { note: parsed.note } : {}),
+          ...(parsed.currency ? { currency: parsed.currency } : {}),
+          ...(parsed.fxRate != null ? { fxRate: parsed.fxRate } : {}),
+          ...(parsed.fundPool ? { fundPool: parsed.fundPool } : {}),
           ...(parsed.date
             ? {
                 date: parsed.date.toLocaleDateString('en-CA', {
@@ -215,21 +219,42 @@ function fieldsForIntent(intent: WhatsAppIntent, rest: string): {
       const projectCode = extractProjectKey(t)
       const amountRaw =
         lineField(t, ['金額', '收款', 'amount']) ||
-        (t.match(/(?:HK\$|HKD|\$)?\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:元|蚊)?/i)?.[1] ||
+        (t.match(/(?:HK\$|HKD|USD|CNY|EUR|\$)?\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*[kK]?(?:\s*(?:元|蚊))?/i)?.[1] ||
           '')
-      const amount = amountRaw.replace(/,/g, '')
+      let amount = amountRaw.replace(/,/g, '')
+      if (/(\d+(?:\.\d+)?)\s*[kK]\b/.test(t)) {
+        const k = t.match(/(\d+(?:\.\d+)?)\s*[kK]\b/)?.[1]
+        if (k && k.replace(/,/g, '') === amount) amount = String(Number(amount) * 1000)
+      }
       const receivableLabel = lineField(t, ['期數', '應收', 'label', 'installment'])
       const paidAt =
         lineField(t, ['日期', '收款日', 'paidAt', 'date']).match(/(\d{4}-\d{2}-\d{2})/)?.[1] ||
         lineField(t, ['日期', '收款日', 'paidAt', 'date'])
       const method = lineField(t, ['方法', '付款方法', 'method'])
       const note = lineField(t, ['備註', '备注', 'note', 'remark'])
+      const fx = extractCurrencyFields(t)
+      const currency = lineField(t, ['幣種', '货币', 'currency']) || fx.currency || ''
+      const fxRateLabeled = lineField(t, ['匯率', '汇率', 'fxRate', 'rate'])
+      const fxRate =
+        fxRateLabeled || (fx.fxRate != null ? String(fx.fxRate) : '')
+      const fundPool =
+        lineField(t, ['資金池', '资金池', 'fundPool']) || fx.fundPool || ''
       const missing = [
         !projectCode ? 'projectCode' : '',
         !(Number(amount) > 0) ? 'amount' : '',
       ].filter(Boolean)
       return {
-        fields: { projectCode, amount, receivableLabel, paidAt, method, note },
+        fields: {
+          projectCode,
+          amount,
+          receivableLabel,
+          paidAt,
+          method,
+          note,
+          ...(currency ? { currency } : {}),
+          ...(fxRate ? { fxRate } : {}),
+          ...(fundPool ? { fundPool } : {}),
+        },
         missing,
       }
     }

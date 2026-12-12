@@ -1,8 +1,18 @@
 import { can } from '@/lib/roles'
+import {
+  DEFAULT_BASE_CURRENCY,
+  normalizeCurrencyCode,
+  resolveCompanyCurrencies,
+  resolveEntryFx,
+} from '@/lib/currency'
+import { formatFxSuggestNote, suggestFxRate } from '@/lib/fx-suggest'
 import { prisma } from '@/lib/prisma'
-import { formatHkd, roundMoney } from '@/lib/money'
+import { formatHkd, formatMoney, roundMoney } from '@/lib/money'
 import { hkTodayYmd } from '@/lib/hk-date-input'
+import { isModuleActive } from '@/lib/modules'
+import { normalizeFundPoolInput } from '@/lib/ledger-fund-pools'
 import { recordPaymentForActor } from '@/lib/receivable-payments'
+import { extractCurrencyFields, formatFxPreviewLine } from '@/lib/whatsapp/currency-fields'
 import type { AnalyzeResult, WhatsAppSkill } from './types'
 import { fieldsFor, projectCodeFromFields } from './intent-fields'
 
@@ -45,6 +55,11 @@ export const recordPaymentSkill: WhatsAppSkill = {
     '項目：P-2026-001',
     '期數：訂金',
     '金額：10000',
+    '',
+    '外幣（需開 multi-currency）：金額為沖減應收之數；幣種／匯率寫入 Ledger。',
+    '可省略匯率：系統會給參考匯率，回「確認」後才入帳。',
+    '例：U3 P-2026-001 訂金 金額 7800 幣種 USD',
+    '例：U3 P-2026-001 訂金 金額 7800 幣種 USD 匯率 7.8',
     '',
     '系統會先回摘要，回「確認」才入帳（同步寫 Payment＋Ledger）。',
     '期數可省略：若該項目只有一筆尚欠會自動選取。',
@@ -168,6 +183,93 @@ export const recordPaymentSkill: WhatsAppSkill = {
     const method = String(fields.method || '').trim() || null
     const note = String(fields.note || fields.remark || '').trim() || null
 
+    const freeBits = [fields.currency, fields.fxRate, fields.fundPool, fields.note, fields.method]
+      .filter((x) => x != null && String(x).trim())
+      .map(String)
+      .join(' ')
+    const colloquial = extractCurrencyFields(freeBits)
+    const currencyRaw =
+      String(fields.currency || '').trim() || colloquial.currency || null
+    const fxRaw =
+      fields.fxRate != null && String(fields.fxRate).trim() !== ''
+        ? fields.fxRate
+        : colloquial.fxRate
+    const fundPoolRaw =
+      String(fields.fundPool || '').trim() || colloquial.fundPool || null
+
+    const multiCurrencyOn = await isModuleActive('multi-currency')
+    const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+    const { baseCurrency, allowed } = resolveCompanyCurrencies(company)
+    const currencyHint = currencyRaw ? normalizeCurrencyCode(currencyRaw) : null
+
+    if (
+      !multiCurrencyOn &&
+      currencyHint &&
+      currencyHint !== DEFAULT_BASE_CURRENCY &&
+      currencyHint !== normalizeCurrencyCode(baseCurrency)
+    ) {
+      return {
+        ok: false,
+        kind: 'need_info',
+        replyText: [
+          `偵測到幣種 ${currencyHint}，但尚未啟用「多貨幣」模組。`,
+          '請先開啟模組，或以本位金額入帳。',
+        ].join('\n'),
+      }
+    }
+
+    const provisionalCurrency = normalizeCurrencyCode(currencyRaw || baseCurrency)
+    const userGaveFx =
+      fxRaw != null && String(fxRaw).trim() !== '' && Number(fxRaw) > 0
+    let resolvedFxRate: number | string | null | undefined = fxRaw
+    let suggestedNote: string | null = null
+    const needsSuggest =
+      multiCurrencyOn &&
+      provisionalCurrency !== normalizeCurrencyCode(baseCurrency) &&
+      !userGaveFx
+
+    if (needsSuggest) {
+      const suggested = await suggestFxRate(provisionalCurrency, baseCurrency)
+      if (!suggested) {
+        return {
+          ok: false,
+          kind: 'need_info',
+          replyText: [
+            `幣種 ${provisionalCurrency} 需要匯率，但暫時無法取得參考匯率。`,
+            `請加上「匯率 x.xx」（1 ${provisionalCurrency} = ? ${baseCurrency}）後重發。`,
+          ].join('\n'),
+        }
+      }
+      resolvedFxRate = suggested.rate
+      suggestedNote = formatFxSuggestNote(suggested)
+    }
+
+    let fx
+    try {
+      fx = resolveEntryFx({
+        multiCurrencyOn,
+        rawCurrency: currencyRaw || baseCurrency,
+        rawFxRate: resolvedFxRate,
+        allowed,
+        baseCurrency,
+      })
+    } catch (err) {
+      return {
+        ok: false,
+        kind: 'need_info',
+        replyText: err instanceof Error ? err.message : '幣種／匯率無效',
+      }
+    }
+    const fundPool = normalizeFundPoolInput(fundPoolRaw)
+
+    const amountLine = formatFxPreviewLine({
+      amount,
+      currency: fx.currency,
+      fxRate: fx.fxRate,
+      baseCurrency,
+      formatMoney,
+    })
+
     const payload = {
       projectId: resolved.id,
       receivableId: chosen.id,
@@ -175,9 +277,15 @@ export const recordPaymentSkill: WhatsAppSkill = {
       paidAt,
       method,
       note,
+      currency: fx.currency,
+      fxRate: fx.fxRate,
+      fundPool,
       projectCode: resolved.code,
       projectTitle: resolved.title,
       receivableLabel: chosen.label,
+      baseCurrency,
+      fxSuggestNote: suggestedNote,
+      fxAuto: needsSuggest,
     }
 
     return {
@@ -185,16 +293,25 @@ export const recordPaymentSkill: WhatsAppSkill = {
       intent: 'record_payment',
       payload,
       previewText: [
-        '將登記收款：',
+        needsSuggest ? '將登記收款（參考匯率，請確認）：' : '將登記收款：',
         `項目：${resolved.code} ${resolved.title}`,
         `期數：${chosen.label}`,
-        `金額：${formatHkd(amount)}（尚欠 ${formatHkd(chosen.remaining)}）`,
+        `金額：${amountLine}（尚欠 ${formatHkd(chosen.remaining)}）`,
+        suggestedNote,
+        fundPool ? `資金池：${fundPool}` : null,
         `日期：${paidAt}`,
         `方法：${method || '（無）'}`,
         `備註：${note || '（無）'}`,
         '',
-        '回「確認」入帳，回「取消」作廢。',
-      ].join('\n'),
+        needsSuggest
+          ? '回「確認」入帳（不改匯率＝採用上方參考匯率），回「取消」作廢。'
+          : '回「確認」入帳，回「取消」作廢。',
+        needsSuggest
+          ? `若要改匯率：取消後加上「匯率 x.xx」重發（1 ${fx.currency} = ? ${baseCurrency}）。`
+          : null,
+      ]
+        .filter(Boolean)
+        .join('\n'),
     }
   },
 
@@ -207,11 +324,27 @@ export const recordPaymentSkill: WhatsAppSkill = {
         paidAt: String(payload.paidAt || ''),
         method: payload.method == null ? null : String(payload.method),
         note: payload.note == null ? null : String(payload.note),
+        currency: payload.currency == null ? null : String(payload.currency),
+        fxRate:
+          payload.fxRate == null || payload.fxRate === ''
+            ? null
+            : Number(payload.fxRate),
+        fundPool: payload.fundPool == null ? null : String(payload.fundPool),
+      })
+      const cur = String(payload.currency || 'HKD')
+      const fxRate = Number(payload.fxRate) > 0 ? Number(payload.fxRate) : 1
+      const baseCurrency = String(payload.baseCurrency || 'HKD')
+      const amountLine = formatFxPreviewLine({
+        amount: result.amount,
+        currency: cur,
+        fxRate,
+        baseCurrency,
+        formatMoney,
       })
       return {
         ok: true,
         replyText: [
-          `已登記收款 ${formatHkd(result.amount)}`,
+          `已登記收款 ${amountLine}`,
           `項目 ${String(payload.projectCode || '')} · ${result.receivable.label}`,
           `累計已付 ${formatHkd(result.nextPaid)}（${result.nextStatus}）`,
         ].join('\n'),

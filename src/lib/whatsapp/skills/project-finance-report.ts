@@ -110,7 +110,7 @@ export const projectFinanceReportSkill: WhatsAppSkill = {
         ],
         summaryLines: [
           `合約 ${formatHkd(data.contractTotal)} · 應收尚欠 ${formatHkd(data.receivableOutstanding)}`,
-          `現金盈虧 ${formatHkd(data.cashProfit)}`,
+          `現金盈虧 ${formatHkd(data.cashProfit)}（本位）`,
         ],
       }),
     }
