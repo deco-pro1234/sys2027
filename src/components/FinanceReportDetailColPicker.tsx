@@ -14,6 +14,8 @@ const PICKABLE: FinanceReportDetailCol[] = [
   'content',
   'note',
   'project',
+  'currency',
+  'fundPool',
   'paymentMethod',
   'amount',
 ]

@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { CATEGORY_PATH_SEP, splitCategoryPath } from '@/lib/ledger-categories'
 import { listEntityAncestorIds, listEntitySubtreeIds } from '@/lib/entity-tree'
 import { LEDGER_NOT_VOIDED } from '@/lib/ledger-void'
-import { formatHkd, roundMoney } from '@/lib/money'
+import { formatMoney, roundMoney } from '@/lib/money'
 import { formatHkDate } from '@/lib/working-days'
 import { can, requireCapability } from '@/lib/roles'
 import type { SessionUser } from '@/lib/auth'
@@ -139,9 +139,12 @@ export type EntityLedgerRow = {
   type: LedgerType
   dateLabel: string
   amount: number
+  amountBase?: number
+  currency?: string
   category: string | null
   content?: string | null
   note: string | null
+  fundPool?: string | null
   project: { id: string; code: string; title: string } | null
   entityId?: string | null
   isPayable: boolean
@@ -149,13 +152,16 @@ export type EntityLedgerRow = {
 }
 
 /**
- * Ledger for an entity node: entries linked to self + descendants (upward rollup into parent).
- * Legacy fallback: null entityId rows matching this node's old L1 category bindings only.
+ * Prisma scope for an entity node: self + descendants, plus legacy null-entityId
+ * rows matching this node's old L1 category bindings.
  */
-export async function listEntityLedgerEntries(
-  entityId: string,
-  opts?: { from?: Date | null; to?: Date | null; take?: number }
-) {
+export async function buildEntityLedgerScopeWhere(
+  entityId: string
+): Promise<{
+  entity: Awaited<ReturnType<typeof getEntityOrThrow>>
+  subtreeIds: string[]
+  where: Prisma.LedgerEntryWhereInput
+}> {
   const entity = await getEntityOrThrow(entityId)
   const subtreeIds = await listEntitySubtreeIds(entityId)
 
@@ -180,10 +186,24 @@ export async function listEntityLedgerEntries(
     })
   }
 
-  const orFilters: Prisma.LedgerEntryWhereInput[] = [
-    { entityId: { in: subtreeIds } },
-    ...legacyFilters,
-  ]
+  return {
+    entity,
+    subtreeIds,
+    where: {
+      OR: [{ entityId: { in: subtreeIds } }, ...legacyFilters],
+    },
+  }
+}
+
+/**
+ * Ledger for an entity node: entries linked to self + descendants (upward rollup into parent).
+ * Legacy fallback: null entityId rows matching this node's old L1 category bindings only.
+ */
+export async function listEntityLedgerEntries(
+  entityId: string,
+  opts?: { from?: Date | null; to?: Date | null; take?: number }
+) {
+  const { entity, subtreeIds, where: scopeWhere } = await buildEntityLedgerScopeWhere(entityId)
 
   const dateFilter =
     opts?.from || opts?.to
@@ -198,8 +218,7 @@ export async function listEntityLedgerEntries(
   const entries = await prisma.ledgerEntry.findMany({
     where: {
       ...LEDGER_NOT_VOIDED,
-      OR: orFilters,
-      ...dateFilter,
+      AND: [scopeWhere, dateFilter],
     },
     orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
     take: opts?.take ?? 200,
@@ -208,23 +227,28 @@ export async function listEntityLedgerEntries(
     },
   })
 
+  const { ledgerBaseAmount } = await import('@/lib/currency')
   let incomeTotal = 0
   let expenseTotal = 0
   let openPayableTotal = 0
   const rows: EntityLedgerRow[] = entries.map((e) => {
-    if (e.type === 'INCOME') incomeTotal += e.amount
+    const base = ledgerBaseAmount(e)
+    if (e.type === 'INCOME') incomeTotal += base
     else {
-      expenseTotal += e.amount
-      if (e.isPayable && !e.payablePaidAt) openPayableTotal += e.amount
+      expenseTotal += base
+      if (e.isPayable && !e.payablePaidAt) openPayableTotal += base
     }
     return {
       id: e.id,
       type: e.type,
       dateLabel: formatHkDate(e.date),
       amount: e.amount,
+      amountBase: base,
+      currency: e.currency || 'HKD',
       category: e.category,
       content: e.content,
       note: e.note,
+      fundPool: e.fundPool,
       project: e.project,
       entityId: e.entityId,
       isPayable: e.isPayable,
@@ -273,8 +297,9 @@ export async function buildEntityFinanceReport(
   for (const e of chronological) {
     const cat = e.category || '未分類'
     const bucket = byCategory.get(cat) || { income: 0, expense: 0 }
-    if (e.type === 'INCOME') bucket.income = roundMoney(bucket.income + e.amount)
-    else bucket.expense = roundMoney(bucket.expense + e.amount)
+    const base = 'amountBase' in e && e.amountBase != null ? e.amountBase : e.amount
+    if (e.type === 'INCOME') bucket.income = roundMoney(bucket.income + base)
+    else bucket.expense = roundMoney(bucket.expense + base)
     byCategory.set(cat, bucket)
   }
 
@@ -307,7 +332,7 @@ export async function buildEntityFinanceReport(
       .sort((a, b) => a.category.localeCompare(b.category, 'zh-Hant')),
     entries: chronological.map((e) => ({
       ...e,
-      amountLabel: formatHkd(e.amount),
+      amountLabel: formatMoney(e.amount, e.currency || 'HKD'),
     })),
   }
 }

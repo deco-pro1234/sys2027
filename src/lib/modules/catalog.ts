@@ -7,6 +7,7 @@ export const MODULE_IDS = [
   'ai',
   'entities',
   'personal',
+  'multi-currency',
 ] as const
 
 export type ModuleId = (typeof MODULE_IDS)[number]
@@ -66,6 +67,13 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     id: 'personal',
     label: '個人記事／私帳',
     description: '使用者私人記事與私帳（不入公司財務）；公司開通後於設定勾選可用用戶',
+    seedEnabled: false,
+  },
+  {
+    id: 'multi-currency',
+    label: '多幣記帳／結算',
+    description:
+      '公帳／私帳按幣種入帳（同一帳本）；以公司本位幣合計；綜合結算頁。未開通時強制 HKD',
     seedEnabled: false,
   },
 ]

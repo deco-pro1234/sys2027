@@ -14,10 +14,17 @@ import FinanceReceivablesMonth from '@/components/FinanceReceivablesMonth'
 import FinanceLedgerPanel from '@/components/FinanceLedgerPanel'
 import FinancePayablesPanel from '@/components/FinancePayablesPanel'
 import FinanceTabNav from '@/components/FinanceTabNav'
+import FinanceCurrencyFilter from '@/components/FinanceCurrencyFilter'
+import LedgerListTabNav from '@/components/LedgerListTabNav'
 import FinanceCategorySettingsForm from '@/components/FinanceCategorySettingsForm'
 import FinancePaymentMethodSettingsForm from '@/components/FinancePaymentMethodSettingsForm'
+import FinanceFundPoolSettingsForm from '@/components/FinanceFundPoolSettingsForm'
+import FinanceCurrencySettingsForm from '@/components/FinanceCurrencySettingsForm'
 import FinanceRecurringPanel from '@/components/FinanceRecurringPanel'
+import FinanceSettlePanel, { buildSettleBuckets } from '@/components/FinanceSettlePanel'
 import { resolveLedgerPaymentMethods } from '@/lib/ledger-payment-methods'
+import { resolveLedgerFundPools } from '@/lib/ledger-fund-pools'
+import { resolveCompanyCurrencies } from '@/lib/currency'
 import {
   formatRecurringCadence,
   listDueRecurringOccurrences,
@@ -32,6 +39,13 @@ import {
   parseFinanceTab,
   type FinanceTab,
 } from '@/lib/finance-tabs'
+import {
+  LEDGER_LIST_RECENT_TAKE,
+  LEDGER_LIST_TABS,
+  ledgerListVoidWhere,
+  parseLedgerListTab,
+  type LedgerListTab,
+} from '@/lib/ledger-list-tabs'
 import {
   hkMonthRange,
   listProjectReceivableBudgets,
@@ -48,7 +62,13 @@ export const dynamic = 'force-dynamic'
 export default async function FinancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; tab?: string }>
+  searchParams: Promise<{
+    month?: string
+    tab?: string
+    currency?: string
+    entityId?: string
+    ledger?: string
+  }>
 }) {
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')
@@ -58,6 +78,7 @@ export default async function FinancePage({
   if (!canViewFinance && !canLedger) redirect('/')
 
   const aiModuleActive = await isModuleActive('ai')
+  const multiCurrencyOn = await isModuleActive('multi-currency')
 
   const sp = await searchParams
   const { year, month } = parseMonthParam(sp.month)
@@ -76,9 +97,20 @@ export default async function FinancePage({
   if (canLedger || canViewFinance) allowedTabs.push('recurring')
   if (canLedger) allowedTabs.push('my-entries')
   if (canViewFinance || canLedger) allowedTabs.push('reports')
+  if (multiCurrencyOn && (canViewFinance || canLedger)) allowedTabs.push('settle')
   if (canManageFinance) allowedTabs.push('categories')
 
   const activeTab = parseFinanceTab(sp.tab, allowedTabs)
+  const currencyFilter = multiCurrencyOn
+    ? String(sp.currency || '').trim().toUpperCase() || null
+    : null
+  const settleEntityId = String(sp.entityId || '').trim() || null
+  const showLedgerListTabs =
+    activeTab === 'income' || activeTab === 'expense' || activeTab === 'my-entries'
+  const ledgerListTab: LedgerListTab = showLedgerListTabs
+    ? parseLedgerListTab(sp.ledger)
+    : 'active'
+  const ledgerVoidWhere = ledgerListVoidWhere(ledgerListTab)
 
   /** Header summary cards always need totals; heavy lists only for the active tab. */
   const needsLedgerList = activeTab === 'income' || activeTab === 'expense'
@@ -89,7 +121,8 @@ export default async function FinancePage({
   const needsReceivables = activeTab === 'receivables' && canViewFinance
   const needsRecurring = activeTab === 'recurring' && (canLedger || canViewFinance)
   const needsCategories = activeTab === 'categories' && canManageFinance
-  const needsEntityLedgerOpts = needsFormExtras
+  const needsSettle = activeTab === 'settle' && multiCurrencyOn
+  const needsEntityLedgerOpts = needsFormExtras || needsSettle
   const needsEntityBindOpts = needsCategories
   const needsOverviewSplit = activeTab === 'overview' && canViewFinance
 
@@ -117,6 +150,9 @@ export default async function FinancePage({
     content: string | null
     note: string | null
     paymentMethod: string | null
+    fundPool: string | null
+    currency: string | null
+    fxRate: number | null
     project: { id: string; code: string; title: string } | null
     voidedAtLabel: string | null
     voidReason: string | null
@@ -144,6 +180,12 @@ export default async function FinancePage({
   let categorySettings = resolveInitialCategoryLists(null, null)
   let paymentMethodOptions = resolveLedgerPaymentMethods(null)
   let paymentMethodSettings = paymentMethodOptions
+  let fundPoolOptions = resolveLedgerFundPools(null)
+  let fundPoolSettings = fundPoolOptions
+  let baseCurrency = 'HKD'
+  let currencyOptions = ['HKD']
+  let settleBuckets: ReturnType<typeof buildSettleBuckets> = []
+  let settleEntityLabel: string | null = null
   let recurringDue: Awaited<ReturnType<typeof listDueRecurringOccurrences>> = []
   let recurringRules: Array<{
     id: string
@@ -151,6 +193,8 @@ export default async function FinancePage({
     category: string
     content: string | null
     amount: number
+    currency: string
+    fundPool: string | null
     active: boolean
     cadence: string
     nextDueLabel: string
@@ -172,6 +216,7 @@ export default async function FinancePage({
   let payableCount = 0
   let recurringDueCount = 0
   let myEntriesCount = 0
+  let ledgerListCounts: Partial<Record<LedgerListTab, number>> = {}
   const canBindEntities =
     canManageFinance && can(session, 'manageEntities')
 
@@ -193,6 +238,9 @@ export default async function FinancePage({
     content: string | null
     note: string | null
     paymentMethod: string | null
+    fundPool?: string | null
+    currency?: string | null
+    fxRate?: number | null
     projectId: string | null
     voidedAt: Date | null
     voidReason: string | null
@@ -220,6 +268,9 @@ export default async function FinancePage({
       content: e.content,
       note: e.note,
       paymentMethod: e.paymentMethod,
+      fundPool: e.fundPool ?? null,
+      currency: e.currency ?? 'HKD',
+      fxRate: e.fxRate ?? null,
       project: e.project,
       voidedAtLabel: e.voidedAt ? formatHkDate(e.voidedAt) : null,
       voidReason: e.voidReason,
@@ -253,6 +304,13 @@ export default async function FinancePage({
     paymentMethodSettings = company?.ledgerPaymentMethods?.trim()
       ? paymentMethodOptions
       : [...paymentMethodOptions]
+    fundPoolOptions = resolveLedgerFundPools(company)
+    fundPoolSettings = company?.ledgerFundPools?.trim()
+      ? fundPoolOptions
+      : [...fundPoolOptions]
+    const currencies = resolveCompanyCurrencies(company)
+    baseCurrency = currencies.baseCurrency
+    currencyOptions = currencies.allowed
 
     // Header cards + tab badge counts (cheap aggregates／counts — every tab).
     if (canViewFinance) {
@@ -270,11 +328,11 @@ export default async function FinancePage({
       ] = await Promise.all([
         prisma.ledgerEntry.aggregate({
           where: { ...LEDGER_NOT_VOIDED, type: 'INCOME' },
-          _sum: { amount: true },
+          _sum: { amountBase: true, amount: true },
         }),
         prisma.ledgerEntry.aggregate({
           where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE' },
-          _sum: { amount: true },
+          _sum: { amountBase: true, amount: true },
         }),
         needsOverviewSplit
           ? prisma.ledgerEntry.aggregate({
@@ -283,9 +341,14 @@ export default async function FinancePage({
                 type: 'INCOME',
                 projectId: { not: null },
               },
-              _sum: { amount: true },
+              _sum: { amountBase: true, amount: true },
             })
-          : Promise.resolve({ _sum: { amount: null as number | null } }),
+          : Promise.resolve({
+              _sum: {
+                amountBase: null as number | null,
+                amount: null as number | null,
+              },
+            }),
         needsOverviewSplit
           ? prisma.ledgerEntry.aggregate({
               where: {
@@ -293,21 +356,36 @@ export default async function FinancePage({
                 type: 'EXPENSE',
                 projectId: { not: null },
               },
-              _sum: { amount: true },
+              _sum: { amountBase: true, amount: true },
             })
-          : Promise.resolve({ _sum: { amount: null as number | null } }),
+          : Promise.resolve({
+              _sum: {
+                amountBase: null as number | null,
+                amount: null as number | null,
+              },
+            }),
         needsOverviewSplit
           ? prisma.ledgerEntry.aggregate({
               where: { ...LEDGER_NOT_VOIDED, type: 'INCOME', projectId: null },
-              _sum: { amount: true },
+              _sum: { amountBase: true, amount: true },
             })
-          : Promise.resolve({ _sum: { amount: null as number | null } }),
+          : Promise.resolve({
+              _sum: {
+                amountBase: null as number | null,
+                amount: null as number | null,
+              },
+            }),
         needsOverviewSplit
           ? prisma.ledgerEntry.aggregate({
               where: { ...LEDGER_NOT_VOIDED, type: 'EXPENSE', projectId: null },
-              _sum: { amount: true },
+              _sum: { amountBase: true, amount: true },
             })
-          : Promise.resolve({ _sum: { amount: null as number | null } }),
+          : Promise.resolve({
+              _sum: {
+                amountBase: null as number | null,
+                amount: null as number | null,
+              },
+            }),
         prisma.receivable.findMany({
           where: { status: { not: 'WAIVED' } },
           select: { amount: true, paidAmount: true },
@@ -328,12 +406,16 @@ export default async function FinancePage({
         }),
       ])
 
-      income = roundMoney(incomeAgg._sum.amount || 0)
-      expense = roundMoney(expenseAgg._sum.amount || 0)
-      projectIncome = roundMoney(projectIncomeAgg._sum.amount || 0)
-      projectExpense = roundMoney(projectExpenseAgg._sum.amount || 0)
-      companyIncome = roundMoney(companyIncomeAgg._sum.amount || 0)
-      companyExpense = roundMoney(companyExpenseAgg._sum.amount || 0)
+      const pickSum = (s: {
+        amountBase?: number | null
+        amount?: number | null
+      }) => roundMoney(s.amountBase ?? s.amount ?? 0)
+      income = pickSum(incomeAgg._sum)
+      expense = pickSum(expenseAgg._sum)
+      projectIncome = pickSum(projectIncomeAgg._sum)
+      projectExpense = pickSum(projectExpenseAgg._sum)
+      companyIncome = pickSum(companyIncomeAgg._sum)
+      companyExpense = pickSum(companyExpenseAgg._sum)
       for (const r of arRows) {
         arBilled += r.amount
         arCollected += r.paidAmount
@@ -352,7 +434,7 @@ export default async function FinancePage({
             type: 'INCOME',
             createdById: session.userId,
           },
-          _sum: { amount: true },
+          _sum: { amountBase: true, amount: true },
         }),
         prisma.ledgerEntry.aggregate({
           where: {
@@ -360,7 +442,7 @@ export default async function FinancePage({
             type: 'EXPENSE',
             createdById: session.userId,
           },
-          _sum: { amount: true },
+          _sum: { amountBase: true, amount: true },
         }),
         prisma.ledgerEntry.count({
           where: { createdById: session.userId },
@@ -375,8 +457,8 @@ export default async function FinancePage({
           },
         }),
       ])
-      income = roundMoney(myIncomeAgg._sum.amount || 0)
-      expense = roundMoney(myExpenseAgg._sum.amount || 0)
+      income = roundMoney(myIncomeAgg._sum.amountBase ?? myIncomeAgg._sum.amount ?? 0)
+      expense = roundMoney(myExpenseAgg._sum.amountBase ?? myExpenseAgg._sum.amount ?? 0)
       myIncomeTotal = income
       myExpenseTotal = expense
       myEntriesCount = myCnt
@@ -401,6 +483,8 @@ export default async function FinancePage({
           category: r.category,
           content: r.content,
           amount: r.amount,
+          currency: r.currency || 'HKD',
+          fundPool: r.fundPool ?? null,
           active: r.active,
           cadence: formatRecurringCadence(r.intervalUnit, r.intervalCount),
           nextDueLabel: formatHkDate(r.nextDueDate),
@@ -462,23 +546,82 @@ export default async function FinancePage({
     }
 
     if (needsLedgerList) {
-      const entries = await prisma.ledgerEntry.findMany({
-        where: canViewFinance ? undefined : { createdById: session.userId },
-        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-        take: 80,
-        include: ledgerInclude,
-      })
+      const typeFilter =
+        activeTab === 'income' ? ('INCOME' as const) : ('EXPENSE' as const)
+      const listScope = {
+        ...(canViewFinance ? {} : { createdById: session.userId }),
+        ...(currencyFilter ? { currency: currencyFilter } : {}),
+        type: typeFilter,
+      }
+      const [entries, activeCnt, voidedCnt] = await Promise.all([
+        prisma.ledgerEntry.findMany({
+          where: {
+            ...listScope,
+            ...ledgerVoidWhere,
+          },
+          orderBy: [{ createdAt: 'desc' }, { date: 'desc' }],
+          take: LEDGER_LIST_RECENT_TAKE,
+          include: ledgerInclude,
+        }),
+        prisma.ledgerEntry.count({
+          where: { ...listScope, ...LEDGER_NOT_VOIDED },
+        }),
+        prisma.ledgerEntry.count({
+          where: { ...listScope, voidedAt: { not: null } },
+        }),
+      ])
       ledgerRows = entries.map(mapEntry)
+      ledgerListCounts = { active: activeCnt, voided: voidedCnt }
+    }
+
+    if (needsSettle) {
+      let entityIds: string[] | null = null
+      if (settleEntityId) {
+        const { listEntitySubtreeIds } = await import('@/lib/entity-tree')
+        const ent = await prisma.entity.findFirst({
+          where: { id: settleEntityId },
+          select: { id: true, name: true, code: true },
+        })
+        if (ent) {
+          settleEntityLabel = ent.code ? `${ent.name}（${ent.code}）` : ent.name
+          entityIds = await listEntitySubtreeIds(ent.id)
+        }
+      }
+      const settleRows = await prisma.ledgerEntry.findMany({
+        where: {
+          ...LEDGER_NOT_VOIDED,
+          ...(canViewFinance ? {} : { createdById: session.userId }),
+          ...(entityIds ? { entityId: { in: entityIds } } : {}),
+        },
+        select: {
+          type: true,
+          amount: true,
+          amountBase: true,
+          currency: true,
+        },
+        take: 5000,
+      })
+      settleBuckets = buildSettleBuckets(settleRows)
     }
 
     if (needsMyEntries) {
-      const mine = await prisma.ledgerEntry.findMany({
-        where: { createdById: session.userId },
-        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-        take: 100,
-        include: ledgerInclude,
-      })
+      const myScope = { createdById: session.userId }
+      const [mine, activeCnt, voidedCnt] = await Promise.all([
+        prisma.ledgerEntry.findMany({
+          where: { ...myScope, ...ledgerVoidWhere },
+          orderBy: [{ createdAt: 'desc' }, { date: 'desc' }],
+          take: LEDGER_LIST_RECENT_TAKE,
+          include: ledgerInclude,
+        }),
+        prisma.ledgerEntry.count({
+          where: { ...myScope, ...LEDGER_NOT_VOIDED },
+        }),
+        prisma.ledgerEntry.count({
+          where: { ...myScope, voidedAt: { not: null } },
+        }),
+      ])
       myEntryRows = mine.map(mapEntry)
+      ledgerListCounts = { active: activeCnt, voided: voidedCnt }
       // Totals: reuse header aggregates for non-finance users; finance users
       // need personal sums only on this tab.
       if (canViewFinance) {
@@ -624,6 +767,7 @@ export default async function FinancePage({
             active={activeTab}
             tabs={allowedTabs}
             month={monthValue}
+            currency={currencyFilter}
             counts={tabCounts}
           />
 
@@ -665,41 +809,103 @@ export default async function FinancePage({
           ) : null}
 
           {activeTab === 'income' ? (
-            <FinanceLedgerPanel
-              canManage={canManage}
-              projects={projectOptions}
-              incomeCategoryTree={incomeCategoryTree}
-              expenseCategoryTree={expenseCategoryTree}
-              entries={ledgerRows}
-              projectIncome={projectIncome}
-              projectExpense={projectExpense}
-              companyIncome={companyIncome}
-              companyExpense={companyExpense}
-              showSummaryCards={false}
-              entryType="INCOME"
-              aiModuleActive={aiModuleActive}
-              paymentMethodOptions={paymentMethodOptions}
-              entityOptions={entityLedgerOptions}
-            />
+            <div className="space-y-3">
+              <LedgerListTabNav
+                financeTab="income"
+                active={ledgerListTab}
+                tabs={[...LEDGER_LIST_TABS]}
+                month={monthValue}
+                currency={currencyFilter}
+                counts={ledgerListCounts}
+              />
+              {multiCurrencyOn ? (
+                <FinanceCurrencyFilter
+                  tab="income"
+                  month={monthValue}
+                  currencies={currencyOptions}
+                  active={currencyFilter}
+                  ledger={ledgerListTab}
+                />
+              ) : null}
+              <FinanceLedgerPanel
+                canManage={canManage && ledgerListTab === 'active'}
+                projects={projectOptions}
+                incomeCategoryTree={incomeCategoryTree}
+                expenseCategoryTree={expenseCategoryTree}
+                entries={ledgerRows}
+                projectIncome={projectIncome}
+                projectExpense={projectExpense}
+                companyIncome={companyIncome}
+                companyExpense={companyExpense}
+                showSummaryCards={false}
+                entryType="INCOME"
+                title={ledgerListTab === 'voided' ? '已撤銷收入' : undefined}
+                description={
+                  ledgerListTab === 'voided'
+                    ? `僅供稽核查閱（最近 ${LEDGER_LIST_RECENT_TAKE} 筆）；已撤銷帳目不計入盈虧與報表。`
+                    : `列表只顯示最近 ${LEDGER_LIST_RECENT_TAKE} 筆輸入。查全部請用帳目篩選查詢。`
+                }
+                queryAllHref="/finance/ledger-query?type=INCOME"
+                aiModuleActive={aiModuleActive}
+                paymentMethodOptions={paymentMethodOptions}
+                fundPoolOptions={fundPoolOptions}
+                entityOptions={entityLedgerOptions}
+                multiCurrencyOn={multiCurrencyOn}
+                currencyOptions={currencyOptions}
+                baseCurrency={baseCurrency}
+                defaultCurrency={currencyFilter || baseCurrency}
+              />
+            </div>
           ) : null}
 
           {activeTab === 'expense' ? (
-            <FinanceLedgerPanel
-              canManage={canManage}
-              projects={projectOptions}
-              incomeCategoryTree={incomeCategoryTree}
-              expenseCategoryTree={expenseCategoryTree}
-              entries={ledgerRows}
-              projectIncome={projectIncome}
-              projectExpense={projectExpense}
-              companyIncome={companyIncome}
-              companyExpense={companyExpense}
-              showSummaryCards={false}
-              entryType="EXPENSE"
-              aiModuleActive={aiModuleActive}
-              paymentMethodOptions={paymentMethodOptions}
-              entityOptions={entityLedgerOptions}
-            />
+            <div className="space-y-3">
+              <LedgerListTabNav
+                financeTab="expense"
+                active={ledgerListTab}
+                tabs={[...LEDGER_LIST_TABS]}
+                month={monthValue}
+                currency={currencyFilter}
+                counts={ledgerListCounts}
+              />
+              {multiCurrencyOn ? (
+                <FinanceCurrencyFilter
+                  tab="expense"
+                  month={monthValue}
+                  currencies={currencyOptions}
+                  active={currencyFilter}
+                  ledger={ledgerListTab}
+                />
+              ) : null}
+              <FinanceLedgerPanel
+                canManage={canManage && ledgerListTab === 'active'}
+                projects={projectOptions}
+                incomeCategoryTree={incomeCategoryTree}
+                expenseCategoryTree={expenseCategoryTree}
+                entries={ledgerRows}
+                projectIncome={projectIncome}
+                projectExpense={projectExpense}
+                companyIncome={companyIncome}
+                companyExpense={companyExpense}
+                showSummaryCards={false}
+                entryType="EXPENSE"
+                title={ledgerListTab === 'voided' ? '已撤銷支出' : undefined}
+                description={
+                  ledgerListTab === 'voided'
+                    ? `僅供稽核查閱（最近 ${LEDGER_LIST_RECENT_TAKE} 筆）；已撤銷帳目不計入盈虧與報表。`
+                    : `列表只顯示最近 ${LEDGER_LIST_RECENT_TAKE} 筆輸入。查全部請用帳目篩選查詢。`
+                }
+                queryAllHref="/finance/ledger-query?type=EXPENSE"
+                aiModuleActive={aiModuleActive}
+                paymentMethodOptions={paymentMethodOptions}
+                fundPoolOptions={fundPoolOptions}
+                entityOptions={entityLedgerOptions}
+                multiCurrencyOn={multiCurrencyOn}
+                currencyOptions={currencyOptions}
+                baseCurrency={baseCurrency}
+                defaultCurrency={currencyFilter || baseCurrency}
+              />
+            </div>
           ) : null}
 
           {activeTab === 'receivables' && canViewFinance ? (
@@ -718,6 +924,7 @@ export default async function FinancePage({
                 overdueTotal={overdueTotal}
                 prevMonth={monthInputValue(prev.year, prev.month)}
                 nextMonth={monthInputValue(next.year, next.month)}
+                currency={currencyFilter}
               />
               <p className="text-xs text-zinc-500">
                 按項目看餘款。登記收款或 Ledger「應收收款」都會入現金帳並沖期數。
@@ -743,23 +950,45 @@ export default async function FinancePage({
               incomeCategoryTree={incomeCategoryTree}
               expenseCategoryTree={expenseCategoryTree}
               paymentMethodOptions={paymentMethodOptions}
+              fundPoolOptions={fundPoolOptions}
               dueItems={recurringDue}
               rules={recurringRules}
               entityOptions={entityLedgerOptions}
+              multiCurrencyOn={multiCurrencyOn}
+              currencyOptions={currencyOptions}
+              baseCurrency={baseCurrency}
             />
           ) : null}
 
           {activeTab === 'my-entries' && canLedger ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-zinc-500">只顯示你建立的最近帳目。</p>
-                <Link
-                  href="/finance/my-entries"
-                  className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
-                >
-                  篩選／產生列表
-                </Link>
+                <p className="text-sm text-zinc-500">
+                  只顯示你建立的最近 {LEDGER_LIST_RECENT_TAKE} 筆；查全部請用篩選列表或帳目篩選查詢。
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href="/finance/ledger-query"
+                    className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold text-zinc-800"
+                  >
+                    帳目篩選查詢
+                  </Link>
+                  <Link
+                    href="/finance/my-entries"
+                    className="rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white"
+                  >
+                    篩選／產生列表
+                  </Link>
+                </div>
               </div>
+              <LedgerListTabNav
+                financeTab="my-entries"
+                active={ledgerListTab}
+                tabs={[...LEDGER_LIST_TABS]}
+                month={monthValue}
+                currency={currencyFilter}
+                counts={ledgerListCounts}
+              />
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-2xl border border-zinc-200 bg-white p-4">
                   <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
@@ -775,13 +1004,15 @@ export default async function FinancePage({
                 </div>
                 <div className="rounded-2xl border border-zinc-200 bg-white p-4">
                   <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    筆數
+                    {ledgerListTab === 'voided' ? '已撤銷筆數' : '有效筆數'}
                   </div>
-                  <div className="mt-1 text-lg font-semibold">{myEntryRows.length}</div>
+                  <div className="mt-1 text-lg font-semibold">
+                    {ledgerListCounts[ledgerListTab] ?? myEntryRows.length}
+                  </div>
                 </div>
               </div>
               <FinanceLedgerPanel
-                canManage={canManage}
+                canManage={canManage && ledgerListTab === 'active'}
                 projects={projectOptions}
                 incomeCategoryTree={incomeCategoryTree}
                 expenseCategoryTree={expenseCategoryTree}
@@ -792,11 +1023,60 @@ export default async function FinancePage({
                 companyExpense={0}
                 showSummaryCards={false}
                 entryType="ALL"
-                title="我建立的帳目"
-                description="完整日期篩選與 PDF／列印請用「篩選／產生列表」。"
+                title={ledgerListTab === 'voided' ? '我已撤銷的帳目' : '我建立的帳目'}
+                description={
+                  ledgerListTab === 'voided'
+                    ? `僅供稽核查閱（最近 ${LEDGER_LIST_RECENT_TAKE} 筆）；已撤銷帳目不計入盈虧與報表。`
+                    : `最近 ${LEDGER_LIST_RECENT_TAKE} 筆輸入。完整日期篩選與 PDF／列印請用「篩選／產生列表」或帳目篩選查詢。`
+                }
+                queryAllHref="/finance/my-entries"
                 paymentMethodOptions={paymentMethodOptions}
+                fundPoolOptions={fundPoolOptions}
                 aiModuleActive={aiModuleActive}
                 entityOptions={entityLedgerOptions}
+                multiCurrencyOn={multiCurrencyOn}
+                currencyOptions={currencyOptions}
+                baseCurrency={baseCurrency}
+                defaultCurrency={baseCurrency}
+              />
+            </div>
+          ) : null}
+
+          {activeTab === 'settle' && multiCurrencyOn ? (
+            <div className="space-y-3">
+              <form
+                method="get"
+                className="flex flex-wrap items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-3"
+              >
+                <input type="hidden" name="tab" value="settle" />
+                {monthValue ? <input type="hidden" name="month" value={monthValue} /> : null}
+                <label className="text-xs text-zinc-600">
+                  篩選實體（含下線）
+                  <select
+                    name="entityId"
+                    defaultValue={settleEntityId || ''}
+                    className="mt-1 block min-w-[14rem] rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+                  >
+                    <option value="">全公司</option>
+                    {entityLedgerOptions.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {'\u00A0'.repeat(Math.max(0, e.depth) * 2)}
+                        {e.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-zinc-900 px-3 py-2 text-xs font-semibold text-white"
+                >
+                  套用
+                </button>
+              </form>
+              <FinanceSettlePanel
+                baseCurrency={baseCurrency}
+                buckets={settleBuckets}
+                entityLabel={settleEntityLabel}
               />
             </div>
           ) : null}
@@ -807,6 +1087,11 @@ export default async function FinancePage({
               <ul className="space-y-2 text-sm">
                 {canViewFinance ? (
                   <>
+                    <li>
+                      <Link href="/finance/ledger-query" className="font-semibold underline">
+                        帳目篩選查詢（支付方式／資金池／分類／搜尋 → 總結＋PDF／Excel）
+                      </Link>
+                    </li>
                     <li>
                       <Link href="/finance/report" className="font-semibold underline">
                         公司財務報表（按月／年／自訂期 PDF）
@@ -845,6 +1130,13 @@ export default async function FinancePage({
                 canBindEntity={canBindEntities}
               />
               <FinancePaymentMethodSettingsForm initialMethods={paymentMethodSettings} />
+              <FinanceFundPoolSettingsForm initialPools={fundPoolSettings} />
+              {multiCurrencyOn ? (
+                <FinanceCurrencySettingsForm
+                  initialBase={baseCurrency}
+                  initialAllowed={currencyOptions}
+                />
+              ) : null}
             </div>
           ) : null}
         </>

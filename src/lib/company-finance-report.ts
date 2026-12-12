@@ -92,19 +92,21 @@ export async function buildCompanyFinanceReport(period: CompanyFinancePeriod) {
 
   const byCategory = new Map<string, { income: number; expense: number }>()
 
+  const { ledgerBaseAmount } = await import('@/lib/currency')
   for (const e of entries) {
     const cat = e.category || '未分類'
     const bucket = byCategory.get(cat) || { income: 0, expense: 0 }
+    const base = ledgerBaseAmount(e)
     if (e.type === 'INCOME') {
-      bucket.income = roundMoney(bucket.income + e.amount)
-      if (e.projectId) projectIncome += e.amount
-      else companyIncome += e.amount
-      if (e.reducesReceivable) collectionIncome += e.amount
-      else otherIncome += e.amount
+      bucket.income = roundMoney(bucket.income + base)
+      if (e.projectId) projectIncome += base
+      else companyIncome += base
+      if (e.reducesReceivable) collectionIncome += base
+      else otherIncome += base
     } else {
-      bucket.expense = roundMoney(bucket.expense + e.amount)
-      if (e.projectId) projectExpense += e.amount
-      else companyExpense += e.amount
+      bucket.expense = roundMoney(bucket.expense + base)
+      if (e.projectId) projectExpense += base
+      else companyExpense += base
     }
     byCategory.set(cat, bucket)
   }
@@ -135,9 +137,11 @@ export async function buildCompanyFinanceReport(period: CompanyFinancePeriod) {
 
   const openPayableAgg = await prisma.ledgerEntry.aggregate({
     where: { voidedAt: null, type: 'EXPENSE', isPayable: true, payablePaidAt: null },
-    _sum: { amount: true },
+    _sum: { amountBase: true, amount: true },
   })
-  const openPayableTotal = roundMoney(openPayableAgg._sum.amount || 0)
+  const openPayableTotal = roundMoney(
+    openPayableAgg._sum.amountBase ?? openPayableAgg._sum.amount ?? 0
+  )
 
   return {
     periodLabel: period.label,
@@ -168,9 +172,12 @@ export async function buildCompanyFinanceReport(period: CompanyFinancePeriod) {
       typeLabel: e.type === 'INCOME' ? '收入' : '支出',
       dateLabel: formatHkDate(e.date),
       amount: e.amount,
+      amountBase: ledgerBaseAmount(e),
+      currency: e.currency || 'HKD',
       category: e.category || '—',
       content: e.content || '',
       paymentMethod: e.paymentMethod || '',
+      fundPool: e.fundPool || '',
       note: e.note || '',
       projectLabel: e.project
         ? `${e.project.code} ${e.project.title}`

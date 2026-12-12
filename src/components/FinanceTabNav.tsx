@@ -9,11 +9,14 @@ export default function FinanceTabNav({
   active,
   tabs,
   month,
+  currency,
   counts,
 }: {
   active: FinanceTab
   tabs: FinanceTab[]
   month?: string
+  /** Preserve multi-currency chip when switching tabs. */
+  currency?: string | null
   counts?: Partial<Record<FinanceTab, number>>
 }) {
   return (
@@ -32,7 +35,10 @@ export default function FinanceTabNav({
           return (
             <li key={tab}>
               <Link
-                href={buildFinanceTabHref(tab, { month })}
+                href={buildFinanceTabHref(tab, {
+                  month,
+                  currency: currency || undefined,
+                })}
                 scroll={false}
                 className={`block whitespace-nowrap px-3 py-2 text-sm font-semibold transition ${
                   selected

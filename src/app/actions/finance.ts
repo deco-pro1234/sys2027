@@ -15,6 +15,7 @@ import {
   voidLedgerEntry as voidLedgerEntryImpl,
   markLedgerPayablePaid as markLedgerPayablePaidImpl,
   updateLedgerPaymentMethod as updateLedgerPaymentMethodImpl,
+  updateLedgerCurrencyMeta as updateLedgerCurrencyMetaImpl,
   deleteLedgerAttachment as deleteLedgerAttachmentImpl,
   addLedgerEntryUpdate as addLedgerEntryUpdateImpl,
   applyLedgerOcrFields as applyLedgerOcrFieldsImpl,
@@ -59,6 +60,12 @@ export async function updateLedgerPaymentMethod(
   ...args: Parameters<typeof updateLedgerPaymentMethodImpl>
 ) {
   return updateLedgerPaymentMethodImpl(...args)
+}
+
+export async function updateLedgerCurrencyMeta(
+  ...args: Parameters<typeof updateLedgerCurrencyMetaImpl>
+) {
+  return updateLedgerCurrencyMetaImpl(...args)
 }
 
 export async function deleteLedgerAttachment(

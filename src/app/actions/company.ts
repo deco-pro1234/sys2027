@@ -164,6 +164,86 @@ export async function saveLedgerPaymentMethods(formData: FormData) {
   revalidatePath('/projects')
 }
 
+/** Fund-pool option list (cash source — distinct from payment method). */
+export async function saveLedgerFundPools(formData: FormData) {
+  const session = await requireSession()
+  const { requireModule } = await import('@/lib/modules')
+  await requireModule('finance')
+  requireCapability(session, 'manageFinance')
+  await ensureCompany()
+
+  const {
+    parseFundPoolList,
+    serializeFundPoolList,
+    DEFAULT_LEDGER_FUND_POOLS,
+  } = await import('@/lib/ledger-fund-pools')
+
+  const parsed = parseFundPoolList(String(formData.get('ledgerFundPools') || ''))
+  const list = parsed.length > 0 ? parsed : [...DEFAULT_LEDGER_FUND_POOLS]
+
+  await prisma.companyProfile.update({
+    where: { id: 'default' },
+    data: { ledgerFundPools: serializeFundPoolList(list) },
+  })
+
+  await writeAudit({
+    entityType: 'CompanyProfile',
+    entityId: 'default',
+    action: 'UPDATE',
+    summary: `更新資金池選單（${list.length} 項）`,
+    actorId: session.userId,
+  })
+
+  revalidatePath('/finance')
+  revalidatePath('/projects')
+  revalidatePath('/personal')
+}
+
+/** Base + allowed currencies (requires multi-currency module to use non-HKD on write). */
+export async function saveLedgerCurrencySettings(formData: FormData) {
+  const session = await requireSession()
+  const { requireModule } = await import('@/lib/modules')
+  await requireModule('finance')
+  await requireModule('multi-currency')
+  requireCapability(session, 'manageFinance')
+  await ensureCompany()
+
+  const {
+    normalizeCurrencyCode,
+    parseAllowedCurrencies,
+    serializeAllowedCurrencies,
+    DEFAULT_BASE_CURRENCY,
+  } = await import('@/lib/currency')
+
+  const baseCurrency = normalizeCurrencyCode(
+    formData.get('baseCurrency') || DEFAULT_BASE_CURRENCY
+  )
+  let allowed = parseAllowedCurrencies(
+    String(formData.get('ledgerAllowedCurrencies') || '')
+  )
+  if (!allowed.includes(baseCurrency)) allowed = [baseCurrency, ...allowed]
+
+  await prisma.companyProfile.update({
+    where: { id: 'default' },
+    data: {
+      baseCurrency,
+      ledgerAllowedCurrencies: serializeAllowedCurrencies(allowed),
+    },
+  })
+
+  await writeAudit({
+    entityType: 'CompanyProfile',
+    entityId: 'default',
+    action: 'UPDATE',
+    summary: `更新多幣設定（本位 ${baseCurrency}；允許 ${allowed.length}）`,
+    actorId: session.userId,
+  })
+
+  revalidatePath('/finance')
+  revalidatePath('/projects')
+  revalidatePath('/personal')
+}
+
 export async function getCompanyProfile() {
   return ensureCompany()
 }

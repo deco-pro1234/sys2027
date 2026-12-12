@@ -8,6 +8,7 @@ export type OpenPayableRow = {
   dateLabel: string
   dueDateLabel: string
   amount: number
+  currency: string
   category: string | null
   note: string | null
   project: { id: string; code: string; title: string } | null
@@ -43,6 +44,7 @@ export async function listOpenPayables(opts?: {
       dateLabel: formatHkDate(e.date),
       dueDateLabel: formatHkDate(e.payableDueDate),
       amount: e.amount,
+      currency: e.currency || 'HKD',
       category: e.category,
       note: e.note,
       project: e.project,
@@ -65,7 +67,7 @@ export async function sumOpenPayables(opts?: {
       ...(opts?.projectId ? { projectId: opts.projectId } : {}),
       ...(opts?.createdById ? { createdById: opts.createdById } : {}),
     },
-    _sum: { amount: true },
+    _sum: { amountBase: true, amount: true },
   })
-  return roundMoney(agg._sum.amount || 0)
+  return roundMoney(agg._sum.amountBase ?? agg._sum.amount ?? 0)
 }

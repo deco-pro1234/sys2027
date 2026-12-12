@@ -30,6 +30,12 @@ export default async function FinanceCompanyArPage({
   const canCollect = can(session, 'manageFinance')
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
   const paymentMethodOptions = resolveLedgerPaymentMethods(company)
+  const { resolveLedgerFundPools } = await import('@/lib/ledger-fund-pools')
+  const { resolveCompanyCurrencies } = await import('@/lib/currency')
+  const { isModuleActive } = await import('@/lib/modules')
+  const fundPoolOptions = resolveLedgerFundPools(company)
+  const multiCurrencyOn = await isModuleActive('multi-currency')
+  const { baseCurrency, allowed: currencyOptions } = resolveCompanyCurrencies(company)
   const formProjects = data.projects.map((p) => ({
     projectId: p.projectId,
     code: p.code,
@@ -75,6 +81,10 @@ export default async function FinanceCompanyArPage({
               projects={formProjects}
               payerCompanyName={data.companyName}
               paymentMethodOptions={paymentMethodOptions}
+              fundPoolOptions={fundPoolOptions}
+              multiCurrencyOn={multiCurrencyOn}
+              currencyOptions={currencyOptions}
+              baseCurrency={baseCurrency}
             />
           </div>
         </section>

@@ -1,4 +1,5 @@
 import { formatHkd, roundMoney } from '@/lib/money'
+import { ledgerBaseAmount } from '@/lib/currency'
 import { formatHkDate } from '@/lib/working-days'
 import { PROJECT_STATUS_LABELS } from '@/lib/project-status'
 import type { ProjectStatus } from '@prisma/client'
@@ -132,36 +133,48 @@ export function buildProjectFinanceReport(opts: {
   }
   payments.sort((a, b) => a.paidAtLabel.localeCompare(b.paidAtLabel))
 
-  const ledger = opts.ledgerEntries.map((e) => ({
-    id: e.id,
-    type: e.type,
-    dateLabel: formatHkDate(e.date),
-    amount: e.amount,
-    category: e.category,
-    content: 'content' in e ? (e as { content?: string | null }).content || null : null,
-    paymentMethod:
-      'paymentMethod' in e
-        ? (e as { paymentMethod?: string | null }).paymentMethod || null
-        : null,
-    note: e.note,
-    reducesReceivable: Boolean(e.reducesReceivable),
-    isPayable: Boolean(e.isPayable),
-    payableOpen: Boolean(e.isPayable && !e.payablePaidAt),
-  }))
+  const ledger = opts.ledgerEntries.map((e) => {
+    const amountBase = ledgerBaseAmount(
+      e as { amount: number; amountBase?: number | null }
+    )
+    return {
+      id: e.id,
+      type: e.type,
+      dateLabel: formatHkDate(e.date),
+      amount: e.amount,
+      amountBase,
+      currency:
+        'currency' in e
+          ? (e as { currency?: string | null }).currency || 'HKD'
+          : 'HKD',
+      category: e.category,
+      content: 'content' in e ? (e as { content?: string | null }).content || null : null,
+      paymentMethod:
+        'paymentMethod' in e
+          ? (e as { paymentMethod?: string | null }).paymentMethod || null
+          : null,
+      fundPool:
+        'fundPool' in e ? (e as { fundPool?: string | null }).fundPool || null : null,
+      note: e.note,
+      reducesReceivable: Boolean(e.reducesReceivable),
+      isPayable: Boolean(e.isPayable),
+      payableOpen: Boolean(e.isPayable && !e.payablePaidAt),
+    }
+  })
   /** Other income only — AR collections live on receivable paidAmount (FIFO / 登記收款). */
   const ledgerOtherIncome = roundMoney(
     ledger
       .filter((e) => e.type === 'INCOME' && !e.reducesReceivable)
-      .reduce((s, e) => s + e.amount, 0)
+      .reduce((s, e) => s + e.amountBase, 0)
   )
   const ledgerIncome = roundMoney(
-    ledger.filter((e) => e.type === 'INCOME').reduce((s, e) => s + e.amount, 0)
+    ledger.filter((e) => e.type === 'INCOME').reduce((s, e) => s + e.amountBase, 0)
   )
   const ledgerExpense = roundMoney(
-    ledger.filter((e) => e.type === 'EXPENSE').reduce((s, e) => s + e.amount, 0)
+    ledger.filter((e) => e.type === 'EXPENSE').reduce((s, e) => s + e.amountBase, 0)
   )
   const openPayableTotal = roundMoney(
-    ledger.filter((e) => e.payableOpen).reduce((s, e) => s + e.amount, 0)
+    ledger.filter((e) => e.payableOpen).reduce((s, e) => s + e.amountBase, 0)
   )
 
   const revenueRecognized = roundMoney(receivableCollected + ledgerOtherIncome)

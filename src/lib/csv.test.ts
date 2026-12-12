@@ -31,6 +31,18 @@ describe('ledger csv import', () => {
     expect(rows[1].type).toBe('INCOME')
   })
 
+  it('parses currency fundPool fxRate', () => {
+    const text = [
+      '日期,類型,金額,幣種,匯率,資金池,分類',
+      '2026-12-01,支出,100,USD,7.8,公司銀行,行政',
+    ].join('\n')
+    const { rows, errors } = parseLedgerCsvText(text)
+    expect(errors).toEqual([])
+    expect(rows[0].currency).toBe('USD')
+    expect(rows[0].fxRate).toBe(7.8)
+    expect(rows[0].fundPool).toBe('公司銀行')
+  })
+
   it('requires category for company mode', () => {
     const text = '日期,類型,金額\n2026-12-01,支出,10\n'
     const { errors } = parseLedgerCsvText(text, { requireCategory: true })

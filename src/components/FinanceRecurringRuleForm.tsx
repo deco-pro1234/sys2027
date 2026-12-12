@@ -18,14 +18,22 @@ export default function FinanceRecurringRuleForm({
   incomeCategoryTree,
   expenseCategoryTree,
   paymentMethodOptions,
+  fundPoolOptions = [],
   entityOptions = [],
+  multiCurrencyOn = false,
+  currencyOptions = ['HKD'],
+  baseCurrency = 'HKD',
   onCreated,
 }: {
   projects: Array<{ id: string; code: string; title: string }>
   incomeCategoryTree: LedgerCategoryNode[]
   expenseCategoryTree: LedgerCategoryNode[]
   paymentMethodOptions: string[]
+  fundPoolOptions?: string[]
   entityOptions?: Array<{ id: string; label: string; depth: number }>
+  multiCurrencyOn?: boolean
+  currencyOptions?: string[]
+  baseCurrency?: string
   onCreated?: () => void
 }) {
   const [pending, setPending] = useState(false)
@@ -34,6 +42,7 @@ export default function FinanceRecurringRuleForm({
   const [pathParts, setPathParts] = useState<string[]>([])
   const [linkProject, setLinkProject] = useState(false)
   const [isPayable, setIsPayable] = useState(false)
+  const [currency, setCurrency] = useState(baseCurrency)
 
   const tree = useMemo(
     () => (type === 'INCOME' ? incomeCategoryTree : expenseCategoryTree),
@@ -58,21 +67,23 @@ export default function FinanceRecurringRuleForm({
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const form = e.currentTarget
     setPending(true)
     setError('')
     try {
       if (!atLeaf) throw new Error('請選至末端分類')
-      const fd = new FormData(e.currentTarget)
+      const fd = new FormData(form)
       fd.set('type', type)
       fd.set('category', category)
       fd.set('linkProject', linkProject ? '1' : '0')
       fd.set('isPayable', type === 'EXPENSE' && isPayable ? '1' : '0')
       await createLedgerRecurringRule(fd)
-      e.currentTarget.reset()
+      form.reset()
       setType('EXPENSE')
       setPathParts([])
       setLinkProject(false)
       setIsPayable(false)
+      setCurrency(baseCurrency)
       onCreated?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : '儲存失敗')
@@ -99,18 +110,57 @@ export default function FinanceRecurringRuleForm({
             <option value="INCOME">收入</option>
           </select>
         </label>
+        {multiCurrencyOn ? (
+          <label className="block">
+            <span className="mb-1 block text-xs text-zinc-500">幣種</span>
+            <select
+              name="currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+            >
+              {currencyOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                  {c === baseCurrency ? '（本位）' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <input type="hidden" name="currency" value={baseCurrency || 'HKD'} />
+        )}
+      </div>
+
+      {multiCurrencyOn && currency !== baseCurrency ? (
         <label className="block">
-          <span className="mb-1 block text-xs text-zinc-500">金額（HKD）</span>
+          <span className="mb-1 block text-xs text-zinc-500">
+            匯率（1 {currency} = ? {baseCurrency}）
+          </span>
           <input
-            name="amount"
+            name="fxRate"
             type="number"
-            min="0.01"
-            step="0.01"
-            required
+            min="0.000001"
+            step="any"
+            placeholder="1"
             className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
           />
         </label>
-      </div>
+      ) : null}
+
+      <label className="block">
+        <span className="mb-1 block text-xs text-zinc-500">
+          金額{multiCurrencyOn ? `（${currency}）` : '（HKD）'}
+        </span>
+        <input
+          name="amount"
+          type="number"
+          min="0.01"
+          step="0.01"
+          required
+          className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+        />
+      </label>
 
       <div>
         <span className="mb-1 block text-xs text-zinc-500">分類（末端）</span>
@@ -255,6 +305,24 @@ export default function FinanceRecurringRuleForm({
             onChange={(e) => setIsPayable(e.target.checked)}
           />
           確認入帳時預設標記為應付款
+        </label>
+      ) : null}
+
+      {fundPoolOptions.length > 0 ? (
+        <label className="block">
+          <span className="mb-1 block text-xs text-zinc-500">資金池（可選）</span>
+          <select
+            name="fundPool"
+            defaultValue=""
+            className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+          >
+            <option value="">不指定</option>
+            {fundPoolOptions.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
         </label>
       ) : null}
 

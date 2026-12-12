@@ -1,5 +1,5 @@
 import type { ProjectFinanceReport } from '@/lib/project-finance-report'
-import { formatHkd } from '@/lib/money'
+import { formatHkd, formatMoney } from '@/lib/money'
 import {
   DEFAULT_FINANCE_REPORT_DETAIL_COLS,
   FINANCE_REPORT_DETAIL_COL_LABELS,
@@ -13,6 +13,8 @@ export const PROJECT_LEDGER_DETAIL_COLS: FinanceReportDetailCol[] = [
   'category',
   'content',
   'note',
+  'currency',
+  'fundPool',
   'paymentMethod',
   'amount',
 ]
@@ -331,11 +333,15 @@ export default function ProjectFinanceReportDocument({
                     if (c === 'content')
                       return <td key={c}>{e.content || '—'}</td>
                     if (c === 'note') return <td key={c}>{e.note || '—'}</td>
+                    if (c === 'currency')
+                      return <td key={c}>{e.currency || 'HKD'}</td>
+                    if (c === 'fundPool')
+                      return <td key={c}>{e.fundPool || '—'}</td>
                     if (c === 'paymentMethod')
                       return <td key={c}>{e.paymentMethod || '—'}</td>
                     return (
                       <td key={c} className="right">
-                        {money(e.amount)}
+                        {formatMoney(e.amount, e.currency || 'HKD')}
                       </td>
                     )
                   })}

@@ -1,6 +1,7 @@
 import JSZip from 'jszip'
 import { prisma } from '@/lib/prisma'
-import { formatHkd, roundMoney } from '@/lib/money'
+import { formatHkd, formatMoney, roundMoney } from '@/lib/money'
+import { ledgerBaseAmount } from '@/lib/currency'
 import { formatHkDate } from '@/lib/working-days'
 import { listEntitySubtreeIds } from '@/lib/entity-tree'
 import { getEntityOrThrow, ledgerWhereForL1Names } from '@/lib/entities'
@@ -33,6 +34,10 @@ export type AuditPackLine = {
   type: 'INCOME' | 'EXPENSE'
   typeLabel: string
   amount: number
+  amountBase: number
+  currency: string
+  fxRate: number | null
+  fundPool: string
   category: string
   content: string
   note: string
@@ -146,6 +151,10 @@ function mapLines(
     type: 'INCOME' | 'EXPENSE'
     date: Date
     amount: number
+    amountBase?: number | null
+    currency?: string | null
+    fxRate?: number | null
+    fundPool?: string | null
     category: string | null
     content: string | null
     note: string | null
@@ -197,6 +206,10 @@ function mapLines(
       type: e.type,
       typeLabel: e.type === 'INCOME' ? '收入' : '支出',
       amount: e.amount,
+      amountBase: ledgerBaseAmount(e),
+      currency: e.currency || 'HKD',
+      fxRate: e.fxRate ?? null,
+      fundPool: e.fundPool || '',
       category: e.category || '未分類',
       content: e.content || '',
       note: e.note || '',
@@ -221,13 +234,14 @@ function summarize(lines: AuditPackLine[]) {
   let expenseTotal = 0
   const byCategory = new Map<string, { income: number; expense: number }>()
   for (const e of lines) {
+    const base = e.amountBase
     const bucket = byCategory.get(e.category) || { income: 0, expense: 0 }
     if (e.type === 'INCOME') {
-      incomeTotal += e.amount
-      bucket.income = roundMoney(bucket.income + e.amount)
+      incomeTotal += base
+      bucket.income = roundMoney(bucket.income + base)
     } else {
-      expenseTotal += e.amount
-      bucket.expense = roundMoney(bucket.expense + e.amount)
+      expenseTotal += base
+      bucket.expense = roundMoney(bucket.expense + base)
     }
     byCategory.set(e.category, bucket)
   }
@@ -395,7 +409,10 @@ function buildLedgerHtml(p: AuditPackPayload) {
         <td>${escapeHtml(e.typeLabel)}</td>
         <td>${escapeHtml(e.category)}</td>
         <td>${escapeHtml(e.content || e.note || '—')}</td>
-        <td class="r">${escapeHtml(formatHkd(e.amount))}</td>
+        <td>${escapeHtml(e.currency)}</td>
+        <td class="r">${escapeHtml(formatMoney(e.amount, e.currency))}</td>
+        <td class="r">${escapeHtml(formatHkd(e.amountBase))}</td>
+        <td>${escapeHtml(e.fundPool || '—')}</td>
         <td>${escapeHtml(proj || '—')}</td>
         <td>${escapeHtml(ent || '—')}</td>
         <td class="r">${e.attachmentCount}</td>
@@ -422,15 +439,16 @@ function buildLedgerHtml(p: AuditPackPayload) {
 </head>
 <body>
   <h1>帳目明細（審計用）</h1>
-  <div class="meta">${escapeHtml(p.companyName)} · ${escapeHtml(p.scopeLabel)} · ${escapeHtml(p.periodLabel)} · ${p.lineCount} 筆</div>
+  <div class="meta">${escapeHtml(p.companyName)} · ${escapeHtml(p.scopeLabel)} · ${escapeHtml(p.periodLabel)} · ${p.lineCount} 筆 · 合計為本位金額</div>
   <table>
     <thead>
       <tr>
-        <th>#</th><th>日期</th><th>收/支</th><th>分類</th><th>內容</th><th class="r">金額</th>
+        <th>#</th><th>日期</th><th>收/支</th><th>分類</th><th>內容</th><th>幣種</th>
+        <th class="r">原幣金額</th><th class="r">本位金額</th><th>資金池</th>
         <th>關聯項目</th><th>關聯實體</th><th class="r">附件</th><th>LedgerEntryId</th>
       </tr>
     </thead>
-    <tbody>${rows || '<tr><td colspan="10">無資料</td></tr>'}</tbody>
+    <tbody>${rows || '<tr><td colspan="13">無資料</td></tr>'}</tbody>
   </table>
 </body>
 </html>`
@@ -445,7 +463,11 @@ function ledgerDetailHeader() {
     '內容',
     '備註',
     '付款方式',
-    '金額',
+    '幣種',
+    '匯率',
+    '原幣金額',
+    '本位金額',
+    '資金池',
     '關聯項目代碼',
     '關聯項目名稱',
     '關聯實體',
@@ -471,7 +493,11 @@ function ledgerDetailCells(e: AuditPackLine) {
     e.content,
     e.note,
     e.paymentMethod,
+    e.currency,
+    e.fxRate ?? '',
     e.amount,
+    e.amountBase,
+    e.fundPool,
     e.projectCode,
     e.projectTitle,
     e.entityName,

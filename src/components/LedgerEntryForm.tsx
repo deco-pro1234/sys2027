@@ -41,6 +41,11 @@ export default function LedgerEntryForm({
   aiModuleActive = true,
   entityOptions = [],
   defaultEntityId = '',
+  fundPoolOptions = [],
+  multiCurrencyOn = false,
+  currencyOptions = ['HKD'],
+  baseCurrency = 'HKD',
+  defaultCurrency = 'HKD',
   onCreated,
 }: {
   projects: LedgerProjectOption[]
@@ -58,6 +63,11 @@ export default function LedgerEntryForm({
   /** Soft gate: empty = entities module off or no entities; picker hidden. */
   entityOptions?: LedgerEntityOption[]
   defaultEntityId?: string
+  fundPoolOptions?: string[]
+  multiCurrencyOn?: boolean
+  currencyOptions?: string[]
+  baseCurrency?: string
+  defaultCurrency?: string
   onCreated?: () => void
 }) {
   const router = useRouter()
@@ -81,6 +91,8 @@ export default function LedgerEntryForm({
   const [linkProject, setLinkProject] = useState(Boolean(defaultProjectId) || lockProject)
   const [reducesReceivable, setReducesReceivable] = useState(false)
   const [isPayable, setIsPayable] = useState(false)
+  const [currency, setCurrency] = useState(defaultCurrency || baseCurrency || 'HKD')
+  const [fundPool, setFundPool] = useState('')
   const [attachments, setAttachments] = useState<
     Array<{ key: string; file: File; displayName: string }>
   >([])
@@ -160,11 +172,12 @@ export default function LedgerEntryForm({
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const form = e.currentTarget
     setPending(true)
     setError('')
     setStatus('')
     try {
-      const fd = new FormData(e.currentTarget)
+      const fd = new FormData(form)
       fd.set('type', type)
       if (!atLeaf) throw new Error('請選至末端分類（或新增子分類後再入帳）')
       fd.set('category', category)
@@ -172,6 +185,8 @@ export default function LedgerEntryForm({
       fd.set('date', date)
       fd.set('content', content)
       fd.set('note', note)
+      fd.set('fundPool', fundPool)
+      fd.set('currency', multiCurrencyOn ? currency : baseCurrency || 'HKD')
       fd.set('linkProject', linkProject || lockProject ? '1' : '0')
       fd.set('reducesReceivable', showReduce && reducesReceivable ? '1' : '0')
       fd.set('isPayable', showPayable && isPayable ? '1' : '0')
@@ -180,13 +195,15 @@ export default function LedgerEntryForm({
       if (attachments.length > 0) {
         await uploadLedgerAttachments(entryId, attachments, setStatus)
       }
-      e.currentTarget.reset()
+      form.reset()
       setType(defaultType)
       setPathParts([])
       setAmount('')
       setDate(todayHkInput())
       setContent('')
       setNote('')
+      setFundPool('')
+      setCurrency(defaultCurrency || baseCurrency || 'HKD')
       setAiFilled({})
       setLinkProject(Boolean(defaultProjectId) || lockProject)
       setReducesReceivable(false)
@@ -234,9 +251,44 @@ export default function LedgerEntryForm({
           onChange={setPathParts}
           label={`分類（必填 · ${type === 'INCOME' ? '收入' : '支出'}）`}
         />
+        {multiCurrencyOn ? (
+          <label className="block">
+            <span className="mb-1 block text-xs text-zinc-500">幣種</span>
+            <select
+              name="currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+            >
+              {currencyOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                  {c === baseCurrency ? '（本位）' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <input type="hidden" name="currency" value={baseCurrency || 'HKD'} />
+        )}
+        {multiCurrencyOn && currency !== baseCurrency ? (
+          <label className="block">
+            <span className="mb-1 block text-xs text-zinc-500">
+              匯率（1 {currency} = ? {baseCurrency}）
+            </span>
+            <input
+              name="fxRate"
+              type="number"
+              min="0.000001"
+              step="any"
+              placeholder="1"
+              className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+            />
+          </label>
+        ) : null}
         <label className="block">
           <span className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
-            金額（HKD）
+            金額{multiCurrencyOn ? `（${currency}）` : '（HKD）'}
             {aiFilled.amount ? (
               <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                 AI
@@ -387,6 +439,27 @@ export default function LedgerEntryForm({
         </div>
       ) : null}
 
+      {fundPoolOptions.length > 0 ? (
+        <label className="block">
+          <span className="mb-1 block text-xs text-zinc-500">
+            資金池（收付來源／去向；與付款方式不同）
+          </span>
+          <select
+            name="fundPool"
+            value={fundPool}
+            onChange={(e) => setFundPool(e.target.value)}
+            className="w-full rounded-xl border border-zinc-200 px-3 py-2.5"
+          >
+            <option value="">（可選）</option>
+            {fundPoolOptions.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+
       <label className="block">
         <span className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
           備註
@@ -423,7 +496,7 @@ export default function LedgerEntryForm({
           : '勾選關聯項目＝納入該項目結算；沖減應收會按到期日由早到晚扣期數，收入帳仍記一整筆。'}{' '}
         附件同工作施工圖（PDF／圖→WebP）
         {aiModuleActive
-          ? '；每個附件需按「AI 辨識」才會填欄，琥珀色為建議值。'
+          ? '；儲存前按「AI 辨識」可填欄（琥珀色為建議值）。入帳後只能檢視／補傳附件，金額與日期不可改。'
           : '。「AI」板塊未開通時請人手填寫。'}
       </p>
 

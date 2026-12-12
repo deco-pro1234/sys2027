@@ -64,7 +64,11 @@ export default function ProjectOverviewTab({
   myPayableTotal,
   aiModuleActive,
   paymentMethodOptions,
+  fundPoolOptions = [],
   entityLedgerOptions,
+  multiCurrencyOn = false,
+  currencyOptions = ['HKD'],
+  baseCurrency = 'HKD',
 }: {
   projectId: string
   status: ProjectStatus
@@ -99,7 +103,11 @@ export default function ProjectOverviewTab({
   myPayableTotal: number
   aiModuleActive: boolean
   paymentMethodOptions: string[]
+  fundPoolOptions?: string[]
   entityLedgerOptions: LedgerEntityOption[]
+  multiCurrencyOn?: boolean
+  currencyOptions?: string[]
+  baseCurrency?: string
 }) {
   return (
     <div className="space-y-4">
@@ -232,7 +240,11 @@ export default function ProjectOverviewTab({
             entries={myLedgerEntries}
             aiModuleActive={aiModuleActive}
             paymentMethodOptions={paymentMethodOptions}
+            fundPoolOptions={fundPoolOptions}
             entityOptions={entityLedgerOptions}
+            multiCurrencyOn={multiCurrencyOn}
+            currencyOptions={currencyOptions}
+            baseCurrency={baseCurrency}
           />
           <FinancePayablesPanel
             items={myPayables}

@@ -1,17 +1,20 @@
-import { formatHkd } from '@/lib/money'
+import { formatMoney } from '@/lib/money'
 
 export type MyLedgerEntriesPrintData = {
   userName: string
   periodLabel: string
   typeLabel: string
   issuedAtIso: string
+  /** Totals in company base currency. */
   incomeTotal: number
   expenseTotal: number
+  baseCurrency?: string
   rows: Array<{
     id: string
     typeLabel: string
     dateLabel: string
     amount: number
+    currency: string
     category: string
     note: string
     projectLabel: string
@@ -70,8 +73,12 @@ export default function MyLedgerEntriesDocument({
           列印時間：{issuedLabel(data.issuedAtIso)}
         </div>
         <div className="sum">
-          <div>收入合計 {formatHkd(data.incomeTotal)}</div>
-          <div>支出合計 {formatHkd(data.expenseTotal)}</div>
+          <div>
+            收入合計 {formatMoney(data.incomeTotal, data.baseCurrency || 'HKD')}
+          </div>
+          <div>
+            支出合計 {formatMoney(data.expenseTotal, data.baseCurrency || 'HKD')}
+          </div>
           <div>筆數 {data.rows.length}</div>
         </div>
         {data.rows.length === 0 ? (
@@ -84,6 +91,7 @@ export default function MyLedgerEntriesDocument({
                 <th>類型</th>
                 <th>分類</th>
                 <th>項目</th>
+                <th>幣種</th>
                 <th>備註</th>
                 <th className="right">金額</th>
               </tr>
@@ -95,8 +103,11 @@ export default function MyLedgerEntriesDocument({
                   <td>{r.typeLabel}</td>
                   <td>{r.category}</td>
                   <td>{r.projectLabel}</td>
+                  <td>{r.currency || 'HKD'}</td>
                   <td>{r.note || '—'}</td>
-                  <td className="right">{formatHkd(r.amount)}</td>
+                  <td className="right">
+                    {formatMoney(r.amount, r.currency || 'HKD')}
+                  </td>
                 </tr>
               ))}
             </tbody>
