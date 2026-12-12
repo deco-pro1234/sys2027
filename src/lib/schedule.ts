@@ -26,6 +26,37 @@ export function parseHkDatetimeLocal(raw: string): Date {
   return new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${sec}+08:00`)
 }
 
+/** Rule: 開始時間不能晚於結束時間（可相等；結束可留空）. */
+export const SCHEDULE_START_AFTER_END_MESSAGE = '開始時間不能晚於結束時間'
+
+export function assertScheduleStartsNotAfterEnds(
+  startsAt: Date,
+  endsAt: Date | null | undefined
+) {
+  if (endsAt && startsAt.getTime() > endsAt.getTime()) {
+    throw new Error(SCHEDULE_START_AFTER_END_MESSAGE)
+  }
+}
+
+/** Client-side check for datetime-local string values (YYYY-MM-DDTHH:mm…). */
+export function scheduleDatetimeOrderError(
+  startsRaw: string,
+  endsRaw: string
+): string | null {
+  const starts = String(startsRaw || '').trim()
+  const ends = String(endsRaw || '').trim()
+  if (!starts || !ends) return null
+  try {
+    assertScheduleStartsNotAfterEnds(
+      parseHkDatetimeLocal(starts),
+      parseHkDatetimeLocal(ends)
+    )
+    return null
+  } catch (err) {
+    return err instanceof Error ? err.message : SCHEDULE_START_AFTER_END_MESSAGE
+  }
+}
+
 export function toHkDatetimeLocal(date: Date): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Hong_Kong',
