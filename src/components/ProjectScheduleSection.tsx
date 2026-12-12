@@ -14,7 +14,12 @@ import {
   updateProjectScheduleItem,
 } from '@/app/actions/projects'
 import { prepareScheduleUploads } from '@/lib/media/client-webp'
-import { formatHkRange, scheduleKindLabel, toHkDatetimeLocal } from '@/lib/schedule'
+import {
+  formatHkRange,
+  scheduleDatetimeOrderError,
+  scheduleKindLabel,
+  toHkDatetimeLocal,
+} from '@/lib/schedule'
 import type { ScheduleItemView } from '@/components/project-schedule-types'
 
 export type { ScheduleAttachmentView, ScheduleItemView } from '@/components/project-schedule-types'
@@ -155,6 +160,14 @@ export default function ProjectScheduleSection({
                 e.preventDefault()
                 const form = e.currentTarget
                 const fd = new FormData(form)
+                const orderErr = scheduleDatetimeOrderError(
+                  String(fd.get('startsAt') || ''),
+                  String(fd.get('endsAt') || '')
+                )
+                if (orderErr) {
+                  setError(orderErr)
+                  return
+                }
                 void run(async () => {
                   const result = await addProjectScheduleItem(projectId, fd)
                   if (result.ok) form.reset()
@@ -202,6 +215,14 @@ export default function ProjectScheduleSection({
                       onSubmit={(e) => {
                         e.preventDefault()
                         const fd = new FormData(e.currentTarget)
+                        const orderErr = scheduleDatetimeOrderError(
+                          String(fd.get('startsAt') || ''),
+                          String(fd.get('endsAt') || '')
+                        )
+                        if (orderErr) {
+                          setError(orderErr)
+                          return
+                        }
                         void run(() => updateProjectScheduleItem(projectId, item.id, fd))
                       }}
                     >

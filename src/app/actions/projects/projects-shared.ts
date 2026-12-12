@@ -1,5 +1,9 @@
 import type { ProjectStatus } from '@prisma/client'
-import { parseHkDatetimeLocal, SCHEDULE_KINDS } from '@/lib/schedule'
+import {
+  assertScheduleStartsNotAfterEnds,
+  parseHkDatetimeLocal,
+  SCHEDULE_KINDS,
+} from '@/lib/schedule'
 
 export const PROJECT_STATUSES: ProjectStatus[] = ['ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED']
 
@@ -19,9 +23,7 @@ export function readScheduleForm(formData: FormData) {
   const startsAt = parseHkDatetimeLocal(String(formData.get('startsAt') || ''))
   const endsRaw = String(formData.get('endsAt') || '').trim()
   const endsAt = endsRaw ? parseHkDatetimeLocal(endsRaw) : null
-  if (endsAt && endsAt.getTime() < startsAt.getTime()) {
-    throw new Error('結束時間不可早於開始時間')
-  }
+  assertScheduleStartsNotAfterEnds(startsAt, endsAt)
   if (!title) throw new Error('請填寫工作名稱／內容標題')
   return { kind, title, location, notes, startsAt, endsAt }
 }
