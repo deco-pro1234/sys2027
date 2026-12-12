@@ -29,26 +29,48 @@ export function scheduleTodayStart(now = new Date()) {
 }
 
 export function classifyScheduleItemStatus(
-  item: { completedAt: Date | string | null; startsAt: Date | string },
+  item: {
+    completedAt: Date | string | null
+    startsAt: Date | string
+    endsAt?: Date | string | null
+  },
   todayStart: Date = scheduleTodayStart()
 ): ScheduleItemStatus {
   if (item.completedAt) return 'completed'
   const start =
     item.startsAt instanceof Date ? item.startsAt : new Date(item.startsAt)
   if (Number.isNaN(start.getTime())) return 'open'
-  if (start.getTime() < todayStart.getTime()) return 'overdue'
+  const endRaw = item.endsAt
+  const end = endRaw
+    ? endRaw instanceof Date
+      ? endRaw
+      : new Date(endRaw)
+    : null
+  // Still running / upcoming if the effective end is today or later.
+  // (Previously: startsAt < today ⇒ 逾期, which hid multi-day overlapping work.)
+  const effectiveEnd =
+    end && !Number.isNaN(end.getTime()) ? end : start
+  if (effectiveEnd.getTime() < todayStart.getTime()) return 'overdue'
   return 'open'
 }
 
 export function filterScheduleItemsByStatus<
-  T extends { completedAt: Date | string | null; startsAt: Date | string },
+  T extends {
+    completedAt: Date | string | null
+    startsAt: Date | string
+    endsAt?: Date | string | null
+  },
 >(items: T[], tab: ScheduleStatusTab, todayStart: Date = scheduleTodayStart()): T[] {
   if (tab === 'all') return items
   return items.filter((item) => classifyScheduleItemStatus(item, todayStart) === tab)
 }
 
 export function countScheduleItemsByStatus<
-  T extends { completedAt: Date | string | null; startsAt: Date | string },
+  T extends {
+    completedAt: Date | string | null
+    startsAt: Date | string
+    endsAt?: Date | string | null
+  },
 >(items: T[], todayStart: Date = scheduleTodayStart()): Record<ScheduleStatusTab, number> {
   const counts: Record<ScheduleStatusTab, number> = {
     open: 0,

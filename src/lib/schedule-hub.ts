@@ -126,11 +126,31 @@ export function resolveScheduleHubRange(opts: {
   }
 }
 
+/**
+ * Interval overlap with [from, to):
+ * - with endsAt: startsAt < to AND endsAt >= from
+ * - without endsAt: startsAt in [from, to)
+ *
+ * Important: do NOT filter only by startsAt — multi-day / overlapping slots that
+ * started earlier (or have a wrong early start) would vanish from the hub.
+ */
+export function scheduleHubOverlapWhere(from: Date, to: Date) {
+  return {
+    AND: [
+      { startsAt: { lt: to } },
+      {
+        OR: [
+          { endsAt: { gte: from } },
+          { AND: [{ endsAt: null }, { startsAt: { gte: from } }] },
+        ],
+      },
+    ],
+  }
+}
+
 export async function listScheduleHubItems(from: Date, to: Date): Promise<ScheduleHubItem[]> {
   const rows = await prisma.scheduleItem.findMany({
-    where: {
-      startsAt: { gte: from, lt: to },
-    },
+    where: scheduleHubOverlapWhere(from, to),
     include: {
       project: { select: { id: true, code: true, title: true, status: true } },
       _count: { select: { attachments: true } },
@@ -153,16 +173,80 @@ export async function listScheduleHubItems(from: Date, to: Date): Promise<Schedu
   }))
 }
 
-export function groupScheduleByHkDay(items: ScheduleHubItem[]) {
-  const map = new Map<string, ScheduleHubItem[]>()
+function hkDateKey(d: Date) {
+  const p = hkParts(d)
+  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
+}
+
+/** Add one HKT calendar day (via noon anchor to avoid DST edge cases; HKT has none). */
+function addHkCalendarDays(year: number, month: number, day: number, delta: number) {
+  const noon = new Date(
+    `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T12:00:00+08:00`
+  )
+  noon.setTime(noon.getTime() + delta * 24 * 60 * 60 * 1000)
+  return hkParts(noon)
+}
+
+/**
+ * Group items onto every HKT day they overlap (not only startsAt day).
+ * Optional clipRange limits expansion (e.g. visible calendar month) so
+ * corrupt multi-year spans still show on days inside the view.
+ */
+export function groupScheduleByHkDay<T extends ScheduleHubItem>(
+  items: T[],
+  clipRange?: { from: Date; to: Date }
+) {
+  const map = new Map<string, T[]>()
+  const clipFromKey = clipRange ? hkDateKey(clipRange.from) : null
+  const clipToExclusiveKey = clipRange
+    ? hkDateKey(new Date(clipRange.to.getTime() - 1))
+    : null
+
   for (const item of items) {
-    const p = hkParts(item.startsAt)
-    const key = `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
-    const list = map.get(key) || []
-    list.push(item)
-    map.set(key, list)
+    const startP = hkParts(item.startsAt)
+    const endP = item.endsAt ? hkParts(item.endsAt) : startP
+    let y = startP.year
+    let m = startP.month
+    let d = startP.day
+    if (clipRange) {
+      const clipStart = hkParts(clipRange.from)
+      const startKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+      const clipKey = `${clipStart.year}-${String(clipStart.month).padStart(2, '0')}-${String(clipStart.day).padStart(2, '0')}`
+      if (startKey < clipKey) {
+        y = clipStart.year
+        m = clipStart.month
+        d = clipStart.day
+      }
+    }
+    for (let i = 0; i < 400; i++) {
+      const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+      if (clipFromKey && key < clipFromKey) {
+        const next = addHkCalendarDays(y, m, d, 1)
+        y = next.year
+        m = next.month
+        d = next.day
+        continue
+      }
+      if (clipToExclusiveKey && key > clipToExclusiveKey) break
+      const endKey = `${endP.year}-${String(endP.month).padStart(2, '0')}-${String(endP.day).padStart(2, '0')}`
+      if (key > endKey) break
+
+      const list = map.get(key) || []
+      if (!list.some((x) => x.id === item.id)) list.push(item)
+      map.set(key, list)
+
+      if (key === endKey) break
+      const next = addHkCalendarDays(y, m, d, 1)
+      y = next.year
+      m = next.month
+      d = next.day
+    }
   }
   return map
+}
+
+export function scheduleItemStartDayKey(item: { startsAt: Date }) {
+  return hkDateKey(item.startsAt)
 }
 
 export function calendarCellsForMonth(year: number, month: number) {

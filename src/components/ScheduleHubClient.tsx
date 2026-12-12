@@ -4,7 +4,12 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatHkRange, scheduleKindLabel } from '@/lib/schedule'
-import { calendarCellsForMonth, type ScheduleHubItem } from '@/lib/schedule-hub'
+import {
+  calendarCellsForMonth,
+  groupScheduleByHkDay,
+  hkMonthRange,
+  type ScheduleHubItem,
+} from '@/lib/schedule-hub'
 import {
   SCHEDULE_STATUS_TAB_LABELS,
   classifyScheduleItemStatus,
@@ -69,6 +74,7 @@ export default function ScheduleHubClient({
           {
             completedAt: item.completedAt,
             startsAt: item.startsAt,
+            endsAt: item.endsAt,
           },
           todayStart
         ),
@@ -77,15 +83,9 @@ export default function ScheduleHubClient({
   )
 
   const byDay = useMemo(() => {
-    const map = new Map<string, typeof items>()
-    for (const item of items) {
-      const key = item.startsAt.toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' })
-      const list = map.get(key) || []
-      list.push(item)
-      map.set(key, list)
-    }
-    return map
-  }, [items])
+    const monthRange = hkMonthRange(year, month)
+    return groupScheduleByHkDay(items, monthRange)
+  }, [items, year, month])
 
   const cells = useMemo(() => calendarCellsForMonth(year, month), [year, month])
 
