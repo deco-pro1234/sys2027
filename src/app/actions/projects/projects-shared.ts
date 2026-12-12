@@ -15,6 +15,7 @@ export function readScheduleForm(formData: FormData) {
   const title = String(formData.get('title') || '').trim()
   const location = String(formData.get('location') || '').trim() || null
   const notes = String(formData.get('notes') || '').trim() || null
+  // iOS datetime-local may include seconds; parseHkDatetimeLocal accepts them.
   const startsAt = parseHkDatetimeLocal(String(formData.get('startsAt') || ''))
   const endsRaw = String(formData.get('endsAt') || '').trim()
   const endsAt = endsRaw ? parseHkDatetimeLocal(endsRaw) : null
