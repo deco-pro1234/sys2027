@@ -19,120 +19,143 @@ import {
   readScheduleForm,
 } from './projects-shared'
 
-export async function addProjectScheduleItem(projectId: string, formData: FormData) {
-  const session = await requireSession()
-  await requireModule('projects')
-  requireCapability(session, 'updateProjectLog')
+/** Expected failures return `{ ok:false }` so production UI can show the real message (thrown errors become React #441). */
+export type ScheduleActionResult = { ok: true } | { ok: false; error: string }
 
-  const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
-  if (
-    !canCreateScheduleItem(session, {
-      updaterCanCreateScheduleItems: company?.updaterCanCreateScheduleItems ?? true,
-    })
-  ) {
-    throw new Error('此角色未開放「新增工作行」（可於用戶設定開關）')
+function scheduleFail(error: unknown): ScheduleActionResult {
+  return {
+    ok: false,
+    error: error instanceof Error ? error.message : '操作失敗',
   }
+}
 
-  const project = await prisma.project.findUnique({ where: { id: projectId } })
-  if (!project) throw new Error('項目不存在')
+export async function addProjectScheduleItem(
+  projectId: string,
+  formData: FormData
+): Promise<ScheduleActionResult> {
+  try {
+    const session = await requireSession()
+    await requireModule('projects')
+    requireCapability(session, 'updateProjectLog')
 
-  const data = readScheduleForm(formData)
-  const maxSort = await prisma.scheduleItem.aggregate({
-    where: { projectId },
-    _max: { sortOrder: true },
-  })
+    const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+    if (
+      !canCreateScheduleItem(session, {
+        updaterCanCreateScheduleItems: company?.updaterCanCreateScheduleItems ?? true,
+      })
+    ) {
+      return { ok: false, error: '此角色未開放「新增工作行」（可於用戶設定開關）' }
+    }
 
-  const item = await prisma.scheduleItem.create({
-    data: {
-      projectId,
-      kind: data.kind,
-      title: data.title,
-      location: data.location,
-      notes: data.notes,
-      startsAt: data.startsAt,
-      endsAt: data.endsAt,
-      sortOrder: (maxSort._max.sortOrder ?? 0) + 1,
-    },
-  })
+    const project = await prisma.project.findUnique({ where: { id: projectId } })
+    if (!project) return { ok: false, error: '項目不存在' }
 
-  await writeAudit({
-    entityType: 'ScheduleItem',
-    entityId: item.id,
-    projectId,
-    action: 'CREATE',
-    summary: `新增工作：${scheduleKindLabel(data.kind)} · ${data.title}`,
-    actorId: session.userId,
-  })
-
-  enqueueNotify(() =>
-    notifyProjectOpsGroup({
-      projectId,
-      eventKey: `schedule:create:${item.id}`,
-      headline: `【排程新增】${project.code} ${project.title}`,
-      lines: [`${scheduleKindLabel(data.kind)} · ${data.title}`],
-      linkPath: `/projects/${projectId}`,
-      actorName: session.name,
+    const data = readScheduleForm(formData)
+    const maxSort = await prisma.scheduleItem.aggregate({
+      where: { projectId },
+      _max: { sortOrder: true },
     })
-  )
 
-  revalidatePath(`/projects/${projectId}`)
-  revalidatePath('/schedule')
+    const item = await prisma.scheduleItem.create({
+      data: {
+        projectId,
+        kind: data.kind,
+        title: data.title,
+        location: data.location,
+        notes: data.notes,
+        startsAt: data.startsAt,
+        endsAt: data.endsAt,
+        sortOrder: (maxSort._max.sortOrder ?? 0) + 1,
+      },
+    })
+
+    await writeAudit({
+      entityType: 'ScheduleItem',
+      entityId: item.id,
+      projectId,
+      action: 'CREATE',
+      summary: `新增工作：${scheduleKindLabel(data.kind)} · ${data.title}`,
+      actorId: session.userId,
+    })
+
+    enqueueNotify(() =>
+      notifyProjectOpsGroup({
+        projectId,
+        eventKey: `schedule:create:${item.id}`,
+        headline: `【排程新增】${project.code} ${project.title}`,
+        lines: [`${scheduleKindLabel(data.kind)} · ${data.title}`],
+        linkPath: `/projects/${projectId}`,
+        actorName: session.name,
+      })
+    )
+
+    revalidatePath(`/projects/${projectId}`)
+    revalidatePath('/schedule')
+    return { ok: true }
+  } catch (err) {
+    return scheduleFail(err)
+  }
 }
 
 export async function updateProjectScheduleItem(
   projectId: string,
   itemId: string,
   formData: FormData
-) {
-  const session = await requireSession()
-  await requireModule('projects')
-  requireCapability(session, 'updateProjectLog')
+): Promise<ScheduleActionResult> {
+  try {
+    const session = await requireSession()
+    await requireModule('projects')
+    requireCapability(session, 'updateProjectLog')
 
-  const existing = await prisma.scheduleItem.findFirst({
-    where: { id: itemId, projectId },
-  })
-  if (!existing) throw new Error('工作項目不存在')
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: { code: true, title: true },
-  })
-
-  const data = readScheduleForm(formData)
-  await prisma.scheduleItem.update({
-    where: { id: itemId },
-    data: {
-      kind: data.kind,
-      title: data.title,
-      location: data.location,
-      notes: data.notes,
-      startsAt: data.startsAt,
-      endsAt: data.endsAt,
-    },
-  })
-
-  await writeAudit({
-    entityType: 'ScheduleItem',
-    entityId: itemId,
-    projectId,
-    action: 'UPDATE',
-    summary: `更新工作：${scheduleKindLabel(data.kind)} · ${data.title}`,
-    actorId: session.userId,
-  })
-
-  const label = project ? `${project.code} ${project.title}` : projectId
-  enqueueNotify(() =>
-    notifyProjectOpsGroup({
-      projectId,
-      eventKey: `schedule:update:${itemId}:${Date.now()}`,
-      headline: `【排程變更】${label}`,
-      lines: [`更新：${scheduleKindLabel(data.kind)} · ${data.title}`],
-      linkPath: `/projects/${projectId}`,
-      actorName: session.name,
+    const existing = await prisma.scheduleItem.findFirst({
+      where: { id: itemId, projectId },
     })
-  )
+    if (!existing) return { ok: false, error: '工作項目不存在' }
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: { code: true, title: true },
+    })
 
-  revalidatePath(`/projects/${projectId}`)
-  revalidatePath('/schedule')
+    const data = readScheduleForm(formData)
+    await prisma.scheduleItem.update({
+      where: { id: itemId },
+      data: {
+        kind: data.kind,
+        title: data.title,
+        location: data.location,
+        notes: data.notes,
+        startsAt: data.startsAt,
+        endsAt: data.endsAt,
+      },
+    })
+
+    await writeAudit({
+      entityType: 'ScheduleItem',
+      entityId: itemId,
+      projectId,
+      action: 'UPDATE',
+      summary: `更新工作：${scheduleKindLabel(data.kind)} · ${data.title}`,
+      actorId: session.userId,
+    })
+
+    const label = project ? `${project.code} ${project.title}` : projectId
+    enqueueNotify(() =>
+      notifyProjectOpsGroup({
+        projectId,
+        eventKey: `schedule:update:${itemId}:${Date.now()}`,
+        headline: `【排程變更】${label}`,
+        lines: [`更新：${scheduleKindLabel(data.kind)} · ${data.title}`],
+        linkPath: `/projects/${projectId}`,
+        actorName: session.name,
+      })
+    )
+
+    revalidatePath(`/projects/${projectId}`)
+    revalidatePath('/schedule')
+    return { ok: true }
+  } catch (err) {
+    return scheduleFail(err)
+  }
 }
 
 export async function toggleProjectScheduleComplete(projectId: string, itemId: string) {

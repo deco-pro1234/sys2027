@@ -38,14 +38,30 @@ export default function ProjectScheduleSection({
   const [uploadStatus, setUploadStatus] = useState('')
   const [error, setError] = useState('')
 
-  async function run(action: () => Promise<void>, opts?: { keepEditing?: boolean }) {
+  async function run(
+    action: () => Promise<{ ok: true } | { ok: false; error: string } | void>,
+    opts?: { keepEditing?: boolean }
+  ) {
     setPending(true)
     setError('')
     try {
-      await action()
+      const result = await action()
+      if (result && typeof result === 'object' && 'ok' in result && result.ok === false) {
+        setError(result.error)
+        return
+      }
       if (!opts?.keepEditing) setEditingId(null)
+      router.refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : '操作失敗')
+      const msg = err instanceof Error ? err.message : '操作失敗'
+      // Production redacts thrown server-action errors as React #441; still try refresh.
+      if (/Minified React error #441|Server Components render/i.test(msg)) {
+        if (!opts?.keepEditing) setEditingId(null)
+        router.refresh()
+        setError('操作可能已完成，請重新整理頁面確認；若未出現請再試一次。')
+        return
+      }
+      setError(msg)
     } finally {
       setPending(false)
     }
@@ -140,8 +156,9 @@ export default function ProjectScheduleSection({
                 const form = e.currentTarget
                 const fd = new FormData(form)
                 void run(async () => {
-                  await addProjectScheduleItem(projectId, fd)
-                  form.reset()
+                  const result = await addProjectScheduleItem(projectId, fd)
+                  if (result.ok) form.reset()
+                  return result
                 })
               }}
             >
