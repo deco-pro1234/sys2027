@@ -11,6 +11,7 @@ export type EntityDocumentView = {
   fileUrl: string
   fileName: string | null
   sourceName: string | null
+  mimeType?: string | null
   size: number | null
   createdAtLabel: string
 }
@@ -76,7 +77,8 @@ export default function EntityDocumentsPanel({
     <section className="rounded-2xl border border-zinc-200 bg-white p-4">
       <h2 className="text-sm font-semibold text-zinc-900">文件</h2>
       <p className="mt-1 text-xs text-zinc-500">
-        實體專屬文件庫（合約掃描、牌照等）。與項目／Ledger 附件分開儲存。預覽／下載走伺服器串流（避免空白頁）。
+        實體專屬文件庫（合約掃描、牌照等）。PDF 以原檔整份儲存（不拆頁）；圖片會壓縮。與項目／Ledger
+        附件分開。預覽／下載走伺服器串流（避免空白頁）。
       </p>
 
       {documents.length === 0 ? (

@@ -1,6 +1,6 @@
-import { prepareScheduleUploads } from '@/lib/media/client-webp'
+import { prepareEntityUploads, prepareScheduleUploads } from '@/lib/media/client-webp'
 
-/** Client helper: convert files and POST to entity attachments API. */
+/** Client helper: keep PDF originals; compress images; POST to entity attachments API. */
 export async function uploadEntityScopedFiles(opts: {
   entityId: string
   entityContractId?: string
@@ -10,9 +10,9 @@ export async function uploadEntityScopedFiles(opts: {
 }) {
   const { entityId, entityContractId, entityTaskId, files, onStatus } = opts
   if (!files.length) return
-  onStatus?.(`① 轉檔中（${files.length}）…`)
-  const prepared = await prepareScheduleUploads(files, (msg) => onStatus?.(`① ${msg}`))
-  if (!prepared.length) throw new Error('轉檔失敗：沒有可上傳的內容')
+  onStatus?.(`① 準備中（${files.length}）…`)
+  const prepared = await prepareEntityUploads(files, (msg) => onStatus?.(`① ${msg}`))
+  if (!prepared.length) throw new Error('準備失敗：沒有可上傳的內容')
 
   onStatus?.(`② 上傳中（${prepared.length}）…`)
   const controller = new AbortController()
@@ -29,7 +29,11 @@ export async function uploadEntityScopedFiles(opts: {
         entityTaskId: entityTaskId || undefined,
         files: prepared.map((p) => ({
           ...p,
-          displayName: p.sourceName.replace(/\.[^.]+$/, ''),
+          // Keep .pdf in display for PDF originals; strip only for images.
+          displayName:
+            p.mimeType === 'application/pdf'
+              ? p.sourceName.replace(/\.pdf$/i, '') || p.fileName.replace(/\.pdf$/i, '')
+              : p.sourceName.replace(/\.[^.]+$/, ''),
         })),
       }),
       signal: controller.signal,
@@ -52,7 +56,7 @@ export async function uploadEntityScopedFiles(opts: {
   }
 }
 
-/** Prepare one file and call entity doc OCR. */
+/** Prepare one file and call entity doc OCR (PDF still rasterized ephemerally for vision). */
 export async function runEntityDocOcr(opts: {
   kind: 'contract' | 'task'
   file: File

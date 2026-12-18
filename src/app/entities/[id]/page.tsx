@@ -73,6 +73,7 @@ export default async function EntityDetailPage({
           fileUrl: true,
           fileName: true,
           sourceName: true,
+          mimeType: true,
           size: true,
           createdAt: true,
         },
@@ -84,7 +85,14 @@ export default async function EntityDetailPage({
           assignee: { select: { id: true, name: true } },
           attachments: {
             orderBy: { createdAt: 'asc' },
-            select: { id: true, fileUrl: true, fileName: true, sourceName: true, size: true },
+            select: {
+              id: true,
+              fileUrl: true,
+              fileName: true,
+              sourceName: true,
+              mimeType: true,
+              size: true,
+            },
           },
         },
       }),
@@ -94,7 +102,14 @@ export default async function EntityDetailPage({
         include: {
           attachments: {
             orderBy: { createdAt: 'asc' },
-            select: { id: true, fileUrl: true, fileName: true, sourceName: true, size: true },
+            select: {
+              id: true,
+              fileUrl: true,
+              fileName: true,
+              sourceName: true,
+              mimeType: true,
+              size: true,
+            },
           },
         },
       }),
@@ -138,6 +153,7 @@ export default async function EntityDetailPage({
     fileUrl: a.fileUrl,
     fileName: a.fileName,
     sourceName: a.sourceName,
+    mimeType: a.mimeType,
     size: a.size,
     createdAtLabel: formatHkDate(a.createdAt),
   }))

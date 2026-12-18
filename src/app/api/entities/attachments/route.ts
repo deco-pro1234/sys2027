@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { writeAudit } from '@/lib/audit'
-import { bufferToWebp, imageDataUrl } from '@/lib/media/server-webp'
+import {
+  bufferToWebp,
+  imageDataUrl,
+  isPdfBuffer,
+  pdfDataUrl,
+} from '@/lib/media/server-webp'
 import { assertEntityAccess } from '@/lib/entities'
 
 export const runtime = 'nodejs'
@@ -12,6 +17,8 @@ const MAX_ENTITY_ATTACHMENTS = 40
 const MAX_CONTRACT_ATTACHMENTS = 20
 const MAX_TASK_ATTACHMENTS = 20
 const MAX_ATTACHMENT_BYTES = 3.5 * 1024 * 1024
+/** Multi-page PDF originals (stored as data URLs in DB). */
+const MAX_PDF_BYTES = 8 * 1024 * 1024
 
 type JsonUpload = {
   entityId?: string
@@ -168,7 +175,12 @@ export async function POST(request: Request) {
 }
 
 async function collectUploads(body: JsonUpload) {
-  const uploads: Array<{ buffer: Buffer; displayName: string; originalName: string }> = []
+  const uploads: Array<{
+    buffer: Buffer
+    displayName: string
+    originalName: string
+    mimeType: string
+  }> = []
   for (const file of body.files || []) {
     const b64 = String(file.dataBase64 || '').replace(/^data:[^;]+;base64,/, '')
     if (!b64) continue
@@ -182,17 +194,24 @@ async function collectUploads(body: JsonUpload) {
     const originalName = String(file.sourceName || file.fileName || 'upload').slice(0, 200)
     const displayName =
       String(file.displayName || '').trim() || originalName.replace(/\.[^.]+$/, '')
+    const mimeType = String(file.mimeType || '').toLowerCase()
     uploads.push({
       buffer,
       displayName: displayName.slice(0, 120),
       originalName,
+      mimeType,
     })
   }
   return uploads
 }
 
 async function persistUploads(
-  uploads: Array<{ buffer: Buffer; displayName: string; originalName: string }>,
+  uploads: Array<{
+    buffer: Buffer
+    displayName: string
+    originalName: string
+    mimeType: string
+  }>,
   scope: {
     entityId: string
     entityContractId: string | null
@@ -204,6 +223,47 @@ async function persistUploads(
     if (file.buffer.length > 12 * 1024 * 1024) {
       throw new Error(`檔案過大：${file.displayName}`)
     }
+
+    const asPdf =
+      file.mimeType === 'application/pdf' ||
+      isPdfBuffer(file.buffer) ||
+      /\.pdf$/i.test(file.originalName)
+
+    if (asPdf) {
+      if (file.buffer.length > MAX_PDF_BYTES) {
+        throw new Error(
+          `PDF 超過 ${Math.round(MAX_PDF_BYTES / (1024 * 1024))}MB：${file.displayName}`
+        )
+      }
+      if (!isPdfBuffer(file.buffer)) {
+        throw new Error(`不是有效的 PDF：${file.displayName}`)
+      }
+      const baseName = (file.displayName.replace(/\.pdf$/i, '') || 'document').slice(0, 80)
+      const row = await prisma.attachment.create({
+        data: {
+          entityId: scope.entityId,
+          entityContractId: scope.entityContractId,
+          entityTaskId: scope.entityTaskId,
+          fileUrl: pdfDataUrl(file.buffer),
+          fileName: `${baseName}.pdf`,
+          mimeType: 'application/pdf',
+          size: file.buffer.length,
+          sourceName: (file.originalName || `${baseName}.pdf`).slice(0, 200),
+          note: [
+            file.originalName && file.originalName !== file.displayName
+              ? `來源 ${file.originalName}`
+              : null,
+            'application/pdf（原檔）',
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        },
+        select: { id: true, fileName: true, sourceName: true },
+      })
+      created.push(row)
+      continue
+    }
+
     const converted = await bufferToWebp(file.buffer)
     if (converted.size > MAX_ATTACHMENT_BYTES) {
       throw new Error(`壓縮後仍過大：${file.displayName}`)

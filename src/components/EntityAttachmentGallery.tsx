@@ -8,6 +8,7 @@ export type EntityAttachmentThumb = {
   fileUrl: string
   fileName: string | null
   sourceName: string | null
+  mimeType?: string | null
   size?: number | null
 }
 
@@ -24,6 +25,7 @@ export function entityAttachmentHref(id: string, download = false) {
 }
 
 function guessPdf(att: EntityAttachmentThumb) {
+  if ((att.mimeType || '').toLowerCase() === 'application/pdf') return true
   const name = `${att.fileName || ''} ${att.sourceName || ''}`.toLowerCase()
   if (name.includes('.pdf')) return true
   if (att.fileUrl?.startsWith('data:application/pdf')) return true

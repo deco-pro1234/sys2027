@@ -94,3 +94,13 @@ export function assertUploadableMime(mime: string) {
   )
   if (!ok) throw new Error('只接受 PDF／PNG／JPG／WebP')
 }
+
+/** Detect PDF by magic bytes (%PDF). */
+export function isPdfBuffer(input: Buffer) {
+  if (input.length < 5) return false
+  return input.subarray(0, 5).toString('ascii') === '%PDF-'
+}
+
+export function pdfDataUrl(buffer: Buffer) {
+  return dataUrlFrom(buffer, 'application/pdf')
+}

@@ -141,7 +141,8 @@ export default function EntityTasksPanel({
         <div>
           <h2 className="text-sm font-semibold text-zinc-900">事項</h2>
           <p className="mt-1 text-xs text-zinc-500">
-            實體待辦與附件（可 AI 辨識）；到期／逾期會經 WhatsApp 日報通知（需開通 WhatsApp）。
+            實體待辦與附件（可 AI 辨識；PDF 以原檔整份儲存）。到期／逾期會經 WhatsApp
+            日報通知（需開通 WhatsApp）。
           </p>
         </div>
         {canEdit ? (

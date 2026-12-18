@@ -187,6 +187,29 @@ async function pdfToPrepared(
 
 export type PrepareProgress = (message: string) => void
 
+function isPdfFile(file: File) {
+  const mime = (file.type || '').toLowerCase()
+  const name = file.name.toLowerCase()
+  return mime === 'application/pdf' || name.endsWith('.pdf')
+}
+
+function isImageFile(file: File) {
+  const mime = (file.type || '').toLowerCase()
+  const name = file.name.toLowerCase()
+  return mime.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(name)
+}
+
+/** Keep PDF bytes as one file (no page rasterization). */
+async function pdfAsOriginalPrepared(file: File): Promise<PreparedUpload> {
+  const maxBytes = 8 * 1024 * 1024
+  if (file.size > maxBytes) {
+    throw new Error(`PDF 超過 ${Math.round(maxBytes / (1024 * 1024))}MB：${file.name}`)
+  }
+  const dataUrl = await readAsDataUrl(file)
+  const base = file.name.replace(/\.[^.]+$/, '') || 'document'
+  return dataUrlToPrepared(dataUrl, file.name, `${base}.pdf`, 'application/pdf')
+}
+
 /** Client convert with progress + timeout. Throws labeled convert-stage errors. */
 export async function prepareScheduleUploads(
   files: FileList | File[],
@@ -200,10 +223,8 @@ export async function prepareScheduleUploads(
     const out: PreparedUpload[] = []
     for (let i = 0; i < list.length; i++) {
       const file = list[i]
-      const mime = (file.type || '').toLowerCase()
-      const name = file.name.toLowerCase()
-      const isPdf = mime === 'application/pdf' || name.endsWith('.pdf')
-      const isImage = mime.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(name)
+      const isPdf = isPdfFile(file)
+      const isImage = isImageFile(file)
 
       onProgress?.(`轉檔中（${i + 1}/${list.length}）：${file.name}`)
 
@@ -242,4 +263,56 @@ export async function prepareScheduleUploads(
   }
 
   return withTimeout(run(), CONVERT_TIMEOUT_MS, '【轉檔失敗】')
+}
+
+const MAX_ENTITY_FILES = 20
+
+/**
+ * Entity docs/contracts/tasks: keep each PDF as one original file;
+ * still compress images. (Schedule/ledger keep prepareScheduleUploads page-split.)
+ */
+export async function prepareEntityUploads(
+  files: FileList | File[],
+  onProgress?: PrepareProgress,
+  opts?: PrepareUploadOptions
+): Promise<PreparedUpload[]> {
+  const list = Array.from(files)
+  if (list.length === 0) return []
+
+  const run = async () => {
+    const out: PreparedUpload[] = []
+    for (let i = 0; i < list.length; i++) {
+      const file = list[i]
+      onProgress?.(`準備中（${i + 1}/${list.length}）：${file.name}`)
+
+      if (isPdfFile(file)) {
+        try {
+          onProgress?.(`保留 PDF 原檔：${file.name}`)
+          out.push(await pdfAsOriginalPrepared(file))
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err)
+          throw new Error(`【上傳失敗】PDF：${msg}`)
+        }
+        continue
+      }
+      if (isImageFile(file)) {
+        try {
+          out.push(await imageToPrepared(file, opts))
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err)
+          throw new Error(`【轉檔失敗】圖片：${msg}`)
+        }
+        continue
+      }
+      throw new Error(`【上傳失敗】不支援的檔案：${file.name}（請用 PDF／PNG／JPG）`)
+    }
+
+    if (out.length > MAX_ENTITY_FILES) {
+      throw new Error(`【上傳失敗】一次最多 ${MAX_ENTITY_FILES} 個檔案`)
+    }
+    onProgress?.(`準備完成，共 ${out.length} 個檔案，準備上傳…`)
+    return out
+  }
+
+  return withTimeout(run(), CONVERT_TIMEOUT_MS, '【上傳失敗】')
 }

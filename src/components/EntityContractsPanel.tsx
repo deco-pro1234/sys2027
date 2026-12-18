@@ -138,7 +138,8 @@ export default function EntityContractsPanel({
         <div>
           <h2 className="text-sm font-semibold text-zinc-900">合約</h2>
           <p className="mt-1 text-xs text-zinc-500">
-            實體合約紀錄與附件（可 AI 辨識填欄）。不會自動產生 Ledger／應收。
+            實體合約紀錄與附件（可 AI 辨識填欄）。PDF 以原檔整份儲存（不拆頁）。不會自動產生
+            Ledger／應收。
           </p>
         </div>
         {canEdit ? (
