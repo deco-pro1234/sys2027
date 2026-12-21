@@ -7,6 +7,7 @@ import { formatHkd, roundMoney } from '@/lib/money'
 import { listStaffOptions } from '@/lib/staff'
 import {
   addProjectUpdate,
+  updateProjectCustomer,
   updateProjectOwner,
   updateProjectWhatsAppGroup,
 } from '@/app/actions/projects'
@@ -112,6 +113,28 @@ export default async function ProjectDetailPage({
   if (!project) notFound()
 
   const staff = await listStaffOptions()
+  const canChangeContact = ['ADMIN', 'FINANCE', 'QUOTER'].includes(session.role)
+  let customers: Array<{ id: string; name: string; companyName: string | null }> = []
+  if (canChangeContact) {
+    customers = await prisma.customer.findMany({
+      orderBy: { name: 'asc' },
+      take: 300,
+      select: { id: true, name: true, companyName: true },
+    })
+    if (
+      project.customer &&
+      !customers.some((c) => c.id === project.customer!.id)
+    ) {
+      customers = [
+        {
+          id: project.customer.id,
+          name: project.customer.name,
+          companyName: project.customer.companyName,
+        },
+        ...customers,
+      ]
+    }
+  }
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
   const { isModuleActive } = await import('@/lib/modules')
   const aiModuleActive = await isModuleActive('ai')
@@ -156,7 +179,7 @@ export default async function ProjectDetailPage({
   const canLedger = canCreateLedger(session)
   const canSeeQuotes = can(session, 'viewQuotes')
   const canManageChangeOrders = can(session, 'manageQuotes')
-  const canChangeOwner = ['ADMIN', 'FINANCE', 'QUOTER'].includes(session.role)
+  const canChangeOwner = canChangeContact
   const canCreateWork = canCreateScheduleItem(session, {
     updaterCanCreateScheduleItems: company?.updaterCanCreateScheduleItems ?? true,
   })
@@ -203,6 +226,11 @@ export default async function ProjectDetailPage({
     await updateProjectOwner(id, formData)
   }
 
+  async function changeCustomer(formData: FormData) {
+    'use server'
+    await updateProjectCustomer(id, formData)
+  }
+
   const tabCounts: Partial<Record<ProjectDetailTab, number>> = {
     work: project.scheduleItems.length,
     changes: project.changeOrders.length,
@@ -226,8 +254,17 @@ export default async function ProjectDetailPage({
             )}
           </h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {[project.customer?.companyName, project.customer?.name].filter(Boolean).join(' · ') ||
-              '未指定客戶'}
+            {project.customer && can(session, 'manageContacts') ? (
+              <Link href={`/contacts/${project.customer.id}`} className="underline">
+                {[project.customer.companyName, project.customer.name]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Link>
+            ) : (
+              [project.customer?.companyName, project.customer?.name]
+                .filter(Boolean)
+                .join(' · ') || '未指定客戶'
+            )}
           </p>
           <p className="mt-0.5 text-sm text-zinc-500">
             {project.code}
@@ -308,6 +345,15 @@ export default async function ProjectDetailPage({
           canChangeOwner={canChangeOwner}
           staff={staff}
           changeOwnerAction={changeOwner}
+          customerId={project.customerId}
+          customerLabel={
+            [project.customer?.companyName, project.customer?.name]
+              .filter(Boolean)
+              .join(' · ') || '未指定客戶'
+          }
+          customers={customers}
+          canChangeCustomer={canChangeContact}
+          changeCustomerAction={changeCustomer}
           canEditWhatsAppGroup={canManageStatus || can(session, 'manageWhatsApp')}
           whatsappGroupJid={project.whatsappGroupJid}
           updateWhatsAppGroupAction={updateProjectWhatsAppGroup.bind(null, project.id)}

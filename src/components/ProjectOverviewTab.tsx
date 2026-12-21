@@ -43,6 +43,11 @@ export default function ProjectOverviewTab({
   canChangeOwner,
   staff,
   changeOwnerAction,
+  customerId,
+  customerLabel,
+  customers,
+  canChangeCustomer,
+  changeCustomerAction,
   canEditWhatsAppGroup,
   whatsappGroupJid,
   updateWhatsAppGroupAction,
@@ -82,6 +87,11 @@ export default function ProjectOverviewTab({
   canChangeOwner: boolean
   staff: StaffOption[]
   changeOwnerAction: (formData: FormData) => Promise<void>
+  customerId: string | null
+  customerLabel: string
+  customers: Array<{ id: string; name: string; companyName: string | null }>
+  canChangeCustomer: boolean
+  changeCustomerAction: (formData: FormData) => Promise<void>
   canEditWhatsAppGroup: boolean
   whatsappGroupJid: string | null
   updateWhatsAppGroupAction: (formData: FormData) => Promise<void>
@@ -117,6 +127,37 @@ export default function ProjectOverviewTab({
         canManageStatus={canManageStatus}
         completion={completion}
       />
+
+      <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
+        <h2 className="text-sm font-semibold text-zinc-900">客戶聯絡人（可按進程更換）</h2>
+        <p className="mt-1 text-xs text-zinc-500">
+          進行中亦可更換。改動後，客戶應收查詢會跟新聯絡人／公司名稱歸屬；已發出報價上的聯絡人維持不變。
+        </p>
+        <p className="mt-3 text-zinc-700">{customerLabel}</p>
+        {canChangeCustomer ? (
+          <form action={changeCustomerAction} className="mt-4 space-y-2">
+            <select
+              name="customerId"
+              defaultValue={customerId || ''}
+              className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
+            >
+              <option value="">不指定</option>
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.companyName ? `${c.companyName}／` : ''}
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto"
+            >
+              更新客戶聯絡人
+            </button>
+          </form>
+        ) : null}
+      </section>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
         <h2 className="text-sm font-semibold text-zinc-900">本公司負責人（可按進程更換）</h2>
