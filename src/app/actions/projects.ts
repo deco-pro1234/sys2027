@@ -10,6 +10,7 @@ import {
   addProjectUpdate as addProjectUpdateImpl,
   updateProjectWhatsAppGroup as updateProjectWhatsAppGroupImpl,
   updateProjectOwner as updateProjectOwnerImpl,
+  updateProjectCustomer as updateProjectCustomerImpl,
   updateProjectStatus as updateProjectStatusImpl,
 } from './projects/core'
 import {
@@ -39,6 +40,12 @@ export async function updateProjectOwner(
   ...args: Parameters<typeof updateProjectOwnerImpl>
 ) {
   return updateProjectOwnerImpl(...args)
+}
+
+export async function updateProjectCustomer(
+  ...args: Parameters<typeof updateProjectCustomerImpl>
+) {
+  return updateProjectCustomerImpl(...args)
 }
 
 export async function updateProjectStatus(

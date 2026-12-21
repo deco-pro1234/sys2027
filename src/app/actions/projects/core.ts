@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { requireSession } from '@/lib/auth'
 import { can, requireCapability } from '@/lib/roles'
 import { writeAudit } from '@/lib/audit'
+import { companyNameKey } from '@/lib/customer-ar'
 import { nextProjectCode } from '@/lib/ids'
 import { resolveOwnerId } from '@/lib/staff'
 import { PROJECT_STATUS_LABELS } from '@/lib/project-status'
@@ -172,6 +173,78 @@ export async function updateProjectOwner(projectId: string, formData: FormData) 
 
   revalidatePath(`/projects/${projectId}`)
   revalidatePath('/projects')
+}
+
+function contactLabel(c: { name: string; companyName: string | null } | null) {
+  if (!c) return '未指定'
+  return [c.companyName, c.name].filter(Boolean).join(' · ') || c.name
+}
+
+/**
+ * Reassign (or clear) the project 聯絡人. In-progress and archived projects may change.
+ * Also updates linked Order.customerId. Quote.customerId stays as the issued snapshot.
+ * AR lookup groups by Project.customerId, so old/new contact and company pages must refresh.
+ */
+export async function updateProjectCustomer(projectId: string, formData: FormData) {
+  const session = await requireSession()
+  await requireModule('projects')
+  if (!can(session, 'manageQuotes') && !can(session, 'viewFinance')) {
+    throw new Error('權限不足')
+  }
+
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    include: {
+      customer: { select: { id: true, name: true, companyName: true } },
+    },
+  })
+  if (!project) throw new Error('項目不存在')
+
+  const customerIdRaw = String(formData.get('customerId') || '').trim()
+  const customerId = customerIdRaw || null
+  let next: { id: string; name: string; companyName: string | null } | null = null
+  if (customerId) {
+    next = await prisma.customer.findUnique({
+      where: { id: customerId },
+      select: { id: true, name: true, companyName: true },
+    })
+    if (!next) throw new Error('聯絡人不存在')
+  }
+
+  if ((project.customerId || null) === customerId) return
+
+  await prisma.$transaction(async (tx) => {
+    await tx.project.update({ where: { id: projectId }, data: { customerId } })
+    if (project.orderId) {
+      await tx.order.update({ where: { id: project.orderId }, data: { customerId } })
+    }
+  })
+
+  await writeAudit({
+    entityType: 'Project',
+    entityId: projectId,
+    projectId,
+    action: 'UPDATE',
+    summary: `項目聯絡人 ${contactLabel(project.customer)} → ${contactLabel(next)}`,
+    actorId: session.userId,
+    payload: { customerId, previousCustomerId: project.customerId },
+  })
+
+  revalidatePath(`/projects/${projectId}`)
+  revalidatePath('/projects')
+  revalidatePath('/finance/accounts')
+  if (project.customerId) {
+    revalidatePath(`/finance/accounts/contact/${project.customerId}`)
+  }
+  if (customerId) {
+    revalidatePath(`/finance/accounts/contact/${customerId}`)
+  }
+  const prevKey = companyNameKey(project.customer?.companyName)
+  const nextKey = companyNameKey(next?.companyName)
+  if (prevKey) revalidatePath(`/finance/accounts/company/${prevKey}`)
+  if (nextKey && nextKey !== prevKey) {
+    revalidatePath(`/finance/accounts/company/${nextKey}`)
+  }
 }
 
 /**
