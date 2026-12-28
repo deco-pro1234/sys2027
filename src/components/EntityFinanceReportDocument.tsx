@@ -124,8 +124,12 @@ export default function EntityFinanceReportDocument({
           </div>
         </div>
 
+        <p className="meta">
+          應收 {formatHkd(data.arBilled ?? 0)} · 已收 {formatHkd(data.arCollected ?? 0)} · 未收{' '}
+          {formatHkd(data.arRemaining ?? 0)}
+        </p>
         {data.openPayableTotal > 0 ? (
-          <p className="meta">期間內未付應付合計：{formatHkd(data.openPayableTotal)}</p>
+          <p className="meta">未付應付合計：{formatHkd(data.openPayableTotal)}</p>
         ) : null}
 
         <h2>分類摘要</h2>

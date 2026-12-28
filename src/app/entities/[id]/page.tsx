@@ -28,7 +28,15 @@ import EntityContractsPanel from '@/components/EntityContractsPanel'
 import EntityMembersPanel from '@/components/EntityMembersPanel'
 import EntityContactsPanel from '@/components/EntityContactsPanel'
 import CollapsibleCreatePanel from '@/components/CollapsibleCreatePanel'
+import CustomerArPanel from '@/components/CustomerArPanel'
+import PaymentBatchForm from '@/components/PaymentBatchForm'
+import FinancePayablesPanel from '@/components/FinancePayablesPanel'
+import EntityPayablePayForm from '@/components/EntityPayablePayForm'
 import { isModuleActive } from '@/lib/modules'
+import { loadEntityArStatement } from '@/lib/entity-ar'
+import { listOpenPayables, sumOpenPayables } from '@/lib/accounts-payable'
+import { listEntitySubtreeIds } from '@/lib/entity-tree'
+import { resolveLedgerPaymentMethods } from '@/lib/ledger-payment-methods'
 
 export const dynamic = 'force-dynamic'
 
@@ -230,13 +238,41 @@ export default async function EntityDetailPage({
   const canAddChild = canManageStaff && entity.depth < ENTITY_MAX_DEPTH && entity.status === 'ACTIVE'
   const showTreeTab = entity.children.length > 0 || canAddChild || entity.depth < ENTITY_MAX_DEPTH
 
+  const canSettle = can(session, 'viewFinance')
   const allowedTabs: EntityDetailTab[] = ENTITY_DETAIL_TABS.filter((tab) => {
     if (tab === 'tree') return showTreeTab
+    if (tab === 'settle') return canSettle
     return true
   })
   const activeTab = parseEntityDetailTab(sp.tab, allowedTabs)
 
   const openTaskCount = tasks.filter((t) => t.status === 'OPEN').length
+  const subtreeIds = await listEntitySubtreeIds(id)
+  const arStatement = canSettle ? await loadEntityArStatement(id) : null
+  const entityPayables = canSettle
+    ? await listOpenPayables({ entityIds: subtreeIds })
+    : []
+  const entityPayableTotal = canSettle
+    ? await sumOpenPayables({ entityIds: subtreeIds })
+    : openPayableTotal
+  const companyProfile = canSettle
+    ? await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+    : null
+  const paymentMethodOptions = resolveLedgerPaymentMethods(companyProfile)
+  const canCollect = can(session, 'manageFinance')
+  const formProjects =
+    arStatement?.projects.map((p) => ({
+      projectId: p.projectId,
+      code: p.code,
+      title: p.title,
+      remaining: p.remaining,
+      installments: p.installments.map((i) => ({
+        id: i.id,
+        label: i.label,
+        remaining: i.remaining,
+        dueDateLabel: i.dueDateLabel,
+      })),
+    })) || []
 
   return (
     <div className="space-y-4">
@@ -317,9 +353,14 @@ export default async function EntityDetailPage({
               <div className="mt-1 text-lg font-semibold">
                 {formatHkd(incomeTotal - expenseTotal)}
               </div>
-              {openPayableTotal > 0 ? (
+              {entityPayableTotal > 0 ? (
                 <p className="mt-1 text-xs text-amber-800">
-                  未付應付 {formatHkd(openPayableTotal)}
+                  未付應付 {formatHkd(entityPayableTotal)}
+                </p>
+              ) : null}
+              {arStatement && arStatement.remaining > 0 ? (
+                <p className="mt-1 text-xs text-amber-800">
+                  未收應收 {formatHkd(arStatement.remaining)}
                 </p>
               ) : null}
             </div>
@@ -447,6 +488,54 @@ export default async function EntityDetailPage({
           canEdit={canEdit}
           aiModuleActive={Boolean(aiOn)}
         />
+      ) : null}
+
+      {activeTab === 'settle' && canSettle ? (
+        <div className="space-y-4">
+          <p className="text-xs text-zinc-500">
+            應收來自本實體（含下層）通訊錄聯絡人底下的項目。收款／付款按最早到期先進先出攤分。請先在通訊錄掛上相關聯絡人。
+          </p>
+          {arStatement ? (
+            <CustomerArPanel
+              data={arStatement}
+              statementHref={`/entities/${id}?tab=settle`}
+              collectHref={canCollect ? '#collect' : undefined}
+              showContacts
+            />
+          ) : (
+            <p className="text-sm text-zinc-500">尚無應收資料</p>
+          )}
+          {canCollect ? (
+            <section id="collect" className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <h2 className="text-sm font-semibold text-zinc-900">整筆收款分拆</h2>
+              <p className="mt-1 text-xs text-zinc-500">
+                向此實體收款後，自動攤到通訊錄聯絡人的未收項目（最早到期優先）。
+              </p>
+              <div className="mt-3">
+                <PaymentBatchForm
+                  projects={formProjects}
+                  payerEntityId={id}
+                  paymentMethodOptions={paymentMethodOptions}
+                />
+              </div>
+            </section>
+          ) : null}
+          <FinancePayablesPanel
+            items={entityPayables}
+            total={entityPayableTotal}
+            canManage={canCollect}
+            title="應付款"
+            emptyLabel="目前沒有未付應付款（支出須關聯此實體並標記為應付款）"
+            paymentMethodOptions={paymentMethodOptions}
+          />
+          {canCollect ? (
+            <EntityPayablePayForm
+              entityId={id}
+              openTotal={entityPayableTotal}
+              paymentMethodOptions={paymentMethodOptions}
+            />
+          ) : null}
+        </div>
       ) : null}
 
       {activeTab === 'ledger' ? (

@@ -28,6 +28,7 @@ export default function PaymentBatchForm({
   projects,
   payerCustomerId,
   payerCompanyName,
+  payerEntityId,
   paymentMethodOptions = [],
   fundPoolOptions = [],
   multiCurrencyOn = false,
@@ -37,6 +38,7 @@ export default function PaymentBatchForm({
   projects: PaymentBatchProjectOption[]
   payerCustomerId?: string | null
   payerCompanyName?: string | null
+  payerEntityId?: string | null
   paymentMethodOptions?: string[]
   fundPoolOptions?: string[]
   multiCurrencyOn?: boolean
@@ -116,6 +118,7 @@ export default function PaymentBatchForm({
       fd.set('amount', amount)
       if (payerCustomerId) fd.set('payerCustomerId', payerCustomerId)
       if (payerCompanyName) fd.set('payerCompanyName', payerCompanyName)
+      if (payerEntityId) fd.set('payerEntityId', payerEntityId)
       for (const id of selected) fd.append('projectId', id)
       if (mode === 'manual') {
         for (const i of openInstallments) {

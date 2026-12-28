@@ -92,6 +92,7 @@ export async function createSharedCollectionLedger(
     paidAt: Date
     /** Single project id, or null when cash spans multiple projects. */
     projectId: string | null
+    entityId?: string | null
     note?: string | null
     content?: string | null
     method?: string | null
@@ -124,6 +125,7 @@ export async function createSharedCollectionLedger(
       paymentMethod: opts.method?.trim() || null,
       fundPool: opts.fundPool?.trim() || null,
       projectId: opts.projectId,
+      entityId: opts.entityId ?? null,
       reducesReceivable: true,
       createdById: opts.recordedById ?? null,
     },

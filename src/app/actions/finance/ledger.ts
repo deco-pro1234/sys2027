@@ -11,7 +11,11 @@ import {
   categoryImpliesReducesReceivable,
   parseLedgerCategoryForType,
 } from '@/lib/ledger-categories'
-import { applyCollectionToReceivablesFifo } from '@/lib/receivable-allocation'
+import {
+  applyCollectionAcrossProjects,
+  applyCollectionToReceivablesFifo,
+} from '@/lib/receivable-allocation'
+import { applyPaymentToPayablesFifo } from '@/lib/payable-allocation'
 import { parseHkDateInput, requireHkDateInput } from '@/lib/hk-date-input'
 import type { LedgerType } from '@prisma/client'
 import { isModuleActive, requireModule } from '@/lib/modules'
@@ -71,10 +75,14 @@ export async function createLedgerEntry(formData: FormData) {
     formData.get('reducesReceivable') === 'on' ||
     formData.get('reducesReceivable') === 'true' ||
     categoryImpliesReducesReceivable(category)
-  const reducesReceivable = type === 'INCOME' && Boolean(projectId) && wantReduce
+  const { resolveOptionalEntityId } = await import('@/lib/entities')
+  const entityId = await resolveOptionalEntityId(formData.get('entityId'))
 
-  if (reducesReceivable && !projectId) {
-    throw new Error('沖減應收必須關聯項目')
+  const reducesReceivable =
+    type === 'INCOME' && wantReduce && Boolean(projectId || entityId)
+
+  if (wantReduce && type === 'INCOME' && !projectId && !entityId) {
+    throw new Error('沖減應收須關聯項目或實體')
   }
   // Settling AR via ledger must match recordPayment's manageFinance gate.
   if (reducesReceivable) {
@@ -90,8 +98,21 @@ export async function createLedgerEntry(formData: FormData) {
     ? parseHkDateInput(String(formData.get('payableDueDate') || ''))
     : null
 
-  const { resolveOptionalEntityId } = await import('@/lib/entities')
-  const entityId = await resolveOptionalEntityId(formData.get('entityId'))
+  const wantReducePayable =
+    formData.get('reducesPayable') === '1' ||
+    formData.get('reducesPayable') === 'on' ||
+    formData.get('reducesPayable') === 'true'
+  const reducesPayable = type === 'EXPENSE' && wantReducePayable && Boolean(entityId)
+  if (wantReducePayable && type === 'EXPENSE' && !entityId) {
+    throw new Error('沖減應付須關聯實體')
+  }
+  if (reducesPayable && isPayable) {
+    throw new Error('不可同時「標記為應付款」與「沖減應付」')
+  }
+  if (reducesPayable) {
+    requireCapability(session, 'manageFinance')
+  }
+
   let entityLabel: string | null = null
   if (entityId) {
     const { formatEntityLabel } = await import('@/lib/reminders/relation-labels')
@@ -103,6 +124,25 @@ export async function createLedgerEntry(formData: FormData) {
   }
 
   const entryId = await prisma.$transaction(async (tx) => {
+    // 沖減應付：只攤還既有應付款，避免再記一筆支出造成盈虧雙計。
+    if (reducesPayable && entityId) {
+      const { listEntitySubtreeIds } = await import('@/lib/entity-tree')
+      const entityIds = await listEntitySubtreeIds(entityId)
+      const { leftover, ids } = await applyPaymentToPayablesFifo(tx, {
+        entityIds,
+        amount,
+        paidAt: date,
+        note: note ? `Ledger／${category}：${note}` : `Ledger／${category}`,
+      })
+      if (leftover > 0.009) {
+        throw new Error(
+          `沖減應付超過未付合計（多出 $${leftover.toFixed(2)}）。請調低金額或先確認應付款。`
+        )
+      }
+      if (!ids.length) throw new Error('此實體沒有未付應付款')
+      return ids[0]
+    }
+
     const entry = await tx.ledgerEntry.create({
       data: {
         type,
@@ -140,6 +180,28 @@ export async function createLedgerEntry(formData: FormData) {
           `沖減應收超過未收合計（多出 $${leftover.toFixed(2)}）。請調低金額或先確認期數應收。`
         )
       }
+    } else if (reducesReceivable && entityId) {
+      const { listEntityArProjectIds } = await import('@/lib/entity-ar')
+      const projectIds = await listEntityArProjectIds(entityId)
+      if (!projectIds.length) {
+        throw new Error('此實體通訊錄沒有可沖減的項目應收')
+      }
+      const { leftover } = await applyCollectionAcrossProjects(tx, {
+        projectIds,
+        amount,
+        paidAt: date,
+        method: 'ledger',
+        note: note ? `Ledger／${category}：${note}` : `Ledger／${category}`,
+        content,
+        recordedById: session.userId,
+        entityId,
+        existingLedgerEntryId: entry.id,
+      })
+      if (leftover > 0.009) {
+        throw new Error(
+          `沖減應收超過未收合計（多出 $${leftover.toFixed(2)}）。請調低金額或先確認期數應收。`
+        )
+      }
     }
 
     return entry.id
@@ -152,7 +214,9 @@ export async function createLedgerEntry(formData: FormData) {
     action: 'CREATE',
     summary: `${type === 'INCOME' ? '收入' : '支出'} ${category} $${amount.toFixed(2)}${
       projectId ? '（掛項目）' : '（公司恆常）'
-    }${reducesReceivable ? '／FIFO 沖減應收' : ''}${isPayable ? '／應付款' : ''}`,
+    }${reducesReceivable ? '／FIFO 沖減應收' : ''}${
+      reducesPayable ? '／FIFO 沖減應付' : ''
+    }${isPayable ? '／應付款' : ''}`,
     actorId: session.userId,
   })
 
@@ -283,14 +347,25 @@ export async function markLedgerPayablePaid(ledgerEntryId: string, formData: For
   const { normalizePaymentMethodInput } = await import('@/lib/ledger-payment-methods')
   const paymentMethod =
     normalizePaymentMethodInput(formData.get('paymentMethod')) || existing.paymentMethod
+  const remaining = roundMoney(
+    Math.max(0, existing.amount - (existing.payablePaidAmount || 0))
+  )
+  const payRaw = String(formData.get('payAmount') || '').trim()
+  const payAmount = payRaw ? roundMoney(Number(payRaw)) : remaining
+  if (!(payAmount > 0)) throw new Error('付款金額須大於 0')
+  if (payAmount > remaining + 0.009) {
+    throw new Error(`付款超過尚欠 $${remaining.toFixed(2)}`)
+  }
 
-  await prisma.ledgerEntry.update({
-    where: { id: ledgerEntryId },
-    data: {
-      payablePaidAt: paidAt,
-      payablePaidNote,
-      ...(paymentMethod ? { paymentMethod } : {}),
-    },
+  await prisma.$transaction(async (tx) => {
+    const { leftover } = await applyPaymentToPayablesFifo(tx, {
+      payableIds: [ledgerEntryId],
+      amount: payAmount,
+      paidAt,
+      note: payablePaidNote,
+      paymentMethod,
+    })
+    if (leftover > 0.009) throw new Error('付款未能入帳')
   })
 
   await writeAudit({
@@ -320,7 +395,50 @@ export async function markLedgerPayablePaid(ledgerEntryId: string, formData: For
     })
   )
 
-  revalidateFinancePaths(existing.projectId)
+  revalidateFinancePaths(existing.projectId, existing.entityId)
+}
+
+/** FIFO-pay open payables for an entity (and descendants) by earliest due date. */
+export async function payEntityPayables(entityId: string, formData: FormData) {
+  const session = await requireSession()
+  await requireModule('finance')
+  await requireModule('entities')
+  requireCapability(session, 'manageFinance')
+
+  const amount = roundMoney(Number(formData.get('amount')))
+  if (!(amount > 0)) throw new Error('付款金額須大於 0')
+  const paidAt = requireHkDateInput(String(formData.get('paidAt') || ''))
+  const note = String(formData.get('note') || '').trim() || null
+  const { normalizePaymentMethodInput } = await import('@/lib/ledger-payment-methods')
+  const paymentMethod = normalizePaymentMethodInput(formData.get('paymentMethod'))
+
+  const { listEntitySubtreeIds } = await import('@/lib/entity-tree')
+  const entityIds = await listEntitySubtreeIds(entityId)
+
+  const result = await prisma.$transaction(async (tx) => {
+    return applyPaymentToPayablesFifo(tx, {
+      entityIds,
+      amount,
+      paidAt,
+      note,
+      paymentMethod,
+    })
+  })
+  if (result.leftover > 0.009) {
+    throw new Error(
+      `付款超過未付合計（多出 $${result.leftover.toFixed(2)}）。請調低金額。`
+    )
+  }
+
+  await writeAudit({
+    entityType: 'Entity',
+    entityId,
+    action: 'PAYABLE_PAID',
+    summary: `實體應付款 FIFO 付款 $${amount.toFixed(2)}（${result.ids.length} 筆）`,
+    actorId: session.userId,
+  })
+
+  revalidateFinancePaths(null, entityId)
 }
 
 /**

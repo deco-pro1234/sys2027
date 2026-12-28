@@ -115,9 +115,10 @@ export async function createPaymentBatch(formData: FormData) {
   const payerCustomerId = String(formData.get('payerCustomerId') || '').trim() || null
   const payerCompanyRaw = String(formData.get('payerCompanyName') || '').trim()
   const payerCompanyName = displayCompanyName(payerCompanyRaw)
+  const payerEntityId = String(formData.get('payerEntityId') || '').trim() || null
 
-  if (!payerCustomerId && !payerCompanyName) {
-    throw new Error('請指定付款聯絡人或公司名稱')
+  if (!payerCustomerId && !payerCompanyName && !payerEntityId) {
+    throw new Error('請指定付款聯絡人、公司名稱或實體')
   }
 
   if (payerCustomerId) {
@@ -126,6 +127,23 @@ export async function createPaymentBatch(formData: FormData) {
       select: { id: true },
     })
     if (!c) throw new Error('聯絡人不存在')
+  }
+  if (payerEntityId) {
+    await requireModule('entities')
+    const entity = await prisma.entity.findFirst({
+      where: { id: payerEntityId, status: 'ACTIVE' },
+      select: { id: true },
+    })
+    if (!entity) throw new Error('實體不存在或已封存')
+    const { listEntityArProjectIds } = await import('@/lib/entity-ar')
+    const allowed = new Set(await listEntityArProjectIds(payerEntityId))
+    const projectIdsEarly = formData
+      .getAll('projectId')
+      .map((v) => String(v || '').trim())
+      .filter(Boolean)
+    if (projectIdsEarly.some((id) => !allowed.has(id))) {
+      throw new Error('所選項目不屬於此實體通訊錄聯絡人')
+    }
   }
 
   const projectIds = formData
@@ -180,6 +198,7 @@ export async function createPaymentBatch(formData: FormData) {
         note,
         payerCustomerId,
         payerCompanyName,
+        payerEntityId,
         recordedById: session.userId,
       },
     })
@@ -195,6 +214,7 @@ export async function createPaymentBatch(formData: FormData) {
       currency: fx.currency,
       fxRate: fx.fxRate,
       fundPool,
+      entityId: payerEntityId,
       manual: mode === 'manual' ? manual : undefined,
       applyRemainderFifo: mode !== 'manual',
     })
@@ -220,6 +240,7 @@ export async function createPaymentBatch(formData: FormData) {
       paidAt: paidAt.toISOString(),
       payerCustomerId,
       payerCompanyName,
+      payerEntityId,
       projectIds,
       mode,
     },
@@ -233,7 +254,7 @@ export async function createPaymentBatch(formData: FormData) {
         payerCompanyName || payerCustomerId || '客戶款',
         `${mode === 'manual' ? '人手' : 'FIFO'} 分拆 ${projectIds.length} 項目`,
       ],
-      linkPath: '/finance/accounts',
+      linkPath: payerEntityId ? `/entities/${payerEntityId}?tab=settle` : '/finance/accounts',
       actorName: session.name,
       projectId: projectIds[0] || null,
     })
@@ -244,6 +265,7 @@ export async function createPaymentBatch(formData: FormData) {
     companyName: payerCompanyName,
     projectIds,
   })
+  if (payerEntityId) revalidateFinancePaths(null, payerEntityId)
 
   return batchId
 }

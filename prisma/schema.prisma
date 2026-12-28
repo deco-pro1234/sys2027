@@ -586,16 +586,20 @@ model PaymentBatch {
   note              String?
   payerCustomerId   String?
   payerCompanyName  String?
+  /** 付款對象為實體（實體通訊錄聯絡人底下項目應收） */
+  payerEntityId     String?
   recordedById      String?
   createdAt         DateTime @default(now())
 
   payerCustomer Customer? @relation(fields: [payerCustomerId], references: [id], onDelete: SetNull)
+  payerEntity   Entity?   @relation(fields: [payerEntityId], references: [id], onDelete: SetNull)
   recordedBy    User?     @relation(fields: [recordedById], references: [id], onDelete: SetNull)
   payments      Payment[]
 
   @@index([paidAt])
   @@index([payerCustomerId])
   @@index([payerCompanyName])
+  @@index([payerEntityId])
 }
 
 model Payment {
@@ -662,10 +666,12 @@ model LedgerEntry {
    * 支出勾選為應付款：仍計入項目／公司盈虧預測，但列入應付清單直至付清。
    * payablePaidAt 有值＝已付，自應付清單移除（支出本身保留於 Ledger）。
    */
-  isPayable       Boolean   @default(false)
-  payableDueDate  DateTime?
-  payablePaidAt   DateTime?
-  payablePaidNote String?
+  isPayable         Boolean   @default(false)
+  payableDueDate    DateTime?
+  /** 已付累計（可部分付款）；達 amount 時寫入 payablePaidAt */
+  payablePaidAmount Float     @default(0)
+  payablePaidAt     DateTime?
+  payablePaidNote   String?
   /**
    * Soft void: row kept for audit; excluded from all accounting totals
    * (same effect as delete for P&L / AR / AP maths).
@@ -1070,6 +1076,7 @@ model Entity {
   ledgerEntries LedgerEntry[]
   ledgerRecurringRules LedgerRecurringRule[]
   receivables Receivable[]
+  paymentBatches PaymentBatch[]
 
   @@index([status, name])
   @@index([code])

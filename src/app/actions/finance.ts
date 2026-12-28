@@ -14,6 +14,7 @@ import {
   createLedgerEntry as createLedgerEntryImpl,
   voidLedgerEntry as voidLedgerEntryImpl,
   markLedgerPayablePaid as markLedgerPayablePaidImpl,
+  payEntityPayables as payEntityPayablesImpl,
   updateLedgerPaymentMethod as updateLedgerPaymentMethodImpl,
   updateLedgerCurrencyMeta as updateLedgerCurrencyMetaImpl,
   deleteLedgerAttachment as deleteLedgerAttachmentImpl,
@@ -54,6 +55,12 @@ export async function markLedgerPayablePaid(
   ...args: Parameters<typeof markLedgerPayablePaidImpl>
 ) {
   return markLedgerPayablePaidImpl(...args)
+}
+
+export async function payEntityPayables(
+  ...args: Parameters<typeof payEntityPayablesImpl>
+) {
+  return payEntityPayablesImpl(...args)
 }
 
 export async function updateLedgerPaymentMethod(

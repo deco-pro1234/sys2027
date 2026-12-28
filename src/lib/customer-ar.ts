@@ -70,7 +70,7 @@ export type CustomerArContactRef = {
 }
 
 export type CustomerArStatement = {
-  scope: 'contact' | 'company'
+  scope: 'contact' | 'company' | 'entity'
   title: string
   subtitle: string
   contacts: CustomerArContactRef[]
@@ -81,7 +81,7 @@ export type CustomerArStatement = {
   companyName: string | null
 }
 
-function mapProjects(
+export function mapCustomerArProjects(
   projects: Array<{
     id: string
     code: string
@@ -143,7 +143,7 @@ function mapProjects(
     .sort((a, b) => a.code.localeCompare(b.code))
 }
 
-function totals(projects: CustomerArProject[]) {
+export function customerArTotals(projects: CustomerArProject[]) {
   const billed = roundMoney(projects.reduce((s, p) => s + p.billed, 0))
   const collected = roundMoney(projects.reduce((s, p) => s + p.collected, 0))
   return {
@@ -175,8 +175,8 @@ export async function loadContactArStatement(customerId: string): Promise<Custom
   })
   if (!contact) return null
 
-  const projects = mapProjects(contact.projects)
-  const t = totals(projects)
+  const projects = mapCustomerArProjects(contact.projects)
+  const t = customerArTotals(projects)
   const companyName = displayCompanyName(contact.companyName)
 
   return {
@@ -236,12 +236,12 @@ export async function loadCompanyNameArStatement(
   if (matched.length === 0) return null
 
   const display = displayCompanyName(matched[0].companyName) || companyQuery
-  const projects = mapProjects(matched.flatMap((c) => c.projects))
+  const projects = mapCustomerArProjects(matched.flatMap((c) => c.projects))
   // De-dupe projects if somehow shared (shouldn't be)
   const byId = new Map<string, CustomerArProject>()
   for (const p of projects) byId.set(p.projectId, p)
   const uniqueProjects = [...byId.values()].sort((a, b) => a.code.localeCompare(b.code))
-  const t = totals(uniqueProjects)
+  const t = customerArTotals(uniqueProjects)
 
   return {
     scope: 'company',

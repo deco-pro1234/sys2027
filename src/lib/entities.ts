@@ -236,7 +236,11 @@ export async function listEntityLedgerEntries(
     if (e.type === 'INCOME') incomeTotal += base
     else {
       expenseTotal += base
-      if (e.isPayable && !e.payablePaidAt) openPayableTotal += base
+      if (e.isPayable && !e.payablePaidAt) {
+        const paid = e.payablePaidAmount || 0
+        const remain = Math.max(0, e.amount - paid)
+        openPayableTotal += e.amount > 0 ? base * (remain / e.amount) : remain
+      }
     }
     return {
       id: e.id,
@@ -304,6 +308,12 @@ export async function buildEntityFinanceReport(
   }
 
   const company = await prisma.companyProfile.findUnique({ where: { id: 'default' } })
+  const { loadEntityArStatement } = await import('@/lib/entity-ar')
+  const { sumOpenPayables } = await import('@/lib/accounts-payable')
+  const { listEntitySubtreeIds } = await import('@/lib/entity-tree')
+  const ar = await loadEntityArStatement(entityId)
+  const subtreeIds = await listEntitySubtreeIds(entityId)
+  const payableOpen = await sumOpenPayables({ entityIds: subtreeIds })
 
   return {
     periodLabel: period.label,
@@ -322,7 +332,10 @@ export async function buildEntityFinanceReport(
     incomeTotal,
     expenseTotal,
     balance: roundMoney(incomeTotal - expenseTotal),
-    openPayableTotal,
+    openPayableTotal: payableOpen,
+    arBilled: ar?.billed ?? 0,
+    arCollected: ar?.collected ?? 0,
+    arRemaining: ar?.remaining ?? 0,
     categories: [...byCategory.entries()]
       .map(([category, v]) => ({
         category,

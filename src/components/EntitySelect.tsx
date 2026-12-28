@@ -8,6 +8,7 @@ export default function EntitySelect({
   label = '關聯實體',
   hint,
   required = false,
+  onValueChange,
 }: {
   name?: string
   options: Array<{ id: string; label: string; depth: number }>
@@ -15,6 +16,7 @@ export default function EntitySelect({
   label?: string
   hint?: string
   required?: boolean
+  onValueChange?: (id: string) => void
 }) {
   if (!options.length) return null
 
@@ -25,6 +27,7 @@ export default function EntitySelect({
         name={name}
         defaultValue={defaultValue}
         required={required}
+        onChange={(e) => onValueChange?.(e.target.value)}
         className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
       >
         <option value="">{required ? '選擇實體' : '（不關聯）'}</option>

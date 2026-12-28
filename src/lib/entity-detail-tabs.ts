@@ -7,6 +7,7 @@ export const ENTITY_DETAIL_TABS = [
   'tasks',
   'contracts',
   'ledger',
+  'settle',
 ] as const
 
 export type EntityDetailTab = (typeof ENTITY_DETAIL_TABS)[number]
@@ -20,6 +21,7 @@ export const ENTITY_DETAIL_TAB_LABELS: Record<EntityDetailTab, string> = {
   tasks: '事項',
   contracts: '合約',
   ledger: '帳目',
+  settle: '結算',
 }
 
 export function parseEntityDetailTab(

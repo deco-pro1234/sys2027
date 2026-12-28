@@ -126,7 +126,13 @@ export default function FinancePayablesPanel({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="font-semibold text-zinc-900">
-                      {formatMoney(row.amount, row.currency || 'HKD')}
+                      {formatMoney(row.remaining ?? row.amount, row.currency || 'HKD')}
+                      {row.paidAmount ? (
+                        <div className="text-[10px] font-medium text-zinc-500">
+                          已付 {formatMoney(row.paidAmount, row.currency || 'HKD')}／
+                          {formatMoney(row.amount, row.currency || 'HKD')}
+                        </div>
+                      ) : null}
                     </div>
                     {canManage ? (
                       <>
@@ -154,6 +160,18 @@ export default function FinancePayablesPanel({
                     className="space-y-2 rounded-xl bg-zinc-50 p-3"
                   >
                     <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="block text-xs">
+                        <span className="mb-1 block text-zinc-500">付款金額（可部分）</span>
+                        <input
+                          name="payAmount"
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          required
+                          defaultValue={String(row.remaining ?? row.amount)}
+                          className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+                        />
+                      </label>
                       <label className="block text-xs">
                         <span className="mb-1 block text-zinc-500">付款日期</span>
                         <input

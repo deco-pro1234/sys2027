@@ -92,6 +92,8 @@ export default function LedgerEntryForm({
   const [linkProject, setLinkProject] = useState(Boolean(defaultProjectId) || lockProject)
   const [reducesReceivable, setReducesReceivable] = useState(false)
   const [isPayable, setIsPayable] = useState(false)
+  const [reducesPayable, setReducesPayable] = useState(false)
+  const [entityId, setEntityId] = useState(defaultEntityId || '')
   const [currency, setCurrency] = useState(defaultCurrency || baseCurrency || 'HKD')
   const [fundPool, setFundPool] = useState('')
   const [attachments, setAttachments] = useState<
@@ -107,8 +109,9 @@ export default function LedgerEntryForm({
   const atLeaf = isCategoryPathAtLeaf(tree, pathParts)
 
   const projectLinked = lockProject || linkProject
-  const showReduce = type === 'INCOME' && projectLinked
+  const showReduce = type === 'INCOME' && (projectLinked || Boolean(entityId))
   const showPayable = type === 'EXPENSE'
+  const showReducePayable = type === 'EXPENSE' && Boolean(entityId) && !isPayable
 
   useEffect(() => {
     if (type === 'INCOME' && categoryImpliesReducesReceivable(category)) {
@@ -191,6 +194,7 @@ export default function LedgerEntryForm({
       fd.set('linkProject', linkProject || lockProject ? '1' : '0')
       fd.set('reducesReceivable', showReduce && reducesReceivable ? '1' : '0')
       fd.set('isPayable', showPayable && isPayable ? '1' : '0')
+      fd.set('reducesPayable', showReducePayable && reducesPayable ? '1' : '0')
       setStatus('儲存入帳…')
       const entryId = await createLedgerEntry(fd)
       if (attachments.length > 0) {
@@ -351,7 +355,8 @@ export default function LedgerEntryForm({
       <EntitySelect
         options={entityOptions}
         defaultValue={defaultEntityId}
-        hint="選填。關聯後會出現在該實體報表（上層會向上彙總）。"
+        onValueChange={setEntityId}
+        hint="選填。關聯後會出現在該實體報表（上層會向上彙總）。收入可沖減該實體通訊錄底下項目應收；支出可沖減該實體未付應付。"
       />
 
       {!lockProject ? (
@@ -396,9 +401,30 @@ export default function LedgerEntryForm({
             onChange={(e) => setReducesReceivable(e.target.checked)}
           />
           <span>
-            沖減項目應收（先進先出）
+            {projectLinked ? '沖減項目應收（先進先出）' : '沖減實體應收（先進先出）'}
             <span className="mt-0.5 block text-xs text-zinc-500">
-              由最早到期期數起自動計入已收；會計仍記一筆完整收入。分類「{RECEIVABLE_INCOME_CATEGORY}」會自動勾選。勿與同一筆「登記收款」重複。
+              由最早到期期數起自動計入已收；會計仍記一筆完整收入。
+              {projectLinked
+                ? '只沖本項目。'
+                : '沖該實體通訊錄聯絡人底下各項目應收。'}
+              分類「{RECEIVABLE_INCOME_CATEGORY}」會自動勾選。勿與同一筆「登記收款」重複。
+            </span>
+          </span>
+        </label>
+      ) : null}
+
+      {showReducePayable ? (
+        <label className="flex items-start gap-2 rounded-xl border border-zinc-200 bg-white p-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={reducesPayable}
+            onChange={(e) => setReducesPayable(e.target.checked)}
+          />
+          <span>
+            沖減實體應付（先進先出）
+            <span className="mt-0.5 block text-xs text-zinc-500">
+              按最早到期攤還該實體未付應付款（可部分付款）。不會另建新支出，避免盈虧雙計。
             </span>
           </span>
         </label>

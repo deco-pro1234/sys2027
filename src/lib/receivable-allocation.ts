@@ -126,6 +126,9 @@ export async function applyCollectionAcrossProjects(
     currency?: string
     fxRate?: number | null
     fundPool?: string | null
+    entityId?: string | null
+    /** When set (Ledger FIFO), reuse this entry instead of creating another. */
+    existingLedgerEntryId?: string | null
     /** Manual splits: receivableId → amount */
     manual?: Array<{ receivableId: string; amount: number }>
     /** After manual, put leftover on remaining open installments FIFO */
@@ -145,18 +148,22 @@ export async function applyCollectionAcrossProjects(
   const projectIds = [...new Set(opts.projectIds.filter(Boolean))]
   if (projectIds.length === 0) throw new Error('請選擇至少一個項目')
 
-  const sharedLedgerId = await createSharedCollectionLedger(tx, {
-    amount: opts.amount,
-    paidAt: opts.paidAt,
-    projectId: projectIds.length === 1 ? projectIds[0] : null,
-    note: opts.note,
-    content: opts.content,
-    method: opts.method,
-    recordedById: opts.recordedById,
-    currency: opts.currency,
-    fxRate: opts.fxRate,
-    fundPool: opts.fundPool,
-  })
+  let sharedLedgerId = opts.existingLedgerEntryId || null
+  if (!sharedLedgerId) {
+    sharedLedgerId = await createSharedCollectionLedger(tx, {
+      amount: opts.amount,
+      paidAt: opts.paidAt,
+      projectId: projectIds.length === 1 ? projectIds[0] : null,
+      entityId: opts.entityId ?? null,
+      note: opts.note,
+      content: opts.content,
+      method: opts.method,
+      recordedById: opts.recordedById,
+      currency: opts.currency,
+      fxRate: opts.fxRate,
+      fundPool: opts.fundPool,
+    })
+  }
 
   const lines: Array<{ receivableId: string; amount: number }> = []
 
