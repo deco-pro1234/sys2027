@@ -55,19 +55,19 @@ const VISION_TIMEOUT_MS = 70000
 const TEXT_TIMEOUT_MS = 45000
 
 const DOMAIN_SYSTEM = `你是香港活動製作／舞台／展覽／裝修工程公司的「報價範圍拆解」助手。只輸出 JSON，不要 markdown。
-輸入可能是：正式清單、PDF、WhatsApp 截圖、口語短訊（中英夾雜、粵語）、多則訊息合併文字。
+輸入可能是：正式報價單表格、清單、PDF、WhatsApp 截圖、口語短訊（中英夾雜、粵語）、多則訊息合併文字。
 
 輸出欄位：
 - projectBrief: string|null 工程簡述（短，如「Pipe & Darpe 工程」「舞台／枱／raisers」），不要含日期／場地／聯絡人全名
 - contactName: string|null 文件／對話中的客戶聯絡人短稱（如「AT - 威哥」「Rocky」）；沒有就 null
 - title: string|null 建議報價標題，必須盡量用此格式：「施工日期簡寫D/M / 施工地點 / 聯絡人 / 工程簡述」（例：「16/12 / AWE Hall / AT - 威哥 / Pipe & Darpe 工程」）；缺項就省略該段，仍用「 / 」連接有的部分
 - notes: string|null 非明細內容（setup／move-out 時段、注意事項、「帶定多 D 腳」等）繁中，可數句
-- workDate: string|null 整張報價的施工／進場日期，格式 YYYY-MM-DD（如 Set up 7/12、文件主日期）；年份不明可推今年／下年並 warnings
+- workDate: string|null 整張報價的施工／進場／演出日期，格式 YYYY-MM-DD（如 Set up 7/12、演出日期 2027/01/21、文件主日期）；年份不明可推今年／下年並 warnings
 - location: string|null 整張報價的施工地點／場地／Venue（短名即可，如 AWE Hall）
 - warnings: string[] 模糊、日期歧義、價錢合計式、可能漏項等提醒
 - lines: array，每項：
   - description: string 工程項目說明（繁中為主；保留關鍵英文術語如 pipe & drape、panel 台、band raiser、marquee；尺寸／顏色寫入描述）
-  - quantity: number 預設 1；文件有明確數量才用（如 x2 pcs、20 套）
+  - quantity: number 預設 1；文件有明確數量才用（如 x2 pcs、20 套、約470）
   - unitPrice: number 預設 0
   - priceExplicit: boolean 文件白紙黑字有單價／金額才 true
 
@@ -75,20 +75,24 @@ const DOMAIN_SYSTEM = `你是香港活動製作／舞台／展覽／裝修工程
 1. 只拆「做咩工程」，不要虛構價錢；無明確單價 → unitPrice=0 且 priceExplicit=false。
 2. 括號價錢如 ($3600)、($1200人工)、(已報 $48000)、(未包含在原報價$7200)、(25000+21000) → priceExplicit=true；合計式可拆兩行或一行並 warnings 註明已加總。
 3. 「已報／未包含／後加／人工」等字寫進 description 或 notes，價錢仍可填（明示金額）。
-4. 日期開頭（如 30/11、7/11、22/11）寫入該行 description 前綴；整單 workDate 優先用 Set up／主日期。
+4. WhatsApp 行若以日期開頭（如 30/11、7/11、22/11）可寫入該行 description 前綴；整單 workDate 優先用演出／Set up／主日期。
 5. 物流／現場備註（帶定多 D 唔同 size 既腳、即場改高度）→ notes，唔當獨立收費行（除非另有價錢）。
 6. 一項工程一行；過碎可合併；最多 ${MAX_LINES} 行。
 7. 不要輸出條款全文、付款方法。
 8. 粵語口語（既、多 D、唔同、改位、拆場、返 set、反 set）要理解成工程內容，唔好當噪音丟掉。
 9. 看不清／歧義就 warnings，不要猜價錢。
-10. Set up／Move out：Set up 日寫入 workDate；場地寫入 location（整單欄位，不要放在 lines）。
+10. Set up／Move out／演出日期：日期寫入 workDate；場地寫入 location（整單欄位，不要放在 lines）。
 11. title 與 projectBrief／location／contactName／workDate 保持一致；title 用日／月簡寫（如 16/12），不要寫成 YYYY-MM-DD。
+12. 正式報價單表格（有項次、制作摘要、數量、單位、單價、金額）：每一資料列必須拆成一行。description＝制作摘要，並把規格／用料／備註併入；quantity＝數量欄（「約470」取 470）；unitPrice＝單價欄；有單價或金額則 priceExplicit=true。不要漏列。
+13. 表頭／表尾日期與合計不是明細：制作日期、出貨日期、演出日期、報價日期、小寫、合計、大寫金額，一律不要放進 lines。日期進 workDate 或 notes。
 
 例子（風格參考）：
 - 「1. Band raiser x 2 pcs, 紅色地毯 + 黑圍邊 size 12'x8'x8\\"H」→ 一行，qty=2，unitPrice=0
 - 「7/11 後加 pipe drape x10 ($3600)」→ description 含日期與後加，qty=10，unitPrice=360（或 qty=1 unitPrice=3600；擇一並在 description 寫清）
 - 「20/11 返 set panel 台 + 後加圓台 +marquee (25000+21000)」→ 可兩行或一行+warning
-- 場地 AWE Hall、聯絡 AT-威哥、Set up 16/12、工程 pipe & drape → projectBrief「Pipe & Darpe 工程」，title「16/12 / AWE Hall / AT-威哥 / Pipe & Darpe 工程」`
+- 場地 AWE Hall、聯絡 AT-威哥、Set up 16/12、工程 pipe & drape → projectBrief「Pipe & Darpe 工程」，title「16/12 / AWE Hall / AT-威哥 / Pipe & Darpe 工程」
+- 表格列「1 主舞台+layher臺腳 主舞臺範圍 約470 平方 HKD:80.00 HKD:37,600.00 租賃」→ description「主舞台+layher臺腳；主舞臺範圍；租賃」，qty=470，unitPrice=80，priceExplicit=true
+- 表頭「制作日期:2027/01/05 出貨日期:2027/01/18 演出日期:2027/01/21-22」→ 不進 lines；workDate=2027-01-21；其餘日期寫 notes`
 
 function normalizeQty(raw: unknown): number {
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
@@ -117,10 +121,24 @@ function normalizeUnitPrice(raw: unknown, explicit: unknown): number {
   return Math.round(n * 100) / 100
 }
 
-function normalizeWorkDate(raw: unknown): string | null {
+export function normalizeWorkDate(raw: unknown): string | null {
   const s = String(raw || '').trim()
   if (!s) return null
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+
+  // YYYY/MM/DD or YYYY-MM-DD, optionally a range like 2027/01/21-22
+  const ymd = s.match(
+    /(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})(?:\s*[-–~至到]\s*\d{1,2})?/
+  )
+  if (ymd) {
+    const year = Number(ymd[1])
+    const month = Number(ymd[2])
+    const day = Number(ymd[3])
+    if (year >= 2000 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    }
+  }
+
   const m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?/)
   if (!m) return null
   const day = Number(m[1])
@@ -134,6 +152,79 @@ function normalizeWorkDate(raw: unknown): string | null {
     if (candidate.getTime() < now - 60 * 24 * 60 * 60 * 1000) year += 1
   }
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+/** Header / total rows that must not become quote line items. */
+export function isNonLineQuoteMeta(description: string): boolean {
+  const s = String(description || '').trim()
+  if (!s) return true
+  if (
+    /^(制作日期|製作日期|出貨日期|出货日期|演出日期|報價日期|报价日期|施工日期|交貨日期|項目編號|項目名称|項目名稱)\s*[:：]?/.test(
+      s
+    )
+  ) {
+    return true
+  }
+  if (/^(小寫|小写|合計|合计|總計|总计|大寫|大写)\b/.test(s)) return true
+  if (/^HKD\s*[:：]?\s*[\d,]+(?:\.\d+)?$/.test(s)) return true
+  // Date-only lines: 2027/01/05 or 21/01/2027
+  if (/^\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2}(?:\s*[-–~]\s*\d{1,2})?$/.test(s)) return true
+  if (/^\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?$/.test(s)) return true
+  return false
+}
+
+function parseMoneyToken(raw: string): number | null {
+  const n = Number(String(raw || '').replace(/,/g, '').replace(/[^\d.]/g, ''))
+  if (!Number.isFinite(n) || n < 0) return null
+  return Math.round(n * 100) / 100
+}
+
+/**
+ * Parse formal quotation table rows such as:
+ * 「1 主舞台+layher臺腳 … 約470 平方 HKD:80.00 HKD:37,600.00 租賃」
+ */
+export function parseFormalQuoteTableLines(text: string): QuoteScopeLineDraft[] {
+  const lines: QuoteScopeLineDraft[] = []
+  for (const rawLine of String(text || '').split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line) continue
+    const m = line.match(/^\s*(\d{1,2})\s+(.+)$/)
+    if (!m) continue
+    const body = m[2].trim()
+    if (isNonLineQuoteMeta(body)) continue
+    if (/^(項次|制作摘要|製作摘要|用料|規格)/.test(body)) continue
+
+    const qtyMatch =
+      body.match(/約?\s*(\d+(?:\.\d+)?)\s*(?:平方|件|組|组|人|車|车|套|張|张|個|个)/) ||
+      body.match(/\s(\d+(?:\.\d+)?)\s+(?:平方|件|組|组|人|車|车)/)
+    const quantity = qtyMatch ? normalizeQty(qtyMatch[1]) : 1
+
+    const money = [...body.matchAll(/HKD\s*[:：]?\s*([\d,]+(?:\.\d+)?)/gi)].map((x) =>
+      parseMoneyToken(x[1])
+    )
+    const amounts = money.filter((n): n is number => n != null)
+    let unitPrice = 0
+    if (amounts.length >= 2) unitPrice = amounts[0]
+    else if (amounts.length === 1) {
+      unitPrice =
+        quantity > 1 ? Math.round((amounts[0] / quantity) * 100) / 100 : amounts[0]
+    }
+
+    let description = body
+      .replace(/HKD\s*[:：]?\s*[\d,]+(?:\.\d+)?/gi, ' ')
+      .replace(/約?\s*\d+(?:\.\d+)?\s*(?:平方|件|組|组|人|車|车|套|張|张|個|个)/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (description.length < 2) description = body.slice(0, 500)
+
+    lines.push({
+      description: description.slice(0, 500),
+      quantity,
+      unitPrice,
+    })
+    if (lines.length >= MAX_LINES) break
+  }
+  return lines
 }
 
 function normalizeLocation(raw: unknown): string | null {
@@ -166,9 +257,13 @@ function parseLinesPayload(parsed: Record<string, unknown>): {
     const r = row as Record<string, unknown>
     const description = String(r.description || '').trim()
     if (!description) continue
+    if (isNonLineQuoteMeta(description)) continue
     if (!firstLineDate) {
       firstLineDate =
         normalizeWorkDate(r.workDate) ||
+        normalizeWorkDate(
+          description.match(/(\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2})/)?.[1]
+        ) ||
         normalizeWorkDate(description.match(/^(\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?)/)?.[1])
     }
     lines.push({
@@ -194,6 +289,7 @@ function parseLinesPayload(parsed: Record<string, unknown>): {
   const workDate =
     normalizeWorkDate(parsed.workDate) ||
     normalizeWorkDate(noteText.match(/Set\s*up[^:：\n]*[:：]?\s*([^\n]+)/i)?.[1]) ||
+    normalizeWorkDate(noteText.match(/演出日期\s*[:：]?\s*([^\n]+)/)?.[1]) ||
     normalizeWorkDate(noteText.match(/日期\s*[:：]\s*([^\n]+)/i)?.[1]) ||
     firstLineDate
   const contactName = String(parsed.contactName || '').trim().slice(0, 80) || null
@@ -373,9 +469,12 @@ async function transcribeImages(dataUrls: string[]): Promise<
 > {
   const visionModel = await resolveAiVisionModel()
   const [primary, ...fallbacks] = quoteOcrVisionChain(visionModel, aiBaseUrl())
-  const system = `你是香港活動製作／舞台／展覽工程公司的「商業報價草稿」抄錄器。輸入是客戶工程範圍清單或通訊截圖，用途僅限內部報價單起草。只輸出 JSON：
-{"text":"完整抄錄的繁中／英文原文（保留日期、尺寸、括號價錢、粵語口語）","warnings":["看不清之處"]}
-規則：盡量逐字抄錄工程項目、數量、尺寸、價錢；多圖按順序合併，用空行分隔；不要改寫成正式報價；不要虛構看不清的字；不要輸出與工程無關的閒聊。`
+  const system = `你是香港活動製作／舞台／展覽工程公司的「商業報價草稿」抄錄器。輸入是正式報價單、工程範圍清單或通訊截圖，用途僅限內部報價單起草。只輸出 JSON：
+{"text":"完整抄錄的繁中／英文原文（保留日期、尺寸、括號價錢、粵語口語、表格欄位）","warnings":["看不清之處"]}
+規則：
+- 若是正式報價單表格：逐列抄錄每一項（項次、制作摘要、用料／規格、數量、單位、單價、金額、備註），不要只抄表頭。
+- 表頭日期（制作日期／出貨日期／演出日期）也要抄，但它們不是明細列。
+- 多圖按順序合併，用空行分隔；不要改寫成另一份報價；不要虛構看不清的字；不要輸出與工程無關的閒聊。`
 
   const userContent: Array<
     | { type: 'text'; text: string }
@@ -383,7 +482,7 @@ async function transcribeImages(dataUrls: string[]): Promise<
   > = [
     {
       type: 'text',
-      text: `以下是 ${dataUrls.length} 張商業工程範圍文件／通訊截圖。請只抄錄與報價明細有關的文字（項目、尺寸、日期、價錢）。`,
+      text: `以下是 ${dataUrls.length} 張商業報價單／工程範圍文件／通訊截圖。請完整抄錄表格每一列明細（項目、數量、單價、金額）以及表頭日期／場地。`,
     },
     ...dataUrls.map((url) => ({
       type: 'image_url' as const,
@@ -434,6 +533,9 @@ function heuristicStructureFromText(text: string): Record<string, unknown> {
   for (const [re, label] of [
     [/Set\s*up\s*時間\s*[:：]?\s*([^\n]+)/i, 'Set up'],
     [/Move\s*out\s*時間\s*[:：]?\s*([^\n]+)/i, 'Move out'],
+    [/演出日期\s*[:：]?\s*([^\n]+)/, '演出日期'],
+    [/制作日期\s*[:：]?\s*([^\n]+)/, '制作日期'],
+    [/出貨日期\s*[:：]?\s*([^\n]+)/, '出貨日期'],
     [/日期\s*[:：]\s*([^\n]+)/i, '日期'],
   ] as Array<[RegExp, string]>) {
     const m = raw.match(re)
@@ -441,7 +543,9 @@ function heuristicStructureFromText(text: string): Record<string, unknown> {
   }
 
   const setupRaw =
+    raw.match(/演出日期\s*[:：]?\s*([^\n]+)/)?.[1]?.trim() ||
     raw.match(/Set\s*up\s*時間\s*[:：]?\s*([^\n]+)/i)?.[1]?.trim() ||
+    raw.match(/制作日期\s*[:：]?\s*([^\n]+)/)?.[1]?.trim() ||
     raw.match(/日期\s*[:：]\s*([^\n]+)/i)?.[1]?.trim() ||
     ''
   const workDate = normalizeWorkDate(setupRaw)
@@ -455,18 +559,31 @@ function heuristicStructureFromText(text: string): Record<string, unknown> {
     unitPrice: number
     priceExplicit: boolean
   }> = []
-  for (const line of raw.split(/\r?\n/)) {
-    const m = line.match(/^\s*(?:\d+[\.、)]\s*|[-*•]\s+)(.+)/)
-    if (!m?.[1]) continue
-    const desc = m[1].trim()
-    if (desc.length < 2) continue
-    if (/^(場地|時間|Set\s*up|Move\s*out|負責)/i.test(desc)) continue
-    lines.push({
-      description: desc.slice(0, 500),
-      quantity: 1,
-      unitPrice: 0,
-      priceExplicit: false,
-    })
+  const tableLines = parseFormalQuoteTableLines(raw)
+  if (tableLines.length) {
+    for (const row of tableLines) {
+      lines.push({
+        description: row.description,
+        quantity: row.quantity,
+        unitPrice: row.unitPrice,
+        priceExplicit: row.unitPrice > 0,
+      })
+    }
+  } else {
+    for (const line of raw.split(/\r?\n/)) {
+      const m = line.match(/^\s*(?:\d+[\.、)]\s*|[-*•]\s+)(.+)/)
+      if (!m?.[1]) continue
+      const desc = m[1].trim()
+      if (desc.length < 2) continue
+      if (/^(場地|時間|Set\s*up|Move\s*out|負責)/i.test(desc)) continue
+      if (isNonLineQuoteMeta(desc)) continue
+      lines.push({
+        description: desc.slice(0, 500),
+        quantity: 1,
+        unitPrice: 0,
+        priceExplicit: false,
+      })
+    }
   }
 
   if (!lines.length) {
@@ -631,7 +748,34 @@ export async function extractQuoteScope(input: {
   const structured = await structureFromText(combined)
   if (!structured.ok) return structured
 
-  const built = parseLinesPayload(structured.parsed)
+  let built = parseLinesPayload(structured.parsed)
+  if (!built.lines.length && combined) {
+    const tableLines = parseFormalQuoteTableLines(combined)
+    if (tableLines.length) {
+      built = {
+        ...built,
+        lines: tableLines,
+        warnings: [
+          ...built.warnings.filter((w) => !/未能拆出工程明細/.test(w)),
+          '已用報價表列規則補拆明細（請核對）',
+        ],
+      }
+    }
+  }
+  if (combined) {
+    if (!built.workDate) {
+      built.workDate =
+        normalizeWorkDate(combined.match(/演出日期\s*[:：]?\s*([^\n]+)/)?.[1]) ||
+        normalizeWorkDate(combined.match(/制作日期\s*[:：]?\s*([^\n]+)/)?.[1]) ||
+        built.workDate
+    }
+    if (!built.location) {
+      const venue =
+        combined.match(/演出地點\s*[:：]?\s*([^\n]+)/)?.[1] ||
+        combined.match(/場地\s*[:：]\s*([^\n]+)/)?.[1]
+      if (venue) built.location = venue.replace(/\s+/g, ' ').trim().slice(0, 200)
+    }
+  }
   const viaWarn =
     structured.via === 'heuristic'
       ? ['AI 文字模型不可用，已用本地規則拆解（請核對）']
